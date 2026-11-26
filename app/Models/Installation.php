@@ -51,7 +51,7 @@ class Installation extends Model
     }
 
     /**
-     * Get the organization created during installation.
+     * Get the organization recorded for an older installation, when one was created.
      *
      * @return BelongsTo<Organization, $this>
      */
@@ -61,7 +61,7 @@ class Installation extends Model
     }
 
     /**
-     * Get the first school created during installation.
+     * Get the first school recorded for an older installation, when one was created.
      *
      * @return BelongsTo<School, $this>
      */

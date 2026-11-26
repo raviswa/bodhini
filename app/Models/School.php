@@ -34,7 +34,7 @@ class School extends Model
     use HasFactory;
 
     protected $fillable = [
-        'organization_id', 'billing_group_id', 'name', 'address', 'country', 'state', 'city',
+        'organization_id', 'operating_entity_id', 'billing_group_id', 'name', 'address', 'country', 'state', 'city',
         'postal_code', 'timezone', 'code', 'initials', 'phone', 'email', 'logo_path', 'setup_details_completed_at',
     ];
 
@@ -53,6 +53,16 @@ class School extends Model
     public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * Get the legal operating entity this campus belongs to.
+     *
+     * @return BelongsTo<OperatingEntity, $this>
+     */
+    public function operatingEntity(): BelongsTo
+    {
+        return $this->belongsTo(OperatingEntity::class);
     }
 
     /** @return BelongsToMany<BoardingResidence, $this> */

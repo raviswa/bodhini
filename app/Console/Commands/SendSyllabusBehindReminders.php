@@ -26,7 +26,11 @@ class SendSyllabusBehindReminders extends Command
     {
         $sent = 0;
 
-        foreach (School::query()->get() as $school) {
+        foreach (School::query()->with('organization')->get() as $school) {
+            if ($school->organization !== null && !$school->organization->isOperable()) {
+                continue;
+            }
+
             school_context()->set($school, remember: false);
 
             /** @var array<int, list<string>> $behindByTeacher */

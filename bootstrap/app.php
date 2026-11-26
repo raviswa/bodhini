@@ -1,7 +1,9 @@
 <?php
 
 use App\Exceptions\ApplicationException;
+use App\Http\Middleware\EnforceTenantHost;
 use App\Http\Middleware\EnsureApplicationInstalled;
+use App\Http\Middleware\EnsureTenantIsOperable;
 use App\Http\Middleware\EnsureFeatureIsEnabled;
 use App\Http\Middleware\ResolveDomainContext;
 use App\Http\Middleware\SendSecurityHeaders;
@@ -40,7 +42,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // period for every signed-in web request.
             ->appendToGroup('web', [
                 ResolveDomainContext::class,
+                EnforceTenantHost::class,
                 SetActiveSchool::class,
+                EnsureTenantIsOperable::class,
                 SetActiveAcademicPeriod::class,
                 SetApplicationLocale::class,
                 EnsureApplicationInstalled::class,

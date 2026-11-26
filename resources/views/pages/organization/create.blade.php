@@ -1,13 +1,13 @@
 @extends('layouts.app', ['breadcrumbs' => [
     ['href' => route('dashboard'), 'text' => 'Dashboard'],
     ['href' => route('organizations.index'), 'text' => 'Organizations'],
-    ['href' => route('organizations.create'), 'text' => 'Create organization', 'active'],
+    ['href' => route('organizations.create'), 'text' => 'Onboard a school', 'active'],
 ]])
 
-@section('title', __('Create organization'))
+@section('title', __('Onboard a school'))
 
-@section('page_heading', __('Create organization'))
+@section('page_heading', __('Onboard a school'))
 
 @section('content')
-    @livewire('organization-form')
+    @livewire('onboard-organization-form')
 @endsection

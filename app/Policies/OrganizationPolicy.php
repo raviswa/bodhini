@@ -33,6 +33,14 @@ class OrganizationPolicy
         return $this->systemPermissionScope->allows($user, PlatformPermission::AccessAllOrganizations);
     }
 
+    /**
+     * Determine whether the user can change the organization's subscription state.
+     */
+    public function manageSubscription(User $user, Organization $organization): bool
+    {
+        return $this->systemPermissionScope->allows($user, PlatformPermission::AccessAllOrganizations);
+    }
+
     public function update(User $user, Organization $organization): bool
     {
         return $this->organizationPermissionScope->allows($user, $organization, OrganizationPermission::Manage);

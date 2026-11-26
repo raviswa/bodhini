@@ -9,7 +9,7 @@
                 <img src="{{ asset(config('app.logo')) }}" alt="{{ config('app.name') }} logo" class="mx-auto mb-4 h-16 w-16 rounded-2xl border bg-background object-cover shadow-lg">
                 <p class="text-sm font-semibold uppercase text-muted-foreground">{{ config('app.name') }}</p>
                 <h1 class="mt-3 text-3xl font-semibold tracking-tight">Install Bodhini</h1>
-                <p class="mx-auto mt-2 max-w-xl text-muted-foreground">Create the first System Administrator account, organization, and campus.</p>
+                <p class="mx-auto mt-2 max-w-xl text-muted-foreground">Create the platform administrator. Schools and preschools are onboarded after you sign in.</p>
             </div>
 
             <april:card class="border-border/70 bg-card/95 shadow-xl shadow-black/5 backdrop-blur" header-class="border-0">
@@ -190,65 +190,6 @@
                                         <input id="admin_password_confirmation" type="password" name="admin_password_confirmation" required class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" autocomplete="new-password">
                                     </div>
                                 </div>
-                            </section>
-
-                            <section aria-labelledby="organization-heading" class="space-y-4 border-t border-border/70 pt-8">
-                                <div>
-                                    <h2 id="organization-heading" class="text-lg font-semibold">Organization and campus</h2>
-                                    <p class="mt-1 text-sm text-muted-foreground">You can add more campuses and details after signing in.</p>
-                                </div>
-
-                                <div class="grid gap-4 sm:grid-cols-2">
-                                    <div>
-                                        <label for="organization_name" class="mb-2 block text-sm font-medium">Organization name</label>
-                                        <input id="organization_name" name="organization_name" value="{{ old('organization_name') }}" required class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {{ field_error_bindings('organization_name') }}>
-                                        <x-field-error name="organization_name" class="mt-1" />
-                                    </div>
-                                    <div>
-                                        <label for="campus_name" class="mb-2 block text-sm font-medium">First campus name</label>
-                                        <input id="campus_name" name="campus_name" value="{{ old('campus_name') }}" required class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {{ field_error_bindings('campus_name') }}>
-                                        <x-field-error name="campus_name" class="mt-1" />
-                                    </div>
-                                    <div>
-                                        <label for="campus_initials" class="mb-2 block text-sm font-medium">Campus initials <span class="font-normal text-muted-foreground">(optional)</span></label>
-                                        <input id="campus_initials" name="campus_initials" value="{{ old('campus_initials') }}" maxlength="10" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                                    </div>
-                                    <div>
-                                        <label for="campus_email" class="mb-2 block text-sm font-medium">Campus email <span class="font-normal text-muted-foreground">(optional)</span></label>
-                                        <input id="campus_email" type="email" name="campus_email" value="{{ old('campus_email') }}" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
-                                    </div>
-                                    <div class="sm:col-span-2">
-                                        <x-school-address-fields prefix="campus" :countries="$countries" />
-                                    </div>
-                                </div>
-                            </section>
-
-                            <section aria-labelledby="school-language-heading" class="space-y-4 border-t border-border/70 pt-8">
-                                <div>
-                                    <h2 id="school-language-heading" class="text-lg font-semibold">{{ __('School language') }}</h2>
-                                    <p class="mt-1 text-sm text-muted-foreground">{{ __('Choose the familiar words your school uses for the academic year, classes, sections, class teachers, terms, subjects and fees. You can customize them later.') }}</p>
-                                </div>
-
-                                <div>
-                                    <label for="school_language_preset" class="mb-2 block text-sm font-medium">{{ __('Starting language pattern') }}</label>
-                                    <select id="school_language_preset" name="school_language_preset" class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm" {{ field_error_bindings('school_language_preset') }}>
-                                        @foreach (\App\Models\SchoolOperatingProfile::presetOptions() as $value => $option)
-                                            <option value="{{ $value }}" @selected(old('school_language_preset', \App\Models\SchoolOperatingProfile::DEFAULT_PRESET) === $value)>{{ $option['title'] }}{{ $value === \App\Models\SchoolOperatingProfile::DEFAULT_PRESET ? ' (default)' : '' }} — {{ $option['description'] }}</option>
-                                        @endforeach
-                                    </select>
-                                    <p class="mt-1 text-xs text-muted-foreground">Each choice provides the same seven labels. You can customize them later.</p>
-                                    <x-field-error name="school_language_preset" class="mt-1" />
-                                </div>
-                            </section>
-
-                            <section class="space-y-4 border-t border-border/70 pt-8">
-                                <label class="flex items-start gap-3 text-sm">
-                                    <input type="checkbox" name="load_demo_data" value="1" @checked(old('load_demo_data')) class="mt-1 rounded border-input">
-                                    <span>
-                                        <span class="font-medium">Add a sample welcome notice</span>
-                                        <span class="block text-muted-foreground">Adds one published notice for the installing administrator. It does not send an email.</span>
-                                    </span>
-                                </label>
                             </section>
 
                             <button type="submit" class="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90">

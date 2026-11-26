@@ -5,10 +5,12 @@ use App\Enums\InstructionalModel;
 use App\Enums\RosterMode;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\Organization;
 use App\Models\School;
 use App\Services\Academic\AcademicPeriodContext;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
+use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
 use Brick\Math\RoundingMode;
 use Brick\Money\Money as BrickMoney;
@@ -45,6 +47,32 @@ if (!function_exists('current_school_id')) {
     function current_school_id(): ?int
     {
         return school_context()->id();
+    }
+}
+
+if (!function_exists('current_organization')) {
+    /**
+     * Get the organization implied by the working campus or the request host.
+     */
+    function current_organization(): ?Organization
+    {
+        $school = current_school();
+
+        if ($school !== null) {
+            return $school->organization;
+        }
+
+        return app(DomainContext::class)->organization();
+    }
+}
+
+if (!function_exists('current_organization_id')) {
+    /**
+     * Get the id of the organization implied by the working campus or host.
+     */
+    function current_organization_id(): ?int
+    {
+        return current_organization()?->id;
     }
 }
 

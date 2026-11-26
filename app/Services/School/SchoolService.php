@@ -2,8 +2,12 @@
 
 namespace App\Services\School;
 
+use App\Actions\Audit\RecordAuditEvent;
+use App\Enums\AuditAction;
 use App\Enums\PlatformPermission;
 use App\Exceptions\ResourceNotEmptyException;
+use App\Models\OperatingEntity;
+use App\Models\Organization;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Authorization\SystemPermissionScope;
@@ -23,8 +27,11 @@ class SchoolService
     /**
      * User service constructor.
      */
-    public function __construct(UserService $user, private SystemPermissionScope $systemPermissionScope)
-    {
+    public function __construct(
+        UserService $user,
+        private SystemPermissionScope $systemPermissionScope,
+        private RecordAuditEvent $recordAuditEvent,
+    ) {
         $this->user = $user;
     }
 
@@ -76,6 +83,29 @@ class SchoolService
      */
     public function createSchool($record)
     {
+        if (isset($record['organization_id'])) {
+            $organization = Organization::query()->find($record['organization_id']);
+
+            if ($organization !== null && !$organization->canAddCampus()) {
+                abort(422, 'This organization has reached its campus limit for the current plan.');
+            }
+
+            if (!isset($record['operating_entity_id']) && $organization !== null) {
+                $record['operating_entity_id'] = $organization->primaryOperatingEntity()?->id;
+            }
+        }
+
+        if (isset($record['operating_entity_id'], $record['organization_id'])) {
+            $entityBelongs = OperatingEntity::query()
+                ->whereKey($record['operating_entity_id'])
+                ->where('organization_id', $record['organization_id'])
+                ->exists();
+
+            if (!$entityBelongs) {
+                abort(422, 'That operating entity does not belong to this organization.');
+            }
+        }
+
         $record['code'] = $this->generateSchoolCode();
 
         if (isset($record['logo'])) {
@@ -135,11 +165,28 @@ class SchoolService
     {
         $user = auth()->user();
 
+        $opensAsPlatform = $this->systemPermissionScope->allows($user, PlatformPermission::AccessAllSchools)
+            && !$user->belongsToSchool($school);
+
         if (!$this->systemPermissionScope->allows($user, PlatformPermission::AccessAllSchools) && !$user->belongsToSchool($school)) {
             abort(403, 'You do not have access to that school.');
         }
 
         app(SchoolContext::class)->set($school);
+
+        if ($opensAsPlatform) {
+            $this->recordAuditEvent->record(
+                AuditAction::PlatformCampusOpened,
+                $school,
+                [
+                    'school_id' => $school->id,
+                    'organization_id' => $school->organization_id,
+                    'membership' => false,
+                ],
+                $user,
+                $school,
+            );
+        }
     }
 
     /**

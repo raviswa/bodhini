@@ -6,6 +6,7 @@ use App\Actions\Organization\GrantOrganizationMembership;
 use App\Actions\Organization\SetOrganizationMemberPermissions;
 use App\Enums\AuditAction;
 use App\Enums\OrganizationPermission;
+use App\Livewire\OnboardOrganizationForm;
 use App\Livewire\OrganizationForm;
 use App\Models\AuditEvent;
 use App\Models\Organization;
@@ -27,7 +28,7 @@ class OrganizationSettingsTest extends TestCase
     {
         $admin = User::factory()->platformAdmin()->create();
 
-        $this->actingAs($admin)->get(route('organizations.create'))->assertOk()->assertSeeLivewire(OrganizationForm::class);
+        $this->actingAs($admin)->get(route('organizations.create'))->assertOk()->assertSeeLivewire(OnboardOrganizationForm::class);
 
         Livewire::actingAs($admin)
             ->test(OrganizationForm::class)

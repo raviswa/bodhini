@@ -17,12 +17,31 @@ class DomainContext
 
     private bool $resolved = false;
 
+    private bool $platformHost = false;
+
+    private ?string $tenantSlug = null;
+
     /**
      * Work out which address this request came in on.
      */
     public function resolveFor(Request $request): ?SchoolDomain
     {
-        $this->domain = SchoolDomain::forHost($request->getHost());
+        $host = SchoolDomain::tidy($request->getHost());
+        $this->platformHost = $this->matchesPlatformHost($host);
+        $this->tenantSlug = $this->slugFromTenantHost($host);
+
+        $this->domain = SchoolDomain::forHost($host);
+
+        if ($this->domain === null && $this->tenantSlug !== null) {
+            $organization = Organization::query()->where('slug', $this->tenantSlug)->first();
+            if ($organization !== null) {
+                $this->domain = $organization->domains()
+                    ->verified()
+                    ->where('is_primary', true)
+                    ->first();
+            }
+        }
+
         $this->resolved = true;
 
         return $this->domain;
@@ -53,11 +72,35 @@ class DomainContext
     }
 
     /**
+     * Check whether this request hit the platform administration host.
+     */
+    public function isPlatformHost(): bool
+    {
+        return $this->platformHost;
+    }
+
+    /**
+     * Get the organization slug implied by {slug}.{tenant_base_domain}.
+     */
+    public function tenantSlug(): ?string
+    {
+        return $this->tenantSlug;
+    }
+
+    /**
      * Get the organization this address belongs to.
      */
     public function organization(): ?Organization
     {
-        return $this->domain?->organization;
+        if ($this->domain?->organization !== null) {
+            return $this->domain->organization;
+        }
+
+        if ($this->tenantSlug === null) {
+            return null;
+        }
+
+        return Organization::query()->where('slug', $this->tenantSlug)->first();
     }
 
     /**
@@ -84,6 +127,8 @@ class DomainContext
     {
         $this->domain = $domain;
         $this->resolved = true;
+        $this->platformHost = false;
+        $this->tenantSlug = null;
     }
 
     /**
@@ -93,5 +138,36 @@ class DomainContext
     {
         $this->domain = null;
         $this->resolved = false;
+        $this->platformHost = false;
+        $this->tenantSlug = null;
+    }
+
+    private function matchesPlatformHost(string $host): bool
+    {
+        $platformHost = SchoolDomain::tidy((string) config('tenancy.platform_host'));
+
+        return $platformHost !== '' && $host === $platformHost;
+    }
+
+    private function slugFromTenantHost(string $host): ?string
+    {
+        $base = SchoolDomain::tidy((string) config('tenancy.tenant_base_domain'));
+
+        if ($base === '' || !str_ends_with($host, '.'.$base)) {
+            return null;
+        }
+
+        $slug = substr($host, 0, -(strlen($base) + 1));
+
+        if ($slug === '' || str_contains($slug, '.')) {
+            return null;
+        }
+
+        $platformHost = SchoolDomain::tidy((string) config('tenancy.platform_host'));
+        if ($platformHost !== '' && $host === $platformHost) {
+            return null;
+        }
+
+        return $slug;
     }
 }

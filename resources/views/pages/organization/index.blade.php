@@ -8,7 +8,7 @@
 @section('page_heading', __('Organizations'))
 
 @section('page_actions')
-    <x-resource-create-action :href="route('organizations.create')" ability="create" :arguments="[\App\Models\Organization::class]">Add organization</x-resource-create-action>
+    <x-resource-create-action :href="route('organizations.create')" ability="create" :arguments="[\App\Models\Organization::class]">Onboard a school</x-resource-create-action>
 @endsection
 
 @section('content')
@@ -20,12 +20,13 @@
                 @forelse ($organizations as $organization)
                     <a href="{{ route('organizations.show', $organization) }}" class="rounded-lg border p-5 transition hover:bg-muted/50">
                         <p class="font-semibold">{{ $organization->name }}</p>
+                        <p class="text-sm text-muted-foreground">{{ $organization->subscription_status->label() }}@if ($organization->subscription_status === \App\Enums\SubscriptionStatus::Trial && $organization->trial_ends_at) · trial ends {{ $organization->trial_ends_at->toFormattedDateString() }}@endif</p>
                         <p class="text-sm text-muted-foreground">{{ trans_choice('{1} :count campus|[0,*] :count campuses', $organization->schools_count) }}</p>
                     </a>
                 @empty
                     <div class="flex flex-col items-start gap-3 text-muted-foreground">
                         <p>No organizations are available to this account.</p>
-                        <x-resource-create-action :href="route('organizations.create')" ability="create" :arguments="[\App\Models\Organization::class]">Add organization</x-resource-create-action>
+                        <x-resource-create-action :href="route('organizations.create')" ability="create" :arguments="[\App\Models\Organization::class]">Onboard a school</x-resource-create-action>
                     </div>
                 @endforelse
             </div>

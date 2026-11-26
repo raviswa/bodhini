@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Jetstream\DeleteUser;
+use App\Contracts\SubscriptionGateway;
 use App\Enums\OrganizationPermission;
 use App\Enums\PlatformPermission;
 use App\Events\AccountStatusChanged;
@@ -25,6 +26,7 @@ use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
 use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
+use App\Services\Subscription\ManualSubscriptionGateway;
 use DateTimeInterface;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -64,8 +66,16 @@ class AppServiceProvider extends ServiceProvider
             });
         }
 
+        // Docker Desktop bind mounts on Windows drop many files from PHP's
+        // RecursiveDirectoryIterator, so blade-icons misses lucide-chevron-*.
+        // glob() sees the full set; write the manifest before components register.
+        $this->ensureLucideIconManifest();
+
         // The address the request came in on is read once, before the school.
         $this->app->scoped(DomainContext::class);
+
+        // Manual billing until a payment gateway is wired.
+        $this->app->singleton(SubscriptionGateway::class, ManualSubscriptionGateway::class);
 
         // One school context per request, shared by every query and policy.
         $this->app->scoped(SchoolContext::class);
@@ -218,5 +228,71 @@ class AppServiceProvider extends ServiceProvider
                 'You switched school in another tab. Reload this page to work in the school you chose.',
             );
         });
+    }
+
+    /**
+     * Rebuild the blade-icons manifest with glob when the iterator scan is incomplete.
+     */
+    private function ensureLucideIconManifest(): void
+    {
+        $iconsPath = realpath(base_path('vendor/mallardduck/blade-lucide-icons/resources/svg/icons'));
+        $labPath = realpath(base_path('vendor/mallardduck/blade-lucide-icons/resources/svg/lab'));
+
+        if ($iconsPath === false) {
+            return;
+        }
+
+        $manifestPath = $this->app->bootstrapPath('cache/blade-icons.php');
+
+        if (is_file($manifestPath)) {
+            /** @var array<string, array<string, list<string>>> $existing */
+            $existing = require $manifestPath;
+            $known = [];
+
+            foreach ($existing['lucide'] ?? [] as $icons) {
+                foreach ($icons as $icon) {
+                    $known[$icon] = true;
+                }
+            }
+
+            if (isset($known['chevron-down']) && isset($known['a-arrow-down'])) {
+                return;
+            }
+        }
+
+        $cacheDir = dirname($manifestPath);
+
+        if (!is_dir($cacheDir) && !mkdir($cacheDir, 0755, true) && !is_dir($cacheDir)) {
+            return;
+        }
+
+        $icons = array_map(
+            static fn (string $file): string => basename($file, '.svg'),
+            glob($iconsPath.DIRECTORY_SEPARATOR.'*.svg') ?: [],
+        );
+        sort($icons);
+
+        $labIcons = [];
+
+        if ($labPath !== false) {
+            $labIcons = array_map(
+                static fn (string $file): string => basename($file, '.svg'),
+                glob($labPath.DIRECTORY_SEPARATOR.'*.svg') ?: [],
+            );
+            sort($labIcons);
+        }
+
+        $manifest = [
+            'lucide' => [$iconsPath => $icons],
+        ];
+
+        if ($labPath !== false) {
+            $manifest['lucide-lab'] = [$labPath => $labIcons];
+        }
+
+        file_put_contents(
+            $manifestPath,
+            '<?php return '.var_export($manifest, true).';'.PHP_EOL,
+        );
     }
 }

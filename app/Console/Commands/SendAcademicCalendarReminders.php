@@ -31,6 +31,10 @@ class SendAcademicCalendarReminders extends Command
                 continue;
             }
 
+            if ($school->organization !== null && !$school->organization->isOperable()) {
+                continue;
+            }
+
             school_context()->set($school, remember: false);
 
             foreach ($this->dueReminders($school, (int) $template->remind_days_before) as $reminder) {

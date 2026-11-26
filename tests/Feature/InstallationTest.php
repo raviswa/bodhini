@@ -10,10 +10,8 @@ use App\Enums\AuditAction;
 use App\Enums\PlatformPermission;
 use App\Enums\Role;
 use App\Models\Installation;
-use App\Models\Notice;
 use App\Models\Organization;
 use App\Models\School;
-use App\Models\SchoolOperatingProfile;
 use App\Models\User;
 use App\Services\Authorization\SystemPermissionScope;
 use Database\Seeders\RunInProductionSeeder;
@@ -63,37 +61,18 @@ class InstallationTest extends TestCase
         $this->get('/login')
             ->assertRedirect(route('install.index'));
 
-        $response = $this->get(route('install.index'))
+        $this->get(route('install.index'))
             ->assertOk()
             ->assertSee('Install Bodhini')
             ->assertSee('System Administrator')
             ->assertSee('Email is optional')
-            ->assertDontSee('id="campus_address_line_2"', false)
-            ->assertSee('data-slot="combobox"', false)
-            ->assertSee('x-on:value-change="country = $event.detail.value; loadCountry(false)"', false)
-            ->assertSee('x-on:value-change="state = $event.detail.value"', false)
-            ->assertSee('x-on:value-change="city = $event.detail.value"', false)
-            ->assertDontSee('x-on:change="selectedValue = $event.detail.value', false)
-            ->assertSee('name="campus_city"', false)
-            ->assertSee('id="campus_postal_code"', false)
-            ->assertSee('id="campus_country"', false)
+            ->assertDontSee('name="organization_name"', false)
+            ->assertDontSee('name="campus_name"', false)
+            ->assertDontSee('name="school_language_preset"', false)
+            ->assertDontSee('name="load_demo_data"', false)
             ->assertSee('name="locale"', false)
             ->assertSee('English')
-            ->assertSee('name="school_language_preset"', false)
-            ->assertSee('Class-based school')
-            ->assertSee('Add a sample welcome notice')
-            ->assertSee('It does not send an email.');
-
-        $content = $response->getContent();
-        $countryPosition = strpos($content, 'id="campus_country"');
-        $statePosition = strpos($content, 'id="campus_state"');
-        $cityPosition = strpos($content, 'id="campus_city"');
-
-        $this->assertNotFalse($countryPosition);
-        $this->assertNotFalse($statePosition);
-        $this->assertNotFalse($cityPosition);
-        $this->assertLessThan($statePosition, $countryPosition);
-        $this->assertLessThan($cityPosition, $statePosition);
+            ->assertSee('Schools and preschools are onboarded after you sign in.');
     }
 
     public function test_installer_blocks_until_country_and_state_data_is_loaded(): void
@@ -231,7 +210,7 @@ class InstallationTest extends TestCase
         $this->assertSame($previousMemoryLimit, ini_get('memory_limit'));
     }
 
-    public function test_installer_creates_the_first_system_administrator_and_campus(): void
+    public function test_installer_creates_only_the_platform_administrator(): void
     {
         $this->seedWorldReferenceData();
 
@@ -239,39 +218,32 @@ class InstallationTest extends TestCase
 
         $response->assertRedirect(route('login'));
         $response->assertSessionHas('success');
+        $response->assertSessionHas('url.intended', route('organizations.index'));
 
         $admin = User::query()->where('email', 'admin@example.test')->firstOrFail();
-        $organization = Organization::query()->firstOrFail();
-        $school = School::query()->firstOrFail();
-
-        $response->assertSessionHas('url.intended', route('schools.setup', [$school, 'details']));
 
         $this->assertSame(AccountStatus::Active, $admin->account_status);
         $this->assertNotNull($admin->email_verified_at);
         $this->assertTrue(app(SystemPermissionScope::class)->allows($admin, PlatformPermission::ManagePlatform));
-        $this->assertSame($organization->id, $school->organization_id);
-        $this->assertSame('123 Example Street', $school->address);
-        $this->assertSame('Canada', $school->country);
-        $this->assertSame('British Columbia', $school->state);
-        $this->assertSame('Vancouver', $school->city);
-        $this->assertSame('V6B 1A1', $school->postal_code);
-        $this->assertDatabaseHas('school_operating_profiles', [
-            'school_id' => $school->id,
-            'preset' => 'home_sections',
-        ]);
+        $this->assertSame(0, Organization::query()->count());
+        $this->assertSame(0, School::query()->count());
+        $this->assertSame(0, $admin->schoolMemberships()->count());
         $this->assertDatabaseHas('installations', [
             'installed_by' => $admin->id,
-            'organization_id' => $organization->id,
-            'school_id' => $school->id,
-            'demo_data_loaded' => true,
+            'organization_id' => null,
+            'school_id' => null,
+            'demo_data_loaded' => false,
             'email_configured' => false,
         ]);
         $this->assertDatabaseHas('audit_events', [
             'action' => AuditAction::InstallationCompleted->value,
             'actor_id' => $admin->id,
-            'school_id' => $school->id,
+            'school_id' => null,
         ]);
-        $this->assertSame(1, Notice::query()->count());
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertRedirect(route('organizations.index'));
     }
 
     public function test_installer_saves_the_selected_system_language_for_every_request(): void
@@ -291,23 +263,15 @@ class InstallationTest extends TestCase
         $this->assertSame('fr', app()->getLocale());
     }
 
-    public function test_installer_saves_the_selected_school_terminology_pattern(): void
+    public function test_installer_does_not_create_a_campus_for_the_platform_owner(): void
     {
         $this->seedWorldReferenceData();
 
-        $data = $this->installationData();
-        $data['school_language_preset'] = 'subject_schedule';
-
-        $this->post(route('install.store'), $data)
+        $this->post(route('install.store'), $this->installationData())
             ->assertRedirect(route('login'));
 
-        $profile = SchoolOperatingProfile::query()->firstOrFail();
-
-        $this->assertSame('subject_schedule', $profile->preset);
-        $this->assertSame('Academic year', $profile->labels['academic_year']);
-        $this->assertSame('Grade', $profile->labels['class_level']);
-        $this->assertSame('Homeroom', $profile->labels['section']);
-        $this->assertSame('Class teacher', $profile->labels['homeroom_teacher']);
+        $this->assertSame(0, School::query()->count());
+        $this->assertDatabaseCount('school_operating_profiles', 0);
     }
 
     public function test_installer_rejects_an_unsupported_system_language(): void
@@ -328,17 +292,14 @@ class InstallationTest extends TestCase
     {
         $this->seedWorldReferenceData();
 
-        $data = $this->installationData();
-        unset($data['load_demo_data']);
-
-        $this->post(route('install.store'), $data)
+        $this->post(route('install.store'), $this->installationData())
             ->assertRedirect(route('login'));
 
         $this->assertDatabaseHas('installations', [
             'demo_data_loaded' => false,
             'email_configured' => false,
         ]);
-        $this->assertSame(0, Notice::query()->count());
+        $this->assertSame(0, Organization::query()->count());
     }
 
     public function test_completed_installation_cannot_run_again(): void
@@ -405,15 +366,6 @@ class InstallationTest extends TestCase
             'admin_email' => 'admin@example.test',
             'admin_password' => 'Correct-Horse-Battery-Staple-42',
             'admin_password_confirmation' => 'Correct-Horse-Battery-Staple-42',
-            'organization_name' => 'Example Organization',
-            'campus_name' => 'Example Campus',
-            'campus_initials' => 'EC',
-            'campus_address' => '123 Example Street',
-            'campus_country' => 'Canada',
-            'campus_state' => 'British Columbia',
-            'campus_city' => 'Vancouver',
-            'campus_postal_code' => 'V6B 1A1',
-            'load_demo_data' => true,
         ];
     }
 

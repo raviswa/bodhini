@@ -697,6 +697,26 @@ enum AuditAction: string
     case OrganizationMembershipPermissionsChanged = 'organization_membership.permissions_changed';
 
     /**
+     * A customer organization was opened with its first campus and administrator.
+     */
+    case OrganizationOnboarded = 'organization.onboarded';
+
+    /**
+     * A platform administrator changed an organization's subscription state.
+     */
+    case OrganizationSubscriptionChanged = 'organization.subscription_changed';
+
+    /**
+     * A platform administrator opened a campus without holding membership there.
+     */
+    case PlatformCampusOpened = 'platform.campus_opened';
+
+    /**
+     * A legal operating entity was created under a brand.
+     */
+    case OperatingEntityCreated = 'operating_entity.created';
+
+    /**
      * The one-time application installer completed.
      */
     case InstallationCompleted = 'installation.completed';
@@ -865,6 +885,10 @@ enum AuditAction: string
             self::OrganizationMembershipGranted => 'Organization administrator granted',
             self::OrganizationMembershipRevoked => 'Organization administrator revoked',
             self::OrganizationMembershipPermissionsChanged => 'Organization permissions changed',
+            self::OrganizationOnboarded => 'Organization onboarded',
+            self::OrganizationSubscriptionChanged => 'Subscription changed',
+            self::PlatformCampusOpened => 'Platform opened campus',
+            self::OperatingEntityCreated => 'Operating entity created',
             self::InstallationCompleted => 'Application installed',
         };
     }

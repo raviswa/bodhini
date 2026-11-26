@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Enums\PlatformPermission;
+use App\Models\School;
+use App\Services\Authorization\SystemPermissionScope;
 use App\Services\School\SchoolContext;
 use Closure;
 use Illuminate\Http\Request;
@@ -16,7 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RequireActiveSchool
 {
-    public function __construct(private SchoolContext $schoolContext) {}
+    public function __construct(
+        private SchoolContext $schoolContext,
+        private SystemPermissionScope $systemPermissionScope,
+    ) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -28,6 +33,12 @@ class RequireActiveSchool
         }
 
         $user = $request->user();
+
+        if ($user !== null
+            && $this->systemPermissionScope->allows($user, PlatformPermission::AccessAllOrganizations)
+            && !School::query()->exists()) {
+            return redirect()->route('organizations.index');
+        }
 
         if ($user !== null && !$user->can(PlatformPermission::AccessAllSchools) && !$user->schoolMemberships()->active()->exists()) {
             abort(403, "You do not have access to any school. Contact your school's administrator.");

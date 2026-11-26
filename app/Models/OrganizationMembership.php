@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrganizationMembershipStatus;
 use App\Enums\OrganizationPermission;
+use App\Traits\InOrganization;
 use Database\Factories\OrganizationMembershipFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,7 @@ class OrganizationMembership extends Model
 {
     /** @use HasFactory<OrganizationMembershipFactory> */
     use HasFactory;
+    use InOrganization;
 
     /** @var list<string> */
     protected $fillable = [

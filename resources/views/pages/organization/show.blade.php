@@ -13,6 +13,16 @@
         <slot:title>{{ $organization->name }}</slot:title>
         <slot:description>{{ $organization->code }}</slot:description>
         <slot:content class="space-y-6">
+            <div class="rounded-lg border p-5">
+                <h2 class="font-semibold">Subscription</h2>
+                <p class="mt-1 text-sm text-muted-foreground">{{ $organization->subscription_status->label() }}@if ($organization->trial_ends_at) · trial ends {{ $organization->trial_ends_at->toFormattedDateString() }}@endif</p>
+                <p class="mt-1 text-sm text-muted-foreground">{{ $organization->subscription_status->lockMessage() }}</p>
+                @can('manageSubscription', $organization)
+                    <div class="mt-4">
+                        @livewire('organization-subscription', ['organization' => $organization])
+                    </div>
+                @endcan
+            </div>
             <div class="flex flex-wrap justify-end gap-2">
                 @can('viewReports', $organization)
                     <april:button-link href="{{ route('organizations.dashboard', $organization) }}" variant="outline">Organization overview</april:button-link>

@@ -121,11 +121,11 @@ class InstallationController extends Controller
 
         return redirect()
             ->route('install.index')
-            ->with('success', 'The database is ready. Complete the administrator and campus details below.');
+            ->with('success', 'The database is ready. Create the platform administrator below.');
     }
 
     /**
-     * Create the first administrator, organization, and campus.
+     * Create the platform administrator. Schools are onboarded after sign-in.
      */
     public function store(
         InstallApplicationRequest $request,
@@ -143,17 +143,17 @@ class InstallationController extends Controller
         }
 
         try {
-            $installation = $installApplication->install($request->validated());
+            $installApplication->install($request->validated());
         } catch (\InvalidArgumentException $exception) {
             return back()
                 ->withErrors(['installer' => $exception->getMessage()])
                 ->withInput($request->except(['admin_password', 'admin_password_confirmation']));
         }
 
-        session()->put('url.intended', route('schools.setup', [$installation->school_id, 'details']));
+        session()->put('url.intended', route('organizations.index'));
 
         return redirect()
             ->route('login')
-            ->with('success', 'Bodhini is installed. Sign in with the System Administrator account.');
+            ->with('success', 'Bodhini is installed. Sign in with the platform administrator account.');
     }
 }

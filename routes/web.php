@@ -50,6 +50,7 @@ use App\Http\Controllers\StudentPaymentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\SyllabusController;
 use App\Http\Controllers\TeacherController;
+use App\Http\Controllers\TenantLockController;
 use App\Http\Controllers\TimetableController;
 use App\Http\Middleware\ResolveDomainContext;
 use App\Http\Middleware\SetActiveAcademicPeriod;
@@ -98,6 +99,8 @@ Route::middleware(['guest'])->group(function () {
 });
 
 Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive', 'App\Http\Middleware\EnsurePasswordChange', 'App\Http\Middleware\PreventGraduatedStudent')->prefix('dashboard')->namespace('App\Http\Controllers')->group(function () {
+    Route::get('subscription-paused', [TenantLockController::class, 'show'])->name('tenant.locked');
+    Route::post('subscription-paused', [TenantLockController::class, 'continueAt'])->name('tenant.locked.continue');
     // Families use portal authorization, not a staff working-school membership.
     Route::withoutMiddleware(['App\Http\Middleware\PreventGraduatedStudent'])->group(function (): void {
         Route::get('portal/overview', ['App\Http\Controllers\PortalOverviewController', 'index'])->name('portal.overview');

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\InOrganization;
 use Database\Factories\SchoolDomainFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +24,7 @@ class SchoolDomain extends Model
 {
     /** @use HasFactory<SchoolDomainFactory> */
     use HasFactory;
+    use InOrganization;
 
     /** @var list<string> */
     protected $fillable = [

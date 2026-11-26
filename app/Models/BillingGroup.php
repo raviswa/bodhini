@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\InOrganization;
 use Database\Factories\BillingGroupFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ class BillingGroup extends Model
 {
     /** @use HasFactory<BillingGroupFactory> */
     use HasFactory;
+    use InOrganization;
 
     /** @var list<string> */
     protected $fillable = [

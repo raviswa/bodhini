@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Models\FinancialPeriod;
+use App\Models\OperatingEntity;
 use App\Models\Organization;
 use App\Models\School;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -14,7 +15,24 @@ class SchoolFactory extends Factory
 {
     public function configure(): static
     {
-        return $this->afterCreating(function (School $school): void {
+        return $this->afterMaking(function (School $school): void {
+            if ($school->operating_entity_id !== null || $school->organization_id === null) {
+                return;
+            }
+
+            $entity = OperatingEntity::query()
+                ->where('organization_id', $school->organization_id)
+                ->orderBy('id')
+                ->first();
+
+            if ($entity === null) {
+                $entity = OperatingEntity::factory()->create([
+                    'organization_id' => $school->organization_id,
+                ]);
+            }
+
+            $school->operating_entity_id = $entity->id;
+        })->afterCreating(function (School $school): void {
             FinancialPeriod::query()->firstOrCreate(
                 [
                     'school_id' => $school->id,
