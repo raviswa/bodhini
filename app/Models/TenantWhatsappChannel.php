@@ -7,6 +7,7 @@ use Database\Factories\TenantWhatsappChannelFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
@@ -158,5 +159,21 @@ class TenantWhatsappChannel extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    /**
+     * @return HasMany<Autom8OutboxEvent, $this>
+     */
+    public function outboxEvents(): HasMany
+    {
+        return $this->hasMany(Autom8OutboxEvent::class);
+    }
+
+    /**
+     * @return HasMany<WhatsappTemplateBinding, $this>
+     */
+    public function templateBindings(): HasMany
+    {
+        return $this->hasMany(WhatsappTemplateBinding::class);
     }
 }

@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Jetstream\DeleteUser;
+use App\Contracts\Autom8\Autom8Client;
 use App\Contracts\Autom8\Autom8PartnerClient;
 use App\Contracts\HoursStayedReader;
 use App\Contracts\RazorpayPaymentGateway;
@@ -26,7 +27,9 @@ use App\Services\Academic\AcademicPeriodContext;
 use App\Services\Attendance\ProgramHoursStayedReader;
 use App\Services\Authorization\OrganizationPermissionScope;
 use App\Services\Authorization\SystemPermissionScope;
+use App\Services\Autom8\FakeAutom8Client;
 use App\Services\Autom8\FakeAutom8PartnerClient;
+use App\Services\Autom8\HttpAutom8Client;
 use App\Services\Autom8\HttpAutom8PartnerClient;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
@@ -97,6 +100,14 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return app(HttpAutom8PartnerClient::class);
+        });
+
+        $this->app->singleton(Autom8Client::class, function (): Autom8Client {
+            if (config('autom8.use_fake_channel_client') || app()->environment('testing')) {
+                return new FakeAutom8Client;
+            }
+
+            return app(HttpAutom8Client::class);
         });
 
         // One school context per request, shared by every query and policy.

@@ -27,6 +27,12 @@ return [
 
     'use_fake_client' => (bool) env('AUTOM8_FAKE', false),
 
+    'use_fake_channel_client' => (bool) env('AUTOM8_FAKE_CHANNEL', false),
+
+    'default_utility_fallback_slug' => 'test_message',
+
+    'outbox_max_attempts' => 5,
+
     /**
      * Per-channel workflow toggles default when a channel is first provisioned.
      *
