@@ -22,14 +22,15 @@
 | Guardians / fee payer / authorised pickups | **Shipped (C)** | Pivot fee-payer + consent; `authorised_pickups`; ID/scanner consent gates; pickup QR in Phase E |
 | ID cards + QR + print | **Done (MVP)** | Credentials, templates, Dompdf CR80, `/c/{token}` |
 | Attendance events In/Out + programme scope | **Done (MVP)** | `attendance_events` / `attendance_days`; preschool vs programmes UI; legacy `AttendanceRecord` still parallel |
+| Attendance settings + pickup + birthday | **Shipped (E core)** | `attendance_settings`, scanner resolver, pickup warn/block, campus form on scanner page, `skuul:send-birthday-reminders` |
 | Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1`; **no** staff PWA/Expo client yet |
-| Fee templates / ledger / receipts (academy) | **In progress (D)** | Templates, ledger, FY receipts, student screen, monthly `programme-fees:post-recurring`; legacy invoices parallel; overrides/session packs/receipt PDF still open |
+| Fee templates / ledger / receipts (academy) | **Shipped (D core)** | Overrides, discount rules, schedules, session packs, term billing (`programme-fees:post-term`), receipt PDF; legacy invoices still parallel |
 | Admissions CRM | **Stub** | Waitlist only — no enquiry → visit → admission funnel / sources |
 | Chain dashboards | **Not started** | Org dashboard slice only |
 | Parent WhatsApp bot + Autom8 | **Not started** | Contract file not in repo |
 | Parent PWA + `/api/v1` | **Not started** | Legacy parent **web** portal (K–12 shaped) exists |
 | Consent / opt-in / DPDP | **Not started** | |
-| Birthday reminders | **Not started** | Was QR Phase 5 |
+| Birthday reminders | **Shipped (E)** | Daily staff notice per campus via `skuul:send-birthday-reminders` |
 | No daily activity/photo feed | **Aligned** | Correctly absent — keep it that way (older fork “v2 daily reports” is **out of scope** for this brief) |
 
 ### Decision conflicts to lock (defaults below)
@@ -88,6 +89,8 @@ Phases below are **new numbering for remaining work** after what is already in t
 ---
 
 ### Phase E — Attendance settings + pickup verification + birthday
+
+**Status (2026-12-14):** Campus + **per-programme** attendance settings; pickup person QR (`authorised_pickup` credentials) on checkout; staff QR register at `attendance/staff-qr`; legacy `AttendanceRecord` feed via `LegacyProgramAttendanceMirror` (`register_key` `program:{id}`); birthday job 06:00.
 
 **Ship:** Persisted `attendance_settings` (Present/Absent vs In/Out per org/campus/programme; hourly programmes force In/Out with warning); optional pickup verification warn/block; birthday reminder job/notices; retire or feed-only legacy `AttendanceRecord` cutover; staff attendance register on QR.
 

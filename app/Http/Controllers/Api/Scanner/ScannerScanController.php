@@ -22,6 +22,7 @@ class ScannerScanController extends Controller
             'client_event_id' => ['nullable', 'uuid'],
             'program_id' => ['nullable', 'integer'],
             'event_type' => ['nullable', 'in:check_in,check_out,mark_present,mark_absent,mark_late'],
+            'pickup_credential_token' => ['nullable', 'string'],
         ]);
 
         $result = $process->handle($device, $validated, AttendanceEventSource::Qr);

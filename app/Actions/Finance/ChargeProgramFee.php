@@ -12,6 +12,7 @@ use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Attendance\ProgramHoursStayedReader;
 use App\Services\Finance\HourlyExtendedFeeCalculator;
+use App\Services\Finance\ProgramFeeChargeAmountResolver;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +25,8 @@ class ChargeProgramFee
         private PostStudentFeeLedgerEntry $postLedger,
         private HourlyExtendedFeeCalculator $hourlyCalculator,
         private ProgramHoursStayedReader $hoursStayedReader,
+        private ProgramFeeChargeAmountResolver $chargeAmounts,
+        private PurchaseSessionPack $purchaseSessionPack,
     ) {}
 
     /**
@@ -49,14 +52,13 @@ class ChargeProgramFee
 
             $forDay ??= now();
 
+            if ($template->fee_kind === ProgramFeeKind::SessionPack) {
+                return $this->purchaseSessionPack->purchase($participation, $template, $actor);
+            }
+
             [$amountPaise, $description, $context] = match ($template->fee_kind) {
                 ProgramFeeKind::HourlyExtended => $this->hourlyCharge($template, $participation, $school->organization_id, $school->id, $forDay),
-                ProgramFeeKind::SessionPack => throw new InvalidValueException('Session pack billing is not available in this release yet.'),
-                default => [
-                    (int) $template->amount_paise,
-                    $template->name,
-                    ['fee_kind' => $template->fee_kind->value],
-                ],
+                default => $this->fixedCharge($template, $participation),
             };
 
             if ($amountPaise <= 0) {
@@ -76,6 +78,20 @@ class ChargeProgramFee
                 gstMeta: $this->gstMeta($template, $amountPaise),
             );
         });
+    }
+
+    /**
+     * @return array{0: int, 1: string, 2: array<string, mixed>}
+     */
+    private function fixedCharge(ProgramFeeTemplate $template, ProgramParticipation $participation): array
+    {
+        [$amountPaise, $context] = $this->chargeAmounts->resolve($participation, $template);
+
+        return [
+            $amountPaise,
+            $template->name,
+            array_merge(['fee_kind' => $template->fee_kind->value], $context),
+        ];
     }
 
     /**

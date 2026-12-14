@@ -174,8 +174,12 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::post('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'store'])->name('attendance.register.store');
             Route::get('attendance/preschool', [ProgramAttendanceController::class, 'preschool'])->name('attendance.preschool');
             Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
+            Route::get('attendance/staff-qr', fn () => view('pages.attendance.staff-qr'))->name('attendance.staff-qr');
             Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
         });
+
+        Route::get('student-fee-receipts/{receipt}/pdf', [\App\Http\Controllers\StudentFeeReceiptController::class, 'pdf'])
+            ->name('student-fee-receipts.pdf');
         Route::get('reports/{reportRun}/download', ['App\Http\Controllers\ReportController', 'download'])->name('reports.download');
 
         // Incidents use occurrence dates rather than the working academic period.

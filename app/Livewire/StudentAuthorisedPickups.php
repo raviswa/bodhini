@@ -2,11 +2,15 @@
 
 namespace App\Livewire;
 
+use App\Actions\IdCard\IssueIdCredential;
 use App\Actions\Identity\DeleteAuthorisedPickup;
 use App\Actions\Identity\SaveAuthorisedPickup;
+use App\Enums\IdCredentialStatus;
+use App\Enums\IdCredentialSubjectType;
 use App\Exceptions\InvalidValueException;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\AuthorisedPickup;
+use App\Models\IdCredential;
 use App\Models\StudentRecord;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -24,7 +28,10 @@ class StudentAuthorisedPickups extends Component
     #[Locked]
     public bool $canManage = false;
 
-    /** @var array<int, array{id: int, name: string, phone: string|null, relationship: string|null, notes: string|null}> */
+    #[Locked]
+    public bool $canIssuePickupCard = false;
+
+    /** @var array<int, array{id: int, name: string, phone: string|null, relationship: string|null, notes: string|null, has_active_card: bool}> */
     #[Locked]
     public array $pickups = [];
 
@@ -47,7 +54,32 @@ class StudentAuthorisedPickups extends Component
         $this->student = $student;
         $this->studentRecord = $student->studentRecord;
         $this->canManage = Gate::allows('create', AuthorisedPickup::class);
+        $this->canIssuePickupCard = auth()->user()->can('issue id cards');
         $this->loadPickups();
+    }
+
+    public function issuePickupCard(int $pickupId, IssueIdCredential $issueIdCredential): void
+    {
+        abort_unless($this->canIssuePickupCard, 403);
+
+        $pickup = AuthorisedPickup::query()->findOrFail($pickupId);
+        Gate::authorize('update', $pickup);
+
+        try {
+            $issueIdCredential->issue(
+                IdCredentialSubjectType::AuthorisedPickup,
+                $pickup->id,
+                current_school(),
+                auth()->user(),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            $this->notify($exception->getMessage(), 'danger');
+
+            return;
+        }
+
+        $this->loadPickups();
+        $this->notify('Pickup QR card issued.');
     }
 
     public function openCreate(): void
@@ -153,6 +185,13 @@ class StudentAuthorisedPickups extends Component
             return;
         }
 
+        $activeCards = IdCredential::query()
+            ->inSchool()
+            ->where('subject_type', IdCredentialSubjectType::AuthorisedPickup)
+            ->where('status', IdCredentialStatus::Active)
+            ->pluck('subject_id')
+            ->all();
+
         $this->pickups = $this->studentRecord->authorisedPickups()
             ->get()
             ->map(fn (AuthorisedPickup $pickup): array => [
@@ -161,6 +200,7 @@ class StudentAuthorisedPickups extends Component
                 'phone' => $pickup->phone,
                 'relationship' => $pickup->relationship,
                 'notes' => $pickup->notes,
+                'has_active_card' => in_array($pickup->id, $activeCards, true),
             ])
             ->all();
     }

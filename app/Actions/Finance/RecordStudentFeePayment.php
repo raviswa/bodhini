@@ -7,6 +7,7 @@ use App\Enums\AuditAction;
 use App\Enums\StudentFeeLedgerEntryType;
 use App\Exceptions\InvalidValueException;
 use App\Models\School;
+use App\Models\StudentFeePaymentSchedule;
 use App\Models\StudentFeeReceipt;
 use App\Models\StudentRecord;
 use App\Models\User;
@@ -35,6 +36,7 @@ class RecordStudentFeePayment
         ?string $reference = null,
         ?CarbonInterface $receivedOn = null,
         ?User $actor = null,
+        ?int $paymentScheduleId = null,
     ): StudentFeeReceipt {
         if ($amountPaise <= 0) {
             throw new InvalidValueException('Payment must be more than zero paise.');
@@ -43,7 +45,7 @@ class RecordStudentFeePayment
         $actor ??= auth()->user();
         $receivedOn ??= now();
 
-        return DB::transaction(function () use ($enrollment, $amountPaise, $paymentMethod, $reference, $receivedOn, $actor): StudentFeeReceipt {
+        return DB::transaction(function () use ($enrollment, $amountPaise, $paymentMethod, $reference, $receivedOn, $actor, $paymentScheduleId): StudentFeeReceipt {
             $school = School::query()->lockForUpdate()->findOrFail($enrollment->school_id);
             $organizationId = $school->organization_id;
 
@@ -107,6 +109,16 @@ class RecordStudentFeePayment
             $this->audit->record(AuditAction::StudentFeeReceiptIssued, $receipt, [
                 'amount_paise' => $amountPaise,
             ], $actor);
+
+            if ($paymentScheduleId !== null) {
+                $schedule = StudentFeePaymentSchedule::query()
+                    ->where('student_record_id', $enrollment->id)
+                    ->find($paymentScheduleId);
+
+                if ($schedule !== null) {
+                    app(MarkPaymentSchedulePaid::class)->mark($schedule, $ledgerEntry);
+                }
+            }
 
             return $receipt;
         });

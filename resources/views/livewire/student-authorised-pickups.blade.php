@@ -28,10 +28,17 @@
                             <p class="text-sm text-muted-foreground">{{ $pickup['notes'] }}</p>
                         @endif
                     </div>
-                    @if ($canManage)
-                        <div class="flex gap-2">
-                            <april:button type="button" variant="ghost" class="h-9" wire:click="openEdit({{ $pickup['id'] }})">Edit</april:button>
-                            <april:button type="button" variant="ghost" class="h-9 text-destructive" wire:confirm="Remove {{ $pickup['name'] }}?" wire:click="delete({{ $pickup['id'] }})">Remove</april:button>
+                    @if ($canManage || $canIssuePickupCard)
+                        <div class="flex flex-wrap gap-2">
+                            @if ($canIssuePickupCard && ! $pickup['has_active_card'])
+                                <april:button type="button" variant="outline" class="h-9" wire:click="issuePickupCard({{ $pickup['id'] }})">Issue pickup QR</april:button>
+                            @elseif ($pickup['has_active_card'])
+                                <span class="text-xs text-muted-foreground self-center">Pickup QR active</span>
+                            @endif
+                            @if ($canManage)
+                                <april:button type="button" variant="ghost" class="h-9" wire:click="openEdit({{ $pickup['id'] }})">Edit</april:button>
+                                <april:button type="button" variant="ghost" class="h-9 text-destructive" wire:confirm="Remove {{ $pickup['name'] }}?" wire:click="delete({{ $pickup['id'] }})">Remove</april:button>
+                            @endif
                         </div>
                     @endif
                 </li>

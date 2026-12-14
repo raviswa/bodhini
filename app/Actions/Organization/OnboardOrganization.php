@@ -5,6 +5,7 @@ namespace App\Actions\Organization;
 use App\Actions\Audit\RecordAuditEvent;
 use App\Enums\AuditAction;
 use App\Enums\SubscriptionStatus;
+use App\Models\OperatingEntity;
 use App\Models\Organization;
 use App\Models\School;
 use App\Models\SchoolOperatingProfile;
@@ -51,7 +52,7 @@ class OnboardOrganization
      *     admin_name: string,
      *     admin_email: string
      * }  $attributes
-     * @return array{organization: Organization, operating_entity: \App\Models\OperatingEntity, school: School, admin: User}
+     * @return array{organization: Organization, operating_entity: OperatingEntity, school: School, admin: User}
      */
     public function onboard(array $attributes, User $actor): array
     {

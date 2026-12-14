@@ -39,6 +39,10 @@ class ProgramFeeTemplates extends Component
 
     public int $graceMinutes = 15;
 
+    public int $sessionsPerPack = 10;
+
+    public int $termBillMonth = 4;
+
     public function mount(Program $program): void
     {
         Gate::authorize('view', $program);
@@ -71,6 +75,8 @@ class ProgramFeeTemplates extends Component
             'name' => $this->name,
             'fee_kind' => $kind,
             'amount_paise' => $this->amountPaise,
+            'sessions_per_pack' => $kind === ProgramFeeKind::SessionPack ? $this->sessionsPerPack : null,
+            'term_bill_month' => $kind === ProgramFeeKind::Term ? $this->termBillMonth : null,
             'hourly_rate_paise' => $kind === ProgramFeeKind::HourlyExtended ? $this->hourlyRatePaise : null,
             'included_minutes_per_day' => $kind === ProgramFeeKind::HourlyExtended ? $this->includedMinutes : null,
             'grace_minutes' => $this->graceMinutes,

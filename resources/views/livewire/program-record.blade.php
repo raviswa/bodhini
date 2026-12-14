@@ -318,5 +318,10 @@
 
     @can('read programme fee ledger')
         <livewire:program-fee-templates :program="$program" :key="'program-fees-'.$program->id" />
+        <livewire:program-fee-discount-rules :program="$program" :key="'program-fee-rules-'.$program->id" />
     @endcan
+
+    @if (features()->enabled(App\Enums\Feature::Attendance))
+        <livewire:program-attendance-settings :program="$program" :key="'program-att-'.$program->id" />
+    @endif
 </div>

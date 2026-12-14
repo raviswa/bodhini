@@ -31,13 +31,25 @@
                 <span class="font-medium">Kind</span>
                 <select wire:model.live="feeKind" class="h-10 rounded-md border border-input bg-background px-3">
                     @foreach (App\Enums\ProgramFeeKind::cases() as $kind)
-                        @if ($kind !== App\Enums\ProgramFeeKind::SessionPack)
-                            <option value="{{ $kind->value }}">{{ $kind->label() }}</option>
-                        @endif
+                        <option value="{{ $kind->value }}">{{ $kind->label() }}</option>
                     @endforeach
                 </select>
             </label>
-            @if ($feeKind === App\Enums\ProgramFeeKind::HourlyExtended->value)
+            @if ($feeKind === App\Enums\ProgramFeeKind::SessionPack->value)
+                <label class="flex flex-col gap-1 text-sm">
+                    <span class="font-medium">Sessions per pack</span>
+                    <input type="number" min="1" wire:model="sessionsPerPack" class="h-10 rounded-md border border-input bg-background px-3" required>
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    <span class="font-medium">Pack price (paise)</span>
+                    <input type="number" min="1" wire:model="amountPaise" class="h-10 rounded-md border border-input bg-background px-3" required>
+                </label>
+            @elseif ($feeKind === App\Enums\ProgramFeeKind::Term->value)
+                <label class="flex flex-col gap-1 text-sm">
+                    <span class="font-medium">Bill month (1–12)</span>
+                    <input type="number" min="1" max="12" wire:model="termBillMonth" class="h-10 rounded-md border border-input bg-background px-3" required>
+                </label>
+            @elseif ($feeKind === App\Enums\ProgramFeeKind::HourlyExtended->value)
                 <label class="flex flex-col gap-1 text-sm">
                     <span class="font-medium">Hourly rate (paise)</span>
                     <input type="number" wire:model="hourlyRatePaise" class="h-10 rounded-md border border-input bg-background px-3" min="1" required>

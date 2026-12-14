@@ -10,14 +10,20 @@ use App\Enums\AttendanceEventType;
 use App\Enums\GuardianConsentKind;
 use App\Enums\IdCredentialStatus;
 use App\Enums\IdCredentialSubjectType;
+use App\Enums\PickupVerificationMode;
+use App\Enums\ProgramType;
 use App\Models\AttendanceDay;
 use App\Models\AttendanceEvent;
+use App\Models\AttendanceSetting;
+use App\Models\AuthorisedPickup;
 use App\Models\IdCredential;
+use App\Models\Program;
 use App\Models\ScannerDevice;
 use App\Models\StaffProfile;
 use App\Models\StudentHealthRecord;
 use App\Models\StudentRecord;
 use App\Services\Attendance\AttendanceEngine;
+use App\Services\Attendance\AttendanceSettingsResolver;
 use App\Services\Attendance\ProgrammeAttendanceResolver;
 use App\Services\Attendance\ProgrammeScopeKey;
 use App\Services\IdCard\IdCredentialToken;
@@ -41,6 +47,7 @@ class ProcessScannerScan
         private AttendanceEngine $engine,
         private ProgrammeAttendanceResolver $programmeResolver,
         private GuardianLinkConsent $guardianLinkConsent,
+        private AttendanceSettingsResolver $attendanceSettings,
     ) {}
 
     /**
@@ -50,6 +57,7 @@ class ProcessScannerScan
      *     client_event_id?: ?string,
      *     program_id?: ?int,
      *     event_type?: ?string,
+     *     pickup_credential_token?: ?string,
      * }  $payload
      * @return array{ok: true, status: string, data: array<string, mixed>}|array{ok: false, status: int, body: array<string, mixed>}
      */
@@ -61,10 +69,14 @@ class ProcessScannerScan
             ? Carbon::parse($payload['recorded_at'])
             : $receivedAt->copy();
 
+        $programId = isset($payload['program_id']) ? (int) $payload['program_id'] : ($device->default_program_id ? (int) $device->default_program_id : null);
+
+        $settings = $this->attendanceSettings->forScan($school, $programId);
+
         $meta = [];
         $skewMinutes = abs($recordedAt->diffInMinutes($receivedAt));
 
-        if ($skewMinutes > self::CLOCK_SKEW_MINUTES) {
+        if ($skewMinutes > $settings->offline_max_skew_minutes) {
             $meta['clock_skew'] = true;
             $meta['skew_minutes'] = (int) $skewMinutes;
         }
@@ -85,8 +97,6 @@ class ProcessScannerScan
         /** @var IdCredential $credential */
         $credential = $lookup['credential'];
 
-        $programId = isset($payload['program_id']) ? (int) $payload['program_id'] : ($device->default_program_id ? (int) $device->default_program_id : null);
-
         $eventType = $this->resolveEventType(
             $payload['event_type'] ?? null,
             $credential,
@@ -95,7 +105,7 @@ class ProcessScannerScan
             $programId,
         );
 
-        if ($this->isDebounced($credential, $eventType, $recordedAt, $school->id)) {
+        if ($this->isDebounced($credential, $eventType, $recordedAt, $school->id, $settings)) {
             return [
                 'ok' => true,
                 'status' => 'already_scanned',
@@ -117,6 +127,10 @@ class ProcessScannerScan
                 $programId,
                 $source,
                 $meta,
+                $settings,
+                isset($payload['pickup_credential_token']) && $payload['pickup_credential_token'] !== ''
+                    ? (string) $payload['pickup_credential_token']
+                    : null,
             );
         }
 
@@ -128,6 +142,7 @@ class ProcessScannerScan
             $clientEventId,
             $source,
             $meta,
+            $settings,
         );
     }
 
@@ -231,14 +246,17 @@ class ProcessScannerScan
         AttendanceEventType $eventType,
         CarbonInterface $at,
         int $schoolId,
+        AttendanceSetting $settings,
     ): bool {
+        $window = max(1, (int) $settings->debounce_seconds);
+
         return AttendanceEvent::query()
             ->where('school_id', $schoolId)
             ->where('subject_type', $credential->subject_type->value)
             ->where('subject_id', $credential->subject_id)
             ->where('event_type', $eventType)
-            ->where('recorded_at', '>=', $at->copy()->subSeconds(self::DEBOUNCE_SECONDS))
-            ->where('recorded_at', '<=', $at->copy()->addSeconds(self::DEBOUNCE_SECONDS))
+            ->where('recorded_at', '>=', $at->copy()->subSeconds($window))
+            ->where('recorded_at', '<=', $at->copy()->addSeconds($window))
             ->exists();
     }
 
@@ -255,6 +273,8 @@ class ProcessScannerScan
         ?int $programId,
         AttendanceEventSource $source,
         array $meta,
+        AttendanceSetting $settings,
+        ?string $pickupCredentialToken = null,
     ): array {
         $student = StudentRecord::query()->with('user')->find($credential->subject_id);
 
@@ -268,6 +288,38 @@ class ProcessScannerScan
 
         $programId ??= $device->default_program_id;
 
+        $pickupCount = AuthorisedPickup::query()
+            ->where('student_record_id', $student->id)
+            ->count();
+
+        $verifiedPickup = null;
+
+        if ($eventType === AttendanceEventType::CheckOut) {
+            $pickupBlock = $this->evaluatePickupVerification(
+                $settings,
+                $pickupCount,
+                (int) $student->id,
+                $device->school->id,
+                $pickupCredentialToken,
+                $verifiedPickup,
+            );
+
+            if ($pickupBlock !== null) {
+                return $pickupBlock;
+            }
+        }
+
+        [$mode, $modeMeta] = $this->resolveAttendanceMode($settings, $programId);
+
+        if ($modeMeta !== []) {
+            $meta = array_merge($meta, $modeMeta);
+        }
+
+        if ($verifiedPickup !== null) {
+            $meta['authorised_pickup_id'] = $verifiedPickup->id;
+            $meta['authorised_pickup_name'] = $verifiedPickup->name;
+        }
+
         $result = $this->recordProgramAttendance->record(
             $student,
             $device->school,
@@ -277,7 +329,7 @@ class ProcessScannerScan
             $source,
             $device->user,
             null,
-            AttendanceDayMode::InOut,
+            $mode,
             $clientEventId,
             $credential->id,
             $meta === [] ? null : $meta,
@@ -306,6 +358,16 @@ class ProcessScannerScan
             ];
         }
 
+        $alerts = $this->childAlerts((int) $student->id);
+
+        if (
+            $eventType === AttendanceEventType::CheckOut
+            && $settings->pickup_verification === PickupVerificationMode::Warn
+            && ($pickupCount === 0 || $verifiedPickup === null)
+        ) {
+            $alerts['pickup_warning'] = true;
+        }
+
         return [
             'ok' => true,
             'status' => 'recorded',
@@ -316,7 +378,7 @@ class ProcessScannerScan
                 $result['day'],
                 $result['event']->program_id,
                 $result['event']->programme_scope_key,
-                $this->childAlerts((int) $student->id),
+                $alerts,
             ),
         ];
     }
@@ -333,6 +395,7 @@ class ProcessScannerScan
         string $clientEventId,
         AttendanceEventSource $source,
         array $meta,
+        AttendanceSetting $settings,
     ): array {
         $profile = StaffProfile::query()->with('user')->find($credential->subject_id);
 
@@ -357,7 +420,7 @@ class ProcessScannerScan
             'credential_id' => $credential->id,
             'client_event_id' => $clientEventId,
             'actor' => $device->user,
-            'mode' => AttendanceDayMode::InOut,
+            'mode' => $settings->mode,
             'meta' => $meta === [] ? null : $meta,
         ]);
 
@@ -374,6 +437,133 @@ class ProcessScannerScan
                 ['has_allergy_alert' => false, 'has_medical_alert' => false],
             ),
         ];
+    }
+
+    /**
+     * @return array{0: AttendanceDayMode, 1: array<string, mixed>}
+     */
+    private function resolveAttendanceMode(AttendanceSetting $settings, ?int $programId): array
+    {
+        $mode = $settings->mode;
+
+        if (
+            !$settings->require_in_out_for_hourly_fees
+            || $mode === AttendanceDayMode::InOut
+            || $programId === null
+        ) {
+            return [$mode, []];
+        }
+
+        $program = Program::query()->find($programId);
+
+        if ($program === null) {
+            return [$mode, []];
+        }
+
+        $type = $program->type instanceof ProgramType ? $program->type : ProgramType::tryFrom((string) $program->type);
+
+        if ($type !== null && $type->isDayProgrammeAttendance()) {
+            return [AttendanceDayMode::InOut, ['hourly_programme_forced_in_out' => true]];
+        }
+
+        return [$mode, []];
+    }
+
+    /**
+     * @return array{ok: false, status: int, body: array<string, mixed>}|null
+     */
+    /**
+     * @param  AuthorisedPickup|null  $verifiedPickup  Set when a pickup QR is accepted.
+     * @return array{ok: false, status: int, body: array<string, mixed>}|null
+     */
+    private function evaluatePickupVerification(
+        AttendanceSetting $settings,
+        int $pickupCount,
+        int $studentRecordId,
+        int $schoolId,
+        ?string $pickupCredentialToken,
+        ?AuthorisedPickup &$verifiedPickup,
+    ): ?array {
+        if ($settings->pickup_verification === PickupVerificationMode::Off) {
+            return null;
+        }
+
+        if ($pickupCount === 0) {
+            if ($settings->pickup_verification === PickupVerificationMode::Block) {
+                return [
+                    'ok' => false,
+                    'status' => 422,
+                    'body' => [
+                        'message' => 'No authorised pickup people are on file for this child.',
+                        'code' => 'pickup_not_configured',
+                    ],
+                ];
+            }
+
+            return null;
+        }
+
+        if ($pickupCredentialToken === null || $pickupCredentialToken === '') {
+            if ($settings->pickup_verification === PickupVerificationMode::Block) {
+                return [
+                    'ok' => false,
+                    'status' => 422,
+                    'body' => [
+                        'message' => 'Scan the pickup person\'s QR card to complete checkout.',
+                        'code' => 'pickup_scan_required',
+                    ],
+                ];
+            }
+
+            return null;
+        }
+
+        $pickup = $this->resolveAuthorisedPickupCredential($pickupCredentialToken, $schoolId, $studentRecordId);
+
+        if ($pickup === null) {
+            if ($settings->pickup_verification === PickupVerificationMode::Block) {
+                return [
+                    'ok' => false,
+                    'status' => 422,
+                    'body' => [
+                        'message' => 'This pickup card is not authorised for this child.',
+                        'code' => 'pickup_not_authorised',
+                    ],
+                ];
+            }
+
+            return null;
+        }
+
+        $verifiedPickup = $pickup;
+
+        return null;
+    }
+
+    private function resolveAuthorisedPickupCredential(
+        string $token,
+        int $schoolId,
+        int $studentRecordId,
+    ): ?AuthorisedPickup {
+        $hash = $this->credentialTokens->hash($token);
+        $credential = IdCredential::query()
+            ->where('token_hash', $hash)
+            ->where('school_id', $schoolId)
+            ->where('subject_type', IdCredentialSubjectType::AuthorisedPickup)
+            ->where('status', IdCredentialStatus::Active)
+            ->first();
+
+        if ($credential === null) {
+            return null;
+        }
+
+        $pickup = AuthorisedPickup::query()->find($credential->subject_id);
+
+        if ($pickup === null || (int) $pickup->student_record_id !== $studentRecordId) {
+            return null;
+        }
+
+        return $pickup;
     }
 
     /**

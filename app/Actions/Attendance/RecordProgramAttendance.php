@@ -3,6 +3,7 @@
 namespace App\Actions\Attendance;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Finance\ConsumeSessionPackSession;
 use App\Enums\AttendanceDayMode;
 use App\Enums\AttendanceEventSource;
 use App\Enums\AttendanceEventType;
@@ -14,6 +15,7 @@ use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Attendance\AttendanceEngine;
+use App\Services\Attendance\LegacyProgramAttendanceMirror;
 use App\Services\Attendance\ProgrammeAttendanceResolver;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
@@ -27,6 +29,8 @@ class RecordProgramAttendance
         private ProgrammeAttendanceResolver $resolver,
         private AttendanceEngine $engine,
         private RecordAuditEvent $recordAuditEvent,
+        private LegacyProgramAttendanceMirror $legacyMirror,
+        private ConsumeSessionPackSession $consumeSessionPack,
     ) {}
 
     /**
@@ -103,6 +107,19 @@ class RecordProgramAttendance
             $actor,
             $school,
         );
+
+        $this->legacyMirror->sync($result['day']);
+
+        if ($eventType === AttendanceEventType::CheckIn) {
+            $participation = $resolved['participation'];
+            $programType = $resolved['program']->type instanceof ProgramType
+                ? $resolved['program']->type
+                : ProgramType::tryFrom((string) $resolved['program']->type);
+
+            if ($programType !== null && !$programType->isDayProgrammeAttendance()) {
+                $this->consumeSessionPack->consume($participation);
+            }
+        }
 
         return $result;
     }

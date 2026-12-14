@@ -6,11 +6,13 @@ use App\Console\Commands\CreateBackup;
 use App\Console\Commands\EndLeaversAccess;
 use App\Console\Commands\GenerateUpcomingAcademicCycles;
 use App\Console\Commands\PostRecurringProgrammeFees;
+use App\Console\Commands\PostTermProgrammeFees;
 use App\Console\Commands\ProcessNotices;
 use App\Console\Commands\PruneExpiredInvitations;
 use App\Console\Commands\RefreshDemoData;
 use App\Console\Commands\RehearseRestore;
 use App\Console\Commands\SendAcademicCalendarReminders;
+use App\Console\Commands\SendBirthdayReminders;
 use App\Http\Controllers\HealthController;
 use App\Jobs\RecordQueueHeartbeat;
 use Illuminate\Foundation\Inspiring;
@@ -42,7 +44,11 @@ Schedule::command(GenerateUpcomingAcademicCycles::class)->weeklyOn(1, '01:00')->
 
 Schedule::command(SendAcademicCalendarReminders::class)->dailyAt('07:15')->withoutOverlapping()->onOneServer();
 
+Schedule::command(SendBirthdayReminders::class)->dailyAt('06:00')->withoutOverlapping()->onOneServer();
+
 Schedule::command(PostRecurringProgrammeFees::class)->monthlyOn(1, '02:15')->withoutOverlapping()->onOneServer();
+
+Schedule::command(PostTermProgrammeFees::class)->monthlyOn(1, '02:20')->withoutOverlapping()->onOneServer();
 
 // Include uploaded files so restored database references have matching files.
 Schedule::command(CreateBackup::class, ['--with-files'])->dailyAt('01:30')->withoutOverlapping()->onOneServer();

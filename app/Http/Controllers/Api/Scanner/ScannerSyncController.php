@@ -25,6 +25,7 @@ class ScannerSyncController extends Controller
             'scans.*.client_event_id' => ['required', 'uuid'],
             'scans.*.program_id' => ['nullable', 'integer'],
             'scans.*.event_type' => ['nullable', 'in:check_in,check_out,mark_present,mark_absent,mark_late'],
+            'scans.*.pickup_credential_token' => ['nullable', 'string'],
         ]);
 
         /** @var Collection<int, array<string, mixed>> $ordered */

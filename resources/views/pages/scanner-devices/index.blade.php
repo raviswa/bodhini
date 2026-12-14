@@ -7,5 +7,10 @@
 @section('page_heading', 'Scanner devices')
 
 @section('content')
-    @livewire('scanner-device-manager')
+    <div class="flex flex-col gap-6">
+        @can('manage attendance settings')
+            @livewire('attendance-settings-form')
+        @endcan
+        @livewire('scanner-device-manager')
+    </div>
 @endsection

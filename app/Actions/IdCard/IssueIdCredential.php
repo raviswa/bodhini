@@ -4,10 +4,11 @@ namespace App\Actions\IdCard;
 
 use App\Actions\Audit\RecordAuditEvent;
 use App\Enums\AuditAction;
+use App\Enums\GuardianConsentKind;
 use App\Enums\IdCredentialEventAction;
 use App\Enums\IdCredentialStatus;
-use App\Enums\GuardianConsentKind;
 use App\Enums\IdCredentialSubjectType;
+use App\Models\AuthorisedPickup;
 use App\Models\IdCredential;
 use App\Models\IdCredentialEvent;
 use App\Models\School;
@@ -145,6 +146,10 @@ class IssueIdCredential
                 ->where('school_id', $schoolId)
                 ->exists(),
             IdCredentialSubjectType::StaffProfile => StaffProfile::query()
+                ->whereKey($subjectId)
+                ->where('school_id', $schoolId)
+                ->exists(),
+            IdCredentialSubjectType::AuthorisedPickup => AuthorisedPickup::query()
                 ->whereKey($subjectId)
                 ->where('school_id', $schoolId)
                 ->exists(),

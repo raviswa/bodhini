@@ -20,6 +20,8 @@ class ProgramFeeTemplate extends Model
         'name',
         'fee_kind',
         'amount_paise',
+        'sessions_per_pack',
+        'term_bill_month',
         'hourly_rate_paise',
         'included_minutes_per_day',
         'grace_minutes',
@@ -36,6 +38,8 @@ class ProgramFeeTemplate extends Model
         return [
             'fee_kind' => ProgramFeeKind::class,
             'amount_paise' => 'integer',
+            'sessions_per_pack' => 'integer',
+            'term_bill_month' => 'integer',
             'hourly_rate_paise' => 'integer',
             'included_minutes_per_day' => 'integer',
             'grace_minutes' => 'integer',

@@ -49,6 +49,12 @@ class SaveProgramFeeTemplate
                 'name' => trim($attributes['name']),
                 'fee_kind' => $kind,
                 'amount_paise' => (int) ($attributes['amount_paise'] ?? 0),
+                'sessions_per_pack' => $kind === ProgramFeeKind::SessionPack
+                    ? (int) ($attributes['sessions_per_pack'] ?? 0)
+                    : null,
+                'term_bill_month' => $kind === ProgramFeeKind::Term
+                    ? (int) ($attributes['term_bill_month'] ?? 0)
+                    : null,
                 'hourly_rate_paise' => $attributes['hourly_rate_paise'] ?? null,
                 'included_minutes_per_day' => $attributes['included_minutes_per_day'] ?? null,
                 'grace_minutes' => (int) ($attributes['grace_minutes'] ?? 0),
@@ -73,7 +79,16 @@ class SaveProgramFeeTemplate
     private function refuseInvalidKindPayload(ProgramFeeKind $kind, array $attributes): void
     {
         if ($kind === ProgramFeeKind::SessionPack) {
-            throw new InvalidValueException('Session pack templates are not available in this release yet.');
+            if ((int) ($attributes['sessions_per_pack'] ?? 0) <= 0) {
+                throw new InvalidValueException('Session pack templates need a positive session count.');
+            }
+        }
+
+        if ($kind === ProgramFeeKind::Term) {
+            $month = (int) ($attributes['term_bill_month'] ?? 0);
+            if ($month < 1 || $month > 12) {
+                throw new InvalidValueException('Term templates need a bill month between 1 and 12.');
+            }
         }
 
         if ($kind === ProgramFeeKind::HourlyExtended) {
