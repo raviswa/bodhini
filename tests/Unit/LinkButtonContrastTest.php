@@ -5,8 +5,8 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * April UI paints its "link" button variant with --primary, a surface colour
- * that is unreadable as text in both themes. The application repaints it.
+ * April UI paints its "link" button variant with --primary. That token is now
+ * the teal button fill, so link text uses the readable brand ink.
  */
 class LinkButtonContrastTest extends TestCase
 {
@@ -32,7 +32,7 @@ class LinkButtonContrastTest extends TestCase
 
         $position = strpos($css, $selector);
         $declaration = substr($css, $position, strpos($css, '}', $position) - $position);
-        $this->assertStringContainsString('color: hsl(var(--primary-foreground));', $declaration);
+        $this->assertStringContainsString('color: hsl(var(--brand-ink));', $declaration);
     }
 
     public function test_the_override_sits_outside_every_layer(): void

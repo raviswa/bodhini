@@ -5,8 +5,8 @@ namespace Tests\Unit;
 use PHPUnit\Framework\TestCase;
 
 /**
- * April UI binds the focus ring to --primary, a surface colour that is almost
- * invisible against the page. The application repaints it.
+ * April UI binds the focus ring to --primary. Warm Sunrise makes that token a
+ * teal fill, so the ring follows the readable brand ink instead.
  */
 class FocusRingContrastTest extends TestCase
 {
@@ -28,9 +28,9 @@ class FocusRingContrastTest extends TestCase
 
         // The ring must be readable on the light theme and on the dark one,
         // so both blocks carry it.
-        $this->assertSame(2, substr_count($css, '--ring: var(--primary-foreground);'));
-        $this->assertMatchesRegularExpression('/:root\s*\{\s*--ring: var\(--primary-foreground\);/', $css);
-        $this->assertMatchesRegularExpression('/\.dark\s*\{\s*--ring: var\(--primary-foreground\);/', $css);
+        $this->assertSame(2, substr_count($css, '--ring: var(--brand-ink);'));
+        $this->assertMatchesRegularExpression('/:root\s*\{\s*--ring: var\(--brand-ink\);/', $css);
+        $this->assertMatchesRegularExpression('/\.dark\s*\{\s*--ring: var\(--brand-ink\);/', $css);
     }
 
     public function test_the_override_sits_outside_every_layer(): void
@@ -38,7 +38,7 @@ class FocusRingContrastTest extends TestCase
         // A rule inside @layer loses to the Tailwind utility of the same name,
         // whatever its specificity.
         $css = $this->read('resources/css/app.css');
-        $before = substr($css, 0, (int) strpos($css, '--ring: var(--primary-foreground);'));
+        $before = substr($css, 0, (int) strpos($css, '--ring: var(--brand-ink);'));
 
         $this->assertSame(
             substr_count($before, '{') - 1,

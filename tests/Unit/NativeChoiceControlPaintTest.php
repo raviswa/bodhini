@@ -22,7 +22,7 @@ class NativeChoiceControlPaintTest extends TestCase
         $position = strpos($css, $selector);
         $declaration = substr($css, $position, strpos($css, '}', $position) - $position);
 
-        $this->assertStringContainsString('accent-color: hsl(var(--primary-foreground));', $declaration);
+        $this->assertStringContainsString('accent-color: hsl(var(--brand-ink));', $declaration);
         $this->assertStringContainsString('width: 1rem;', $declaration);
         $this->assertStringContainsString('height: 1rem;', $declaration);
     }

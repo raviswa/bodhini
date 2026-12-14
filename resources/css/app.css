@@ -23,11 +23,94 @@
     min-width: 0;
 }
 
-/* Use the readable foreground token for links; --primary is a surface color.
-   Keep these rules outside layers to override Tailwind utilities. */
+/* Warm Sunrise, painted over April's palette. The package stylesheet is left
+   as it shipped. --primary is the teal button fill and --primary-foreground
+   is the white label on that fill. --brand-ink is the teal that has to be
+   read on the page, because the white label would disappear there. */
+:root {
+    --background: 36 100% 98%;
+    --foreground: 210 24% 16%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 24% 16%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 24% 16%;
+    --primary: 181 84% 26%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 36 35% 93%;
+    --secondary-foreground: 210 24% 16%;
+    --muted: 36 30% 94%;
+    --muted-foreground: 220 9% 46%;
+    --accent: 37 90% 56%;
+    --accent-foreground: 210 24% 16%;
+    --destructive: 0 57% 53%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 32 18% 86%;
+    --input: 32 18% 86%;
+    --radius: 0.875rem;
+    --brand-ink: 181 84% 26%;
+    --sidebar-background: 36 45% 96%;
+    --sidebar-foreground: 210 24% 16%;
+    --sidebar-primary: 181 84% 26%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 36 40% 92%;
+    --sidebar-accent-foreground: 210 24% 16%;
+    --sidebar-border: 32 18% 86%;
+    --sidebar-ring: 181 84% 26%;
+    --chart-1: hsl(181 84% 26%);
+    --chart-2: hsl(37 90% 56%);
+    --chart-3: hsl(7 45% 51%);
+    --chart-4: hsl(153 55% 33%);
+    --chart-5: hsl(210 24% 16%);
+}
+
+.dark {
+    --background: 30 12% 8%;
+    --foreground: 36 40% 94%;
+    --card: 30 10% 11%;
+    --card-foreground: 36 40% 94%;
+    --popover: 30 10% 11%;
+    --popover-foreground: 36 40% 94%;
+    --primary: 181 84% 26%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 30 8% 16%;
+    --secondary-foreground: 36 40% 94%;
+    --muted: 30 8% 16%;
+    --muted-foreground: 30 10% 72%;
+    --accent: 37 28% 18%;
+    --accent-foreground: 36 40% 94%;
+    --destructive: 0 57% 53%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 30 8% 20%;
+    --input: 30 8% 20%;
+    --brand-ink: 181 55% 55%;
+    --sidebar-background: 30 14% 6%;
+    --sidebar-foreground: 36 40% 94%;
+    --sidebar-primary: 181 84% 26%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 30 8% 14%;
+    --sidebar-accent-foreground: 36 40% 94%;
+    --sidebar-border: 30 8% 16%;
+    --sidebar-ring: 181 55% 55%;
+    --chart-1: hsl(181 55% 55%);
+    --chart-2: hsl(37 70% 60%);
+    --chart-3: hsl(7 55% 64%);
+    --chart-4: hsl(153 45% 52%);
+    --chart-5: hsl(36 40% 80%);
+}
+
+/* Link-styled buttons use the brand ink. The white foreground token is only
+   readable on the teal fill. Keep these rules outside layers. */
 [data-slot="button"].text-primary,
 [data-slot="editor-content"] .tiptap a {
-    color: hsl(var(--primary-foreground));
+    color: hsl(var(--brand-ink));
+}
+
+/* Icons and text links sit on a pale surface, so they take the ink.
+   An anchor that is itself a teal button keeps the white label. */
+a.text-primary-foreground:not(.bg-primary),
+.bg-muted.text-primary-foreground,
+.bg-primary\/10.text-primary-foreground {
+    color: hsl(var(--brand-ink));
 }
 
 /* Notice content is sanitized to this small set of tags before it is stored.
@@ -102,7 +185,7 @@
 }
 
 .rich-text a {
-    color: hsl(var(--primary-foreground));
+    color: hsl(var(--brand-ink));
     text-decoration: underline;
     text-underline-offset: 2px;
 }
@@ -125,21 +208,21 @@
     color: hsl(var(--destructive-text));
 }
 
-/* Use the foreground token for focus rings to meet 3:1 contrast in both themes.
+/* The focus ring uses the brand ink. White button text would vanish on the page.
    Keep these rules outside layers to override Tailwind utilities. */
 :root {
-    --ring: var(--primary-foreground);
+    --ring: var(--brand-ink);
 }
 
 .dark {
-    --ring: var(--primary-foreground);
+    --ring: var(--brand-ink);
 }
 
 /* Match native checkbox size and color to custom controls.
    Exclude switches, which draw their own tracks. Override utilities outside layers. */
 input[type="checkbox"]:not([role="switch"]),
 input[type="radio"] {
-    accent-color: hsl(var(--primary-foreground));
+    accent-color: hsl(var(--brand-ink));
     width: 1rem;
     height: 1rem;
 }
