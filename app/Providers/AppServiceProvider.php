@@ -7,6 +7,7 @@ use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Jetstream\DeleteUser;
 use App\Contracts\HoursStayedReader;
+use App\Contracts\RazorpayPaymentGateway;
 use App\Contracts\SubscriptionGateway;
 use App\Enums\OrganizationPermission;
 use App\Enums\PlatformPermission;
@@ -26,6 +27,7 @@ use App\Services\Authorization\OrganizationPermissionScope;
 use App\Services\Authorization\SystemPermissionScope;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
+use App\Services\Finance\StubRazorpayPaymentGateway;
 use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
 use App\Services\Subscription\ManualSubscriptionGateway;
@@ -80,6 +82,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(SubscriptionGateway::class, ManualSubscriptionGateway::class);
 
         $this->app->bind(HoursStayedReader::class, ProgramHoursStayedReader::class);
+
+        $this->app->singleton(
+            RazorpayPaymentGateway::class,
+            StubRazorpayPaymentGateway::class,
+        );
 
         // One school context per request, shared by every query and policy.
         $this->app->scoped(SchoolContext::class);

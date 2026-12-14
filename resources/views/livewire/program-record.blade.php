@@ -315,4 +315,8 @@
             @endif
         @endif
     </section>
+
+    @can('read programme fee ledger')
+        <livewire:program-fee-templates :program="$program" :key="'program-fees-'.$program->id" />
+    @endcan
 </div>

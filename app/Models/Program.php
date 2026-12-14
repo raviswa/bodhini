@@ -89,6 +89,16 @@ class Program extends Model
         return $this->hasMany(ProgramSession::class)->orderBy('starts_at');
     }
 
+    /**
+     * Fee templates that bill places in this programme.
+     *
+     * @return HasMany<ProgramFeeTemplate, $this>
+     */
+    public function feeTemplates(): HasMany
+    {
+        return $this->hasMany(ProgramFeeTemplate::class)->orderBy('name');
+    }
+
     public function isDayProgrammeAttendance(): bool
     {
         return $this->type->isDayProgrammeAttendance();

@@ -640,6 +640,21 @@ enum AuditAction: string
     case ProgramChanged = 'program.changed';
 
     /**
+     * A programme fee template was created or edited.
+     */
+    case ProgrammeFeeTemplateSaved = 'programme_fee_template.saved';
+
+    /**
+     * A line was posted to the academy student fee ledger.
+     */
+    case StudentFeeLedgerPosted = 'student_fee_ledger.posted';
+
+    /**
+     * A numbered fee receipt was issued for a manual payment.
+     */
+    case StudentFeeReceiptIssued = 'student_fee_receipt.issued';
+
+    /**
      * A learner was given a place in a programme, or a place changed state.
      */
     case ProgramParticipationChanged = 'program.participation_changed';
@@ -915,6 +930,9 @@ enum AuditAction: string
             self::AuthorisedPickupChanged => 'Authorised pickup changed',
             self::CohortMembershipChanged => 'Group membership changed',
             self::ProgramChanged => 'Programme changed',
+            self::ProgrammeFeeTemplateSaved => 'Programme fee template saved',
+            self::StudentFeeLedgerPosted => 'Programme fee ledger posted',
+            self::StudentFeeReceiptIssued => 'Programme fee receipt issued',
             self::ProgramParticipationChanged => 'Programme place changed',
             self::GraduationPlanChanged => 'Graduation plan changed',
             self::GraduationExemptionChanged => 'Graduation excusal changed',
