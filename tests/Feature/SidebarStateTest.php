@@ -55,8 +55,8 @@ class SidebarStateTest extends TestCase
 
     public function test_a_closed_submenu_stays_hidden_until_alpine_starts(): void
     {
-        $this->authorized_user(['read boarding']);
-        features()->enable(Feature::Boarding);
+        $this->authorized_user(['read support plan', 'read health record']);
+        features()->enable(Feature::Wellbeing);
 
         $html = $this->get('dashboard')
             ->assertOk()
@@ -69,28 +69,6 @@ class SidebarStateTest extends TestCase
         foreach ($panels as $panel) {
             $this->assertStringContainsString('x-cloak', $panel, 'A closed submenu must be cloaked.');
         }
-    }
-
-    public function test_the_sidebar_links_to_report_cards_transcripts_and_promotions(): void
-    {
-        $this->authorized_user(['read report', 'read promotion', 'view graduations']);
-
-        Livewire::test(Menu::class)
-            ->assertSee(route('report-cards.index'))
-            ->assertSee(route('transcripts.index'))
-            ->assertSee(route('students.promotions'))
-            ->assertSee(route('students.graduations'));
-    }
-
-    public function test_the_sidebar_hides_report_cards_and_promotions_without_permission(): void
-    {
-        $this->authorized_user([]);
-
-        Livewire::test(Menu::class)
-            ->assertDontSee(route('report-cards.index'))
-            ->assertDontSee(route('transcripts.index'))
-            ->assertDontSee(route('students.promotions'))
-            ->assertDontSee(route('students.graduations'));
     }
 
     public function test_the_sidebar_links_to_account_invitations_only_for_account_managers(): void
@@ -109,20 +87,15 @@ class SidebarStateTest extends TestCase
 
     public function test_multi_page_features_are_grouped_in_the_sidebar(): void
     {
-        $this->authorized_user(['read boarding', 'read library']);
-        features()->enable(Feature::Boarding);
-        features()->enable(Feature::Library);
+        $this->authorized_user(['read support plan', 'read health record']);
+        features()->enable(Feature::Wellbeing);
 
         /** @var list<array<string, mixed>> $menu */
         $menu = Livewire::test(Menu::class)->get('menu');
 
         $this->assertSame(
-            ['Houses', 'Nights away'],
-            $this->submenuLabels($menu, 'Boarding'),
-        );
-        $this->assertSame(
-            ['Catalogue', 'Lending desk', 'Library queue'],
-            $this->submenuLabels($menu, 'Library'),
+            ['Support plans', 'Health records'],
+            $this->submenuLabels($menu, 'Student support'),
         );
     }
 
@@ -137,9 +110,9 @@ class SidebarStateTest extends TestCase
         $this->assertStringNotContainsString('View students', $this->withoutLivewireSnapshots($html));
     }
 
-    public function test_a_parent_does_not_see_staff_syllabus_or_timetable_navigation(): void
+    public function test_a_parent_does_not_see_staff_timetable_navigation(): void
     {
-        $this->authorized_user(['read syllabus', 'read timetable']);
+        $this->authorized_user(['read timetable']);
         auth()->user()->assignRole('parent');
 
         $menu = Livewire::test(Menu::class)->get('menu');
@@ -149,7 +122,6 @@ class SidebarStateTest extends TestCase
             ->filter()
             ->all();
 
-        $this->assertNotContains('Syllabi', $items);
         $this->assertNotContains('Timetables', $items);
     }
 

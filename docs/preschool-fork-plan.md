@@ -1,11 +1,12 @@
 # Bodhini preschool SaaS fork — Phase 0 plan
 
-**Status:** Phase 0 **approved** (2026-11-23). Phase 1 in progress — **operating-entity layer in Phase 1 scope**.  
+**Status:** Phase 0 **approved** (2026-11-23). Phase 1 SaaS + QR attendance (ID plan 1–4) largely shipped.  
+**Scope revisit (2026-12-14):** Full academy brief re-audited — remaining work is phased in [`bodhini-scope-gap-and-phases.md`](bodhini-scope-gap-and-phases.md) (Phases A–J). Daily reports/photos are **out of scope** for the current brief.  
 **Codebase:** Skuul V3 hard fork (Laravel 13, Livewire 4, Spatie Permission, MySQL, Redis).  
-**Product:** Indian preschool + daycare + evening enrichment — owned chains **and** franchise networks.  
+**Product:** Indian academies — preschool as **one programme type** + daycare + enrichment + tuition; owned chains **and** franchise.  
 **Tenant:** Organization (brand) → **Operating entity** (legal entity) → Campus.  
-**First pilot:** **Vidhya Sadhan** — owned single centre (one org, one auto-created operating entity, one campus; already in Autom8). Owned-chain path first; franchise is an extension, not a rewrite.  
-**Related plans:** [`id-card-qr-attendance-plan.md`](id-card-qr-attendance-plan.md), Autom8 `docs/bodhini-integration-contract.md`.
+**First pilot:** **Vidhya Sadhan**.  
+**Related plans:** [`bodhini-scope-gap-and-phases.md`](bodhini-scope-gap-and-phases.md), [`id-card-qr-attendance-plan.md`](id-card-qr-attendance-plan.md), Autom8 contract (not yet in repo).
 
 ---
 

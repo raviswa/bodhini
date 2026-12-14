@@ -722,6 +722,46 @@ enum AuditAction: string
     case InstallationCompleted = 'installation.completed';
 
     /**
+     * An ID credential was issued for a child or staff member.
+     */
+    case IdCredentialIssued = 'id_credential.issued';
+
+    /**
+     * An ID credential was replaced; the previous token no longer scans.
+     */
+    case IdCredentialReplaced = 'id_credential.replaced';
+
+    /**
+     * An ID credential was deactivated.
+     */
+    case IdCredentialDeactivated = 'id_credential.deactivated';
+
+    /**
+     * A campus ID card template (design and colours) was saved.
+     */
+    case IdCardTemplateSaved = 'id_card_template.saved';
+
+    /**
+     * One or more ID cards were rendered for print.
+     */
+    case IdCardsPrinted = 'id_cards.printed';
+
+    /**
+     * Programme-scoped attendance was recorded (In/Out or mark).
+     */
+    case ProgramAttendanceRecorded = 'program_attendance.recorded';
+
+    /**
+     * A staff scanner device was registered.
+     */
+    case ScannerDeviceRegistered = 'scanner_device.registered';
+
+    /**
+     * A staff scanner device was revoked.
+     */
+    case ScannerDeviceRevoked = 'scanner_device.revoked';
+
+    /**
      * A web address was claimed for an organization.
      */
     case SchoolDomainAdded = 'school_domain.added';
@@ -890,6 +930,14 @@ enum AuditAction: string
             self::PlatformCampusOpened => 'Platform opened campus',
             self::OperatingEntityCreated => 'Operating entity created',
             self::InstallationCompleted => 'Application installed',
+            self::IdCredentialIssued => 'ID card issued',
+            self::IdCredentialReplaced => 'ID card replaced',
+            self::IdCredentialDeactivated => 'ID card deactivated',
+            self::IdCardTemplateSaved => 'ID card template saved',
+            self::IdCardsPrinted => 'ID cards printed',
+            self::ProgramAttendanceRecorded => 'Programme attendance recorded',
+            self::ScannerDeviceRegistered => 'Scanner device registered',
+            self::ScannerDeviceRevoked => 'Scanner device revoked',
         };
     }
 }

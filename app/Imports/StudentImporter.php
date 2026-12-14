@@ -83,6 +83,31 @@ class StudentImporter implements Importer
     }
 
     /**
+     * Get one sample row for a downloadable CSV template.
+     *
+     * @return array<string, string>
+     */
+    public function exampleRow(): array
+    {
+        return [
+            'name' => 'Anika Sharma',
+            'email' => 'anika.sharma@example.test',
+            'birthday' => '2022-06-15',
+            'level' => 'Pre-K',
+            'section' => 'A',
+            'source_id' => 'CHILD-001',
+            'gender' => 'Female',
+            'admission_number' => 'VS-2026-001',
+            'admission_date' => '2026-06-01',
+            'address' => '7 Venkateshwara Nagar Main Road',
+            'city' => 'Chennai',
+            'state' => 'Tamil Nadu',
+            'nationality' => 'Indian',
+            'phone' => '9884341413',
+        ];
+    }
+
+    /**
      * Get the rules one row must follow.
      *
      * @return array<string, mixed>

@@ -4,10 +4,8 @@ namespace Tests\Feature;
 
 use App\Actions\School\GrantSchoolMembership;
 use App\Enums\AdmissionWaitlistStatus;
-use App\Enums\Feature;
 use App\Livewire\AcademicCycleSectionForm;
 use App\Livewire\AcademicLevelForm;
-use App\Livewire\BoardingRollSheet;
 use App\Livewire\EditCustomTimetableItemForm;
 use App\Livewire\EditExamForm;
 use App\Livewire\EditTimetableForm;
@@ -16,12 +14,8 @@ use App\Models\AcademicLevel;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AdmissionWaitlistEntry;
-use App\Models\BoardingResidence;
-use App\Models\BoardingRoll;
 use App\Models\Cohort;
-use App\Models\CourseOffering;
 use App\Models\CustomTimetableItem;
-use App\Models\Dormitory;
 use App\Models\Exam;
 use App\Models\Fee;
 use App\Models\FeeCategory;
@@ -30,14 +24,12 @@ use App\Models\ImportBatch;
 use App\Models\Incident;
 use App\Models\Notice;
 use App\Models\Program;
-use App\Models\Promotion;
 use App\Models\School;
 use App\Models\StaffProfile;
 use App\Models\StudentHealthRecord;
 use App\Models\StudentRecord;
 use App\Models\Subject;
 use App\Models\SupportPlan;
-use App\Models\Syllabus;
 use App\Models\Timetable;
 use App\Models\TimetableTimeSlot;
 use App\Models\User;
@@ -85,7 +77,6 @@ class CrossSchoolAccessTest extends TestCase
         return [
             'academic year' => ['academicYear', 'dashboard/academic-years/%d', ['academic year']],
             'subject' => ['subject', 'dashboard/subjects/%d', ['subject']],
-            'syllabus' => ['syllabus', 'dashboard/syllabi/%d', ['syllabus']],
             'exam' => ['exam', 'dashboard/exams/%d', ['exam']],
             'notice' => ['notice', 'dashboard/notices/%d', ['notice']],
             'custom timetable item' => ['customTimetableItem', 'dashboard/custom-timetable-items/%d', ['custom timetable item']],
@@ -317,15 +308,6 @@ class CrossSchoolAccessTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_a_promotion_of_another_school_cannot_be_read(): void
-    {
-        $promotion = $this->records['promotion'];
-
-        $this->authorized_user(['read promotion'])
-            ->get("dashboard/students/promotions/$promotion->id")
-            ->assertForbidden();
-    }
-
     public function test_a_student_of_another_school_cannot_be_reached(): void
     {
         $student = $this->records['student'];
@@ -392,31 +374,6 @@ class CrossSchoolAccessTest extends TestCase
         $actor->get(route('health-records.edit', $enrollment))->assertNotFound();
     }
 
-    public function test_a_boarding_roll_of_another_school_is_out_of_reach(): void
-    {
-        features()->enable(Feature::Boarding);
-        $house = Dormitory::factory()->create(['school_id' => $this->otherSchool->id]);
-        $roll = BoardingRoll::factory()->create([
-            'school_id' => $this->otherSchool->id,
-            'dormitory_id' => $house->id,
-        ]);
-        $actor = $this->authorized_user(['read boarding', 'manage boarding']);
-
-        $actor->get(route('boarding-rolls.show', $roll))->assertNotFound();
-        Livewire::test(BoardingRollSheet::class, ['roll' => $roll])->assertNotFound();
-    }
-
-    public function test_a_shared_residence_of_another_organization_is_out_of_reach(): void
-    {
-        $residence = BoardingResidence::factory()->create([
-            'organization_id' => $this->otherSchool->organization_id,
-        ]);
-        $actor = $this->authorized_user(['read boarding']);
-
-        $actor->get(route('organizations.boarding-residences.index', $residence->organization_id))
-            ->assertForbidden();
-    }
-
     public function test_the_index_screens_only_count_the_working_school(): void
     {
         $this->assertSame(1, AcademicYear::inSchool($this->otherSchool)->count());
@@ -481,13 +438,6 @@ class CrossSchoolAccessTest extends TestCase
         $subject = Subject::factory()->create([
             'school_id' => $this->otherSchool->id,
         ]);
-        $courseOffering = CourseOffering::factory()->create([
-            'school_id' => $this->otherSchool->id,
-            'academic_year_id' => $academicYear->id,
-            'academic_period_id' => $academicPeriod->id,
-            'academic_level_id' => $academicLevel->id,
-            'subject_id' => $subject->id,
-        ]);
         $exam = Exam::factory()->create(['academic_period_id' => $academicPeriod->id]);
         $feeCategory = FeeCategory::factory()->create(['school_id' => $this->otherSchool->id]);
         $timetable = Timetable::factory()->create([
@@ -517,21 +467,11 @@ class CrossSchoolAccessTest extends TestCase
             'timetable' => $timetable,
             'student' => $student,
             'otherAdmin' => $this->adminOfOtherSchool(),
-            'syllabus' => Syllabus::factory()->create([
-                'course_offering_id' => $courseOffering->id,
-            ]),
             'notice' => Notice::factory()->create(['school_id' => $this->otherSchool->id]),
             'customTimetableItem' => CustomTimetableItem::factory()->create(['school_id' => $this->otherSchool->id]),
             'fee' => Fee::factory()->create(['fee_category_id' => $feeCategory->id]),
             'feeInvoice' => FeeInvoice::factory()->create(['user_id' => $student->id]),
             'timetableTimeSlot' => TimetableTimeSlot::factory()->create(['timetable_id' => $timetable->id]),
-            'promotion' => Promotion::factory()->create([
-                'school_id' => $this->otherSchool->id,
-                'academic_year_id' => $academicYear->id,
-                'source_academic_cycle_section_id' => $cycleSection->id,
-                'destination_academic_cycle_section_id' => $cycleSection->id,
-                'students' => [$student->id],
-            ]),
             'waitlistEntry' => $waitlistEntry,
         ];
 

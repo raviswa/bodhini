@@ -2,32 +2,18 @@
 
 namespace Database\Seeders\Demo;
 
-use App\Actions\Boarding\AssignBoardingPlace;
-use App\Actions\Boarding\AssignBoardingSupervisor;
-use App\Actions\Boarding\AttachDormitoryToBoardingResidence;
-use App\Actions\Boarding\CreateBoardingResidence;
-use App\Actions\Boarding\LinkSchoolToBoardingResidence;
-use App\Actions\Boarding\ManageBoardingHouse;
-use App\Actions\Boarding\RecordBoardingRoll;
-use App\Actions\Boarding\StartBoardingRoll;
 use App\Actions\Cohort\ChangeProgramParticipation;
 use App\Actions\Cohort\SaveProgram;
 use App\Actions\Discipline\ReportIncident;
 use App\Actions\Facility\BookFacility;
 use App\Actions\Facility\ManageFacility;
-use App\Actions\Library\IssueLoan;
-use App\Actions\Library\ReturnLoan;
-use App\Actions\Library\ShelveLibraryCopies;
 use App\Actions\Notice\PublishNotice;
 use App\Actions\Staff\ManageStaffLeave;
 use App\Actions\Staff\ManageStaffProfile;
 use App\Actions\Wellbeing\ManageSupportPlan;
-use App\Enums\BoardingRollEntryStatus;
-use App\Enums\BoardingRollType;
 use App\Enums\CalendarEventType;
 use App\Enums\EmploymentType;
 use App\Enums\FacilityKind;
-use App\Enums\Feature;
 use App\Enums\IncidentCategory;
 use App\Enums\IncidentParticipantRole;
 use App\Enums\IncidentStatus;
@@ -35,14 +21,11 @@ use App\Enums\LeaveType;
 use App\Enums\NoticeAudienceScope;
 use App\Enums\ParticipationStatus;
 use App\Enums\ProgramType;
-use App\Enums\SupervisionRole;
 use App\Enums\SupportCategory;
 use App\Enums\SupportPlanStatus;
 use App\Models\AcademicPeriod;
 use App\Models\CalendarEvent;
-use App\Models\DormitoryBed;
 use App\Models\Facility;
-use App\Models\LibraryCopy;
 use App\Models\Notice;
 use App\Models\ProgramParticipation;
 use App\Models\StaffProfile;
@@ -53,8 +36,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Fill the parts of school life outside the classroom: the calendar, the
- * notice board, care and conduct, staff leave, clubs, rooms, boarding and
- * the library.
+ * notice board, care and conduct, staff leave, clubs, and rooms.
  *
  * Every date follows today, so the calendar and the dashboard always show
  * something in the coming days.
@@ -67,9 +49,6 @@ class StudentLife implements DemoPart
     {
         $this->demo = $demo;
 
-        features()->enable(Feature::Boarding, $demo->campus, $demo->platformAdmin);
-        features()->enable(Feature::Library, $demo->campus, $demo->platformAdmin);
-
         $this->createCalendarEvents();
         $this->createNotices();
         $this->createIncidents();
@@ -77,8 +56,6 @@ class StudentLife implements DemoPart
         $this->createStaffLeave();
         $this->createProgrammes();
         $this->createFacilities();
-        $this->createBoarding();
-        $this->createLibrary();
     }
 
     /**
@@ -382,98 +359,6 @@ class StudentLife implements DemoPart
             'capacity' => $capacity,
             'notes' => $notes,
         ]);
-    }
-
-    /**
-     * A district residence hall with one house of boarders, last night's
-     * completed roll and this morning's roll half taken.
-     */
-    private function createBoarding(): void
-    {
-        $admin = $this->demo->platformAdmin;
-        $residence = app(CreateBoardingResidence::class)->create($this->demo->organization, 'Riverside Residence Hall', 'Shared by the district for students who live far from campus.', $admin);
-        app(LinkSchoolToBoardingResidence::class)->link($residence, $this->demo->campus, $admin);
-
-        $house = app(ManageBoardingHouse::class)->open($this->demo->campus->id, 'Cedar House', 'House', 'Second floor of Riverside Residence Hall.', 3, 2);
-        app(AttachDormitoryToBoardingResidence::class)->attach($residence, $house, $admin);
-        app(AssignBoardingSupervisor::class)->assign($house, $this->demo->teachers['Physical Education'], SupervisionRole::Warden, $this->demo->academicYear->starts_on->copy(), $admin);
-
-        $beds = DormitoryBed::query()
-            ->whereHas('room', fn ($room) => $room->where('dormitory_id', $house->id))
-            ->orderBy('id')
-            ->get();
-        $boarders = [
-            $this->demo->students['11A'][2],
-            $this->demo->students['11B'][0],
-            $this->demo->students['12A'][1],
-            $this->demo->students['12A'][3],
-            $this->demo->students['12B'][2],
-        ];
-
-        foreach ($boarders as $index => $student) {
-            app(AssignBoardingPlace::class)->assign($this->enrollment($student), $beds[$index], $admin, 'Lives outside the district bus routes.', $this->demo->academicYear->starts_on->copy());
-        }
-
-        $rolls = app(StartBoardingRoll::class);
-        $recorder = app(RecordBoardingRoll::class);
-        $warden = $this->demo->teachers['Physical Education'];
-
-        $evening = $rolls->start($house, BoardingRollType::Evening, now()->subDay()->toDateString(), $warden);
-        $answers = [BoardingRollEntryStatus::Present, BoardingRollEntryStatus::Present, BoardingRollEntryStatus::Late, BoardingRollEntryStatus::Present, BoardingRollEntryStatus::Away];
-        $recorder->record($evening, $evening->entries()->orderBy('id')->get()->values()->map(fn ($entry, int $index): array => [
-            'id' => $entry->id,
-            'status' => $answers[$index]->value,
-            'location' => $answers[$index] === BoardingRollEntryStatus::Away ? 'Away game with the soccer team' : null,
-            'note' => $answers[$index] === BoardingRollEntryStatus::Late ? 'Back at 9:20 PM from the library.' : null,
-        ])->all(), complete: true, actor: $warden);
-
-        $morning = $rolls->start($house, BoardingRollType::Morning, now()->toDateString(), $warden);
-        $recorder->record($morning, $morning->entries()->orderBy('id')->limit(3)->get()->map(fn ($entry): array => [
-            'id' => $entry->id,
-            'status' => BoardingRollEntryStatus::Present->value,
-        ])->all(), actor: $warden);
-    }
-
-    /**
-     * Classic novels on the shelf, with loans out and two overdue.
-     */
-    private function createLibrary(): void
-    {
-        $shelve = app(ShelveLibraryCopies::class);
-        $books = [
-            ['Pride and Prejudice', 'Jane Austen', 'LIB-1001', 'FIC AUS'],
-            ['The Adventures of Huckleberry Finn', 'Mark Twain', 'LIB-1002', 'FIC TWA'],
-            ['Frankenstein', 'Mary Shelley', 'LIB-1003', 'FIC SHE'],
-            ['The Call of the Wild', 'Jack London', 'LIB-1004', 'FIC LON'],
-            ['Little Women', 'Louisa May Alcott', 'LIB-1005', 'FIC ALC'],
-            ['The Scarlet Letter', 'Nathaniel Hawthorne', 'LIB-1006', 'FIC HAW'],
-        ];
-
-        /** @var array<string, LibraryCopy> $copies */
-        $copies = [];
-
-        foreach ($books as [$title, $author, $barcode, $shelfMark]) {
-            $copies[$barcode] = $shelve->shelve(
-                $this->demo->campus,
-                null,
-                ['title' => $title, 'authors' => $author, 'isbn' => null, 'category' => 'Fiction'],
-                $barcode,
-                2,
-                $shelfMark,
-            )->firstOrFail();
-        }
-
-        $loans = app(IssueLoan::class);
-        $librarian = $this->demo->librarian;
-
-        $loans->issue($copies['LIB-1001'], $this->demo->demoStudent, $librarian, now()->subDays(5));
-        $loans->issue($copies['LIB-1002'], $this->demo->students['11A'][1], $librarian, now()->subDays(10));
-        $loans->issue($copies['LIB-1003'], $this->demo->students['12B'][0], $librarian, now()->subDays(20));
-        $loans->issue($copies['LIB-1004'], $this->demo->students['9B'][4], $librarian, now()->subDays(18));
-        $loans->issue($copies['LIB-1005'], $this->demo->teachers['English Language Arts'], $librarian, now()->subDays(2));
-
-        $returned = $loans->issue($copies['LIB-1006'], $this->demo->students['10B'][2], $librarian, now()->subDays(16));
-        app(ReturnLoan::class)->receive($returned, $librarian, now()->subDays(3));
     }
 
     /**

@@ -3,8 +3,8 @@
 use App\Exceptions\ApplicationException;
 use App\Http\Middleware\EnforceTenantHost;
 use App\Http\Middleware\EnsureApplicationInstalled;
-use App\Http\Middleware\EnsureTenantIsOperable;
 use App\Http\Middleware\EnsureFeatureIsEnabled;
+use App\Http\Middleware\EnsureTenantIsOperable;
 use App\Http\Middleware\ResolveDomainContext;
 use App\Http\Middleware\SendSecurityHeaders;
 use App\Http\Middleware\SetActiveAcademicPeriod;
@@ -21,6 +21,7 @@ use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )

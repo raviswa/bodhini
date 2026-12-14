@@ -3,11 +3,9 @@
 namespace App\Actions\Enrollment;
 
 use App\Actions\Audit\RecordAuditEvent;
-use App\Actions\Boarding\AssignBoardingPlace;
 use App\Actions\Cohort\ChangeCohortMembership;
 use App\Actions\Cohort\ChangeProgramParticipation;
 use App\Actions\Finance\CarryBalanceToCampus;
-use App\Actions\Library\CloseReservation;
 use App\Actions\School\GrantSchoolMembership;
 use App\Actions\Wellbeing\ManageSupportPlan;
 use App\Enums\AuditAction;
@@ -30,10 +28,8 @@ class MoveEnrollmentBetweenCampuses
         private GrantSchoolMembership $grantSchoolMembership,
         private CarryBalanceToCampus $carryBalance,
         private RecordAuditEvent $auditor,
-        private AssignBoardingPlace $boarding,
         private ChangeProgramParticipation $programmes,
         private ChangeCohortMembership $cohorts,
-        private CloseReservation $reservations,
         private ManageSupportPlan $supportPlans,
     ) {}
 
@@ -73,12 +69,8 @@ class MoveEnrollmentBetweenCampuses
             $this->grantSchoolMembership->grant($enrollment->user, $destination);
             $this->grantSchoolMembership->grantStudentRole($enrollment->user, $destination);
 
-            // The bed belongs to the old campus's house. Leaving it taken
-            // strands it, because that campus no longer sees the learner.
-            $this->boarding->release($enrollment, "Moved to {$destination->name}", $actor, $effectiveOn);
             $this->programmes->withdrawFromSchool($enrollment, $source->id, "Moved to {$destination->name}", $actor);
             $this->cohorts->leaveSchool($enrollment, $source->id, $effectiveOn, $actor);
-            $this->reservations->cancelEveryReservation($enrollment->user, $source->id, $actor);
             $this->supportPlans->closeAtSchool($enrollment, $source->id, "Moved to {$destination->name}", $actor);
 
             $enrollment->school_id = $destination->id;

@@ -2,6 +2,7 @@
 
 namespace App\Services\Location;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Nnjeim\World\Models\Country;
 use Nnjeim\World\Models\State;
@@ -9,6 +10,24 @@ use RuntimeException;
 
 class LocationCatalog
 {
+    /**
+     * Countries offered on address and profile forms.
+     *
+     * @return Collection<int, Country>
+     */
+    public function countries(): Collection
+    {
+        $codes = config('world.allowed_countries');
+
+        $query = Country::query()->orderBy('name');
+
+        if (is_array($codes) && $codes !== []) {
+            $query->whereIn('iso2', $codes);
+        }
+
+        return $query->get(['name']);
+    }
+
     /**
      * Return the states for a country.
      *

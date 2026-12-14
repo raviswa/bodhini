@@ -42,29 +42,9 @@ enum Feature: string
     case Events = 'events';
 
     /**
-     * Class and subject rankings.
-     */
-    case Ranking = 'ranking';
-
-    /**
      * Bulk imports and outside integrations.
      */
     case Imports = 'imports';
-
-    /**
-     * Boarding houses, beds, and nights away.
-     */
-    case Boarding = 'boarding';
-
-    /**
-     * The library catalogue and its loans.
-     */
-    case Library = 'library';
-
-    /**
-     * Graduation requirements and learner progression.
-     */
-    case GraduationPlans = 'graduation_plans';
 
     /**
      * Clubs and activities beyond classroom teaching.
@@ -80,11 +60,7 @@ enum Feature: string
             self::Wellbeing => 'Student support and wellbeing',
             self::StaffOperations => 'Staff operations',
             self::Events => 'Calendar and events',
-            self::Ranking => 'Rankings',
             self::Imports => 'Imports and integrations',
-            self::Boarding => 'Boarding',
-            self::Library => 'Library',
-            self::GraduationPlans => 'Graduation planning',
             self::Programmes => 'Programmes',
         };
     }
@@ -101,11 +77,7 @@ enum Feature: string
             self::Wellbeing => 'Health notes, counselling, and support plans.',
             self::StaffOperations => 'Staff leave, qualifications, and cover for absent teachers.',
             self::Events => 'The school calendar and the events on it.',
-            self::Ranking => 'Positions that compare one learner with another.',
             self::Imports => 'Bulk uploads and links to outside systems.',
-            self::Boarding => 'Boarding houses, who sleeps where, and who is out for the night.',
-            self::Library => 'What the school lends, who has it, and when it is due back.',
-            self::GraduationPlans => 'Graduation requirements, pathways, and learner progress.',
             self::Programmes => 'Clubs and activities outside the normal timetable.',
         };
     }
@@ -119,11 +91,8 @@ enum Feature: string
             self::Attendance, self::Events => 'Daily operations',
             self::Discipline, self::Wellbeing => 'Care and conduct',
             self::Portal => 'Families and learners',
-            self::Ranking => 'Reporting',
-            self::GraduationPlans => 'Learner pathways',
             self::Programmes => 'Beyond the classroom',
             self::StaffOperations, self::Imports => 'Staff and data',
-            self::Boarding, self::Library => 'Beyond the classroom',
         };
     }
 
@@ -144,14 +113,11 @@ enum Feature: string
     }
 
     /**
-     * Default rankings, boarding, and library to off until the school enables them.
+     * Default every feature to on until the school turns it off.
      */
     public function defaultsToOn(): bool
     {
-        return match ($this) {
-            self::Ranking, self::Boarding, self::Library => false,
-            default => true,
-        };
+        return true;
     }
 
     /**

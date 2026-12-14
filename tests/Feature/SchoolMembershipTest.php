@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Boarding\AssignBoardingSupervisor;
 use App\Actions\Curriculum\AssignTeacher;
 use App\Actions\Discipline\ReportIncident;
 use App\Actions\Identity\ProvisionAccount;
@@ -13,12 +12,10 @@ use App\Enums\AcademicPeriodStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\IncidentStatus;
 use App\Enums\SchoolMembershipStatus;
-use App\Enums\SupervisionRole;
 use App\Exceptions\InvalidValueException;
 use App\Models\AcademicCycleSection;
 use App\Models\AcademicYear;
 use App\Models\CourseOffering;
-use App\Models\Dormitory;
 use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\User;
@@ -158,18 +155,6 @@ class SchoolMembershipTest extends TestCase
 
         $this->assertNull($running->fresh()->homeroom_teacher_id);
         $this->assertSame($teacher->id, $finished->fresh()->homeroom_teacher_id);
-    }
-
-    public function test_ending_a_membership_ends_the_boarding_duty_there(): void
-    {
-        $this->authorized_user([]);
-        $warden = $this->memberOf($this->workingSchool());
-        $dormitory = Dormitory::factory()->create(['school_id' => $this->workingSchool()->id]);
-        $duty = app(AssignBoardingSupervisor::class)->assign($dormitory, $warden, SupervisionRole::Warden);
-
-        app(EndSchoolMembership::class)->end($warden, $this->workingSchool());
-
-        $this->assertNotNull($duty->fresh()->ends_on);
     }
 
     public function test_ending_a_membership_hands_back_the_open_cases_there(): void

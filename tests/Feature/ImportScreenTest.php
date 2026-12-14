@@ -39,7 +39,44 @@ class ImportScreenTest extends TestCase
             ->assertSee('Students')
             ->assertSee('Staff')
             ->assertSee('admission_number')
-            ->assertSee('source_id');
+            ->assertSee('source_id')
+            ->assertSee('Download Students template')
+            ->assertSee('Download Staff template');
+    }
+
+    public function test_a_student_template_lists_every_column_the_import_accepts(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $response = $this->get(route('imports.template', 'students'));
+
+        $response->assertOk();
+        $response->assertDownload('bodhini-students-template.csv');
+
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('name,email,birthday,level,section', $csv);
+        $this->assertStringContainsString('source_id', $csv);
+        $this->assertStringContainsString('Anika Sharma', $csv);
+        $this->assertStringContainsString('Pre-K', $csv);
+    }
+
+    public function test_a_staff_template_lists_every_column_the_import_accepts(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $csv = $this->get(route('imports.template', 'staff'))->streamedContent();
+
+        $this->assertStringContainsString('name,email', $csv);
+        $this->assertStringContainsString('employment_type', $csv);
+        $this->assertStringContainsString('full_time', $csv);
+        $this->assertStringContainsString('Priya Nair', $csv);
+    }
+
+    public function test_an_unknown_template_is_refused(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $this->get(route('imports.template', 'guardians'))->assertNotFound();
     }
 
     public function test_a_checked_file_lands_on_its_own_page(): void
@@ -269,6 +306,7 @@ class ImportScreenTest extends TestCase
         $this->unauthorized_user();
 
         $this->get(route('imports.index'))->assertForbidden();
+        $this->get(route('imports.template', 'students'))->assertForbidden();
     }
 
     public function test_a_school_that_turned_imports_off_has_no_screen(): void
@@ -277,6 +315,7 @@ class ImportScreenTest extends TestCase
         app(FeatureManager::class)->disable(Feature::Imports);
 
         $this->get(route('imports.index'))->assertNotFound();
+        $this->get(route('imports.template', 'students'))->assertNotFound();
     }
 
     public function test_another_school_never_opens_the_import(): void

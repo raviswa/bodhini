@@ -7,13 +7,13 @@ use App\Enums\PlatformPermission;
 use App\Livewire\Concerns\EditsSchoolDetails;
 use App\Models\Organization;
 use App\Models\School;
+use App\Services\Location\LocationCatalog;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\WithFileUploads;
-use Nnjeim\World\Models\Country;
 
 /**
  * Add a campus to an organization the person may grow.
@@ -78,10 +78,10 @@ class CreateSchoolForm extends Component
         $this->redirectRoute('schools.setup', [$school, 'details']);
     }
 
-    public function render(): View
+    public function render(LocationCatalog $locations): View
     {
         return view('livewire.create-school-form', [
-            'countries' => Country::query()->orderBy('name')->get(['name']),
+            'countries' => $locations->countries(),
         ]);
     }
 }

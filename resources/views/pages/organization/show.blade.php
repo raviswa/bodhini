@@ -36,9 +36,6 @@
                 @can('manageDomains', $organization)
                     <april:button-link href="{{ route('organizations.billing-groups.index', $organization) }}" variant="outline">Billing groups</april:button-link>
                 @endcan
-                @can('manageCampuses', $organization)
-                    <april:button-link href="{{ route('organizations.boarding-residences.index', $organization) }}" variant="outline">Shared residences</april:button-link>
-                @endcan
                 @can('manageCalendar', $organization)
                     <april:button-link href="{{ route('organizations.calendar-templates.index', $organization) }}" variant="outline">Calendar templates</april:button-link>
                 @endcan

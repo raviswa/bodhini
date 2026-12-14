@@ -2,13 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Enrollment\MoveEnrollmentBetweenCampuses;
 use App\Actions\Enrollment\TransferEnrollment;
 use App\Actions\Finance\ChargeStudent;
-use App\Actions\Library\IssueLoan;
-use App\Actions\Library\ReserveTitle;
 use App\Actions\Portal\SubmitPortalRequest;
-use App\Enums\AcademicStructureStatus;
 use App\Enums\AccountStatus;
 use App\Enums\AttendanceStatus;
 use App\Enums\EnrollmentStatus;
@@ -22,30 +18,17 @@ use App\Enums\ResultApprovalStatus;
 use App\Enums\Role;
 use App\Enums\TimetableStatus;
 use App\Exceptions\InvalidValueException;
-use App\Models\AcademicCycleSection;
-use App\Models\AcademicLevel;
-use App\Models\AcademicPeriod;
-use App\Models\AcademicYear;
 use App\Models\AttendanceRecord;
-use App\Models\BoardingPlace;
 use App\Models\CourseOffering;
-use App\Models\Dormitory;
-use App\Models\DormitoryBed;
-use App\Models\DormitoryRoom;
-use App\Models\LibraryCopy;
-use App\Models\LibraryLoan;
-use App\Models\LibraryTitle;
 use App\Models\Notice;
 use App\Models\NoticeRecipient;
 use App\Models\Organization;
 use App\Models\PortalRequest;
-use App\Models\ReportCardSnapshot;
 use App\Models\ResultSnapshot;
 use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\Subject;
 use App\Models\Timetable;
-use App\Models\TranscriptSnapshot;
 use App\Models\User;
 use App\Services\Portal\PortalAccess;
 use App\Services\Portal\PortalSummary;
@@ -76,22 +59,13 @@ class PortalTest extends TestCase
         $this->assertTrue(app(PortalAccess::class)->canRead($enrollment->user, $enrollment));
     }
 
-    public function test_a_graduate_can_open_the_portal_and_download_their_official_documents(): void
+    public function test_a_graduate_can_open_the_portal_and_the_documents_page(): void
     {
         $enrollment = $this->graduatedEnrollment();
-        $reportCard = ReportCardSnapshot::factory()->create([
-            'school_id' => $enrollment->school_id,
-            'student_record_id' => $enrollment->id,
-            'academic_year_id' => current_academic_year_id(),
-            'academic_period_id' => current_academic_period_id(),
-        ]);
 
         $this->get(route('portal.overview'))->assertOk()->assertSee('Graduated');
         $this->get(route('portal.notification-preferences.edit'))->assertOk();
-        $this->get(route('portal.documents.index', $enrollment))
-            ->assertOk()->assertSee(route('portal.documents.report-cards.download', [$enrollment, $reportCard]));
-        $this->get(route('portal.documents.report-cards.download', [$enrollment, $reportCard]))
-            ->assertOk()->assertDownload("report-card-{$reportCard->id}.html");
+        $this->get(route('portal.documents.index', $enrollment))->assertOk();
         $this->get(route('portal.invoices.index', $enrollment))->assertOk();
     }
 
@@ -107,17 +81,9 @@ class PortalTest extends TestCase
     public function test_a_graduate_cannot_read_another_familys_documents(): void
     {
         $other = $this->enrollment();
-        $graduate = $this->graduatedEnrollment();
-        $reportCard = ReportCardSnapshot::factory()->create([
-            'school_id' => $other->school_id,
-            'student_record_id' => $other->id,
-            'academic_year_id' => current_academic_year_id(),
-            'academic_period_id' => current_academic_period_id(),
-        ]);
+        $this->graduatedEnrollment();
 
         $this->get(route('portal.documents.index', $other))->assertForbidden();
-        $this->get(route('portal.documents.report-cards.download', [$other, $reportCard]))->assertForbidden();
-        $this->get(route('portal.documents.report-cards.download', [$graduate, $reportCard]))->assertNotFound();
     }
 
     public function test_a_graduate_is_still_blocked_from_staff_routes(): void
@@ -308,8 +274,6 @@ class PortalTest extends TestCase
         foreach ([
             [Feature::Attendance, PortalArea::Attendance],
             [Feature::Events, PortalArea::Calendar],
-            [Feature::Library, PortalArea::Library],
-            [Feature::Boarding, PortalArea::Boarding],
         ] as [$feature, $area]) {
             features()->enable($feature, $enrollment->school_id);
             $this->assertTrue($access->areaIsOpen($area, $enrollment->school_id));
@@ -452,217 +416,6 @@ class PortalTest extends TestCase
         $this->assertSame(100.0, $attendance['rate']);
     }
 
-    public function test_a_family_can_read_the_learner_library_list(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Library);
-        features()->enable(Feature::Portal, config: [PortalArea::Library->value => true]);
-        $enrollment = $this->enrollment();
-        $student = $this->memberOf($this->workingSchool(), $enrollment->user);
-        $title = LibraryTitle::factory()->create();
-        $copy = LibraryCopy::factory()->create([
-            'school_id' => $enrollment->school_id,
-            'library_title_id' => $title->id,
-        ]);
-        app(IssueLoan::class)->issue($copy, $student);
-
-        $queuedTitle = LibraryTitle::factory()->create();
-        LibraryCopy::factory()->create([
-            'school_id' => $enrollment->school_id,
-            'library_title_id' => $queuedTitle->id,
-        ]);
-        $reservation = app(ReserveTitle::class)->reserve($queuedTitle, $student);
-
-        $library = app(PortalSummary::class)->library($enrollment);
-
-        $this->assertNotNull($library);
-        $this->assertSame([$title->id], $library['loans']->pluck('copy.library_title_id')->all());
-        $this->assertSame([$reservation->id], $library['reservations']->pluck('id')->all());
-
-        $this->actingAs($student)
-            ->get(route('portal.library.index', $enrollment))
-            ->assertOk()
-            ->assertSee($title->title)
-            ->assertSee($queuedTitle->title);
-    }
-
-    public function test_a_family_still_sees_a_book_from_a_campus_they_left(): void
-    {
-        $this->unauthorized_user();
-        $source = $this->workingSchool();
-        $source->forceFill(['name' => 'North Campus'])->save();
-        $destination = School::factory()->create(['organization_id' => $source->organization_id]);
-        $elsewhere = School::factory()->create(['organization_id' => Organization::factory()->create()->id]);
-        features()->enable(Feature::Library, $destination->id);
-        features()->enable(Feature::Portal, $destination->id, config: [PortalArea::Library->value => true]);
-        features()->enable(Feature::Library);
-        $enrollment = $this->enrollment();
-        $student = $this->memberOf($source, $enrollment->user);
-        $title = LibraryTitle::factory()->create();
-        app(IssueLoan::class)->issue(LibraryCopy::factory()->create(['school_id' => $source->id, 'library_title_id' => $title->id]), $student);
-        $unrelated = LibraryTitle::factory()->create();
-        LibraryLoan::factory()->create([
-            'school_id' => $elsewhere->id,
-            'user_id' => $student->id,
-            'library_copy_id' => LibraryCopy::factory()->create(['school_id' => $elsewhere->id, 'library_title_id' => $unrelated->id])->id,
-        ]);
-        $enrollment->forceFill(['school_id' => $destination->id])->save();
-
-        $this->actingAs($student)
-            ->get(route('portal.library.index', $enrollment))
-            ->assertOk()
-            ->assertSee($title->title)
-            ->assertSee('Return to North Campus')
-            ->assertDontSee($unrelated->title);
-    }
-
-    public function test_a_closed_library_portal_area_shows_nothing(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Library);
-        features()->enable(Feature::Portal, config: [PortalArea::Library->value => false]);
-        $enrollment = $this->enrollment();
-
-        $this->assertNull(app(PortalSummary::class)->library($enrollment));
-    }
-
-    public function test_a_closed_library_feature_closes_the_family_library_route(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Portal, config: [PortalArea::Library->value => true]);
-        features()->disable(Feature::Library);
-        $enrollment = $this->enrollment();
-
-        $this->actingAs($enrollment->user)
-            ->get(route('portal.library.index', $enrollment))
-            ->assertNotFound();
-    }
-
-    public function test_a_family_reads_and_downloads_latest_official_documents(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Portal, config: [PortalArea::Documents->value => true]);
-        $enrollment = $this->enrollment();
-        $year = AcademicYear::factory()->create(['school_id' => $enrollment->school_id]);
-        $period = AcademicPeriod::factory()->create(['school_id' => $enrollment->school_id, 'academic_year_id' => $year->id]);
-        $reportCard = ReportCardSnapshot::factory()->create([
-            'school_id' => $enrollment->school_id,
-            'student_record_id' => $enrollment->id,
-            'academic_year_id' => $year->id,
-            'academic_period_id' => $period->id,
-            'payload' => ['results' => [['subject' => ['name' => 'Mathematics'], 'percentage' => 81.0]]],
-        ]);
-        $transcript = TranscriptSnapshot::create([
-            'school_id' => $enrollment->school_id,
-            'student_record_id' => $enrollment->id,
-            'revision' => 1,
-            'payload' => ['results' => [['academic_year' => $year->name, 'academic_period' => $period->name, 'subject' => 'Mathematics', 'percentage' => 81.0]]],
-            'issued_at' => now(),
-        ]);
-
-        $this->actingAs($enrollment->user)
-            ->get(route('portal.documents.index', $enrollment))
-            ->assertOk()
-            ->assertSee('Report cards')
-            ->assertSee('Official documents');
-
-        $reportCardResponse = $this->actingAs($enrollment->user)
-            ->get(route('portal.documents.report-cards.download', [$enrollment, $reportCard]));
-
-        $reportCardResponse
-            ->assertOk()
-            ->assertHeader('content-disposition');
-        $this->assertStringContainsString($year->name, $reportCardResponse->streamedContent());
-
-        $this->actingAs($enrollment->user)
-            ->get(route('portal.documents.transcripts.download', [$enrollment, $transcript]))
-            ->assertOk()
-            ->assertHeader('content-disposition');
-    }
-
-    public function test_a_family_keeps_official_documents_after_an_internal_campus_move(): void
-    {
-        $source = $this->workingSchool();
-        $destination = School::query()->findOrFail(
-            School::factory()->create(['organization_id' => $source->organization_id])->getKey(),
-        );
-        $documentArea = [PortalArea::Documents->value => true];
-        features()->enable(Feature::Portal, $source->id, config: $documentArea);
-        features()->enable(Feature::Portal, $destination->id, config: $documentArea);
-
-        $enrollment = StudentRecord::factory()->create(['school_id' => $source->id]);
-        $guardian = $this->guardianOf($enrollment);
-        $academicYear = AcademicYear::query()->findOrFail(
-            AcademicYear::factory()->create(['school_id' => $source->id])->getKey(),
-        );
-        $academicPeriod = AcademicPeriod::query()->findOrFail(
-            AcademicPeriod::factory()->create([
-                'school_id' => $source->id,
-                'academic_year_id' => $academicYear->id,
-                'name' => 'Term 1',
-            ])->getKey(),
-        );
-        $reportCard = ReportCardSnapshot::factory()->create([
-            'school_id' => $source->id,
-            'student_record_id' => $enrollment->id,
-            'academic_year_id' => $academicYear->id,
-            'academic_period_id' => $academicPeriod->id,
-            'payload' => ['results' => [['subject' => ['name' => 'Mathematics'], 'percentage' => 81.0]]],
-        ]);
-        $transcript = TranscriptSnapshot::create([
-            'school_id' => $source->id,
-            'student_record_id' => $enrollment->id,
-            'revision' => 1,
-            'payload' => ['results' => [['academic_year' => $academicYear->name, 'academic_period' => $academicPeriod->name, 'subject' => 'Mathematics', 'percentage' => 81.0]]],
-            'issued_at' => now(),
-        ]);
-
-        $destinationYear = AcademicYear::query()->findOrFail(
-            AcademicYear::factory()->create(['school_id' => $destination->id])->getKey(),
-        );
-        $destinationLevel = AcademicLevel::query()->findOrFail(
-            AcademicLevel::factory()->create(['school_id' => $destination->id])->getKey(),
-        );
-        $destinationSection = AcademicCycleSection::query()->findOrFail(
-            AcademicCycleSection::factory()->create([
-                'school_id' => $destination->id,
-                'academic_year_id' => $destinationYear->id,
-                'academic_level_id' => $destinationLevel->id,
-                'status' => AcademicStructureStatus::Active,
-            ])->getKey(),
-        );
-        $movedEnrollment = app(MoveEnrollmentBetweenCampuses::class)->move(
-            $enrollment,
-            $destinationSection,
-            reason: 'Family moved across town',
-        );
-
-        $this->actingAs($guardian)
-            ->get(route('portal.documents.index', $movedEnrollment))
-            ->assertOk()
-            ->assertSee('Term 1')
-            ->assertSee('Revision 1')
-            ->assertSee(route('portal.documents.report-cards.download', [$movedEnrollment, $reportCard]))
-            ->assertSee(route('portal.documents.transcripts.download', [$movedEnrollment, $transcript]));
-
-        $reportCardResponse = $this->actingAs($guardian)
-            ->get(route('portal.documents.report-cards.download', [$movedEnrollment, $reportCard]));
-        $reportCardResponse->assertOk();
-        $this->assertStringContainsString('Mathematics', $reportCardResponse->streamedContent());
-
-        $transcriptResponse = $this->actingAs($guardian)
-            ->get(route('portal.documents.transcripts.download', [$movedEnrollment, $transcript]));
-        $transcriptResponse->assertOk();
-        $this->assertStringContainsString('Mathematics', $transcriptResponse->streamedContent());
-
-        $secondEnrollment = StudentRecord::factory()->create(['school_id' => $destination->id]);
-        $guardian->parentRecord->students()->syncWithoutDetaching($secondEnrollment->user);
-
-        $this->actingAs($guardian)
-            ->get(route('portal.documents.report-cards.download', [$secondEnrollment, $reportCard]))
-            ->assertNotFound();
-    }
-
     public function test_a_family_sees_what_a_campus_they_left_is_still_owed(): void
     {
         $source = $this->workingSchool();
@@ -679,54 +432,6 @@ class PortalTest extends TestCase
             ->assertOk()
             ->assertSee('Owed at North Campus')
             ->assertSee(money_text(500.0));
-    }
-
-    /**
-     * A report card can be published before any subject is marked, and a
-     * blank table tells the family nothing.
-     */
-    public function test_a_report_card_with_no_marks_says_so(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Portal, config: [PortalArea::Documents->value => true]);
-        $enrollment = $this->enrollment();
-        $year = AcademicYear::factory()->create(['school_id' => $enrollment->school_id]);
-        $period = AcademicPeriod::factory()->create(['school_id' => $enrollment->school_id, 'academic_year_id' => $year->id]);
-        $reportCard = ReportCardSnapshot::factory()->create([
-            'school_id' => $enrollment->school_id,
-            'student_record_id' => $enrollment->id,
-            'academic_year_id' => $year->id,
-            'academic_period_id' => $period->id,
-            'payload' => ['results' => []],
-        ]);
-
-        $response = $this->actingAs($enrollment->user)
-            ->get(route('portal.documents.report-cards.download', [$enrollment, $reportCard]));
-
-        $response->assertOk();
-        $this->assertStringContainsString('No subject was marked in this period.', $response->streamedContent());
-    }
-
-    public function test_a_boarder_reads_their_current_house_place(): void
-    {
-        $this->unauthorized_user();
-        features()->enable(Feature::Portal, config: [PortalArea::Boarding->value => true]);
-        features()->enable(Feature::Boarding);
-        $enrollment = $this->enrollment();
-        $house = Dormitory::factory()->create(['school_id' => $enrollment->school_id, 'name' => 'Maple House']);
-        $room = DormitoryRoom::factory()->create(['school_id' => $enrollment->school_id, 'dormitory_id' => $house->id, 'name' => 'Room 4']);
-        $bed = DormitoryBed::factory()->create(['school_id' => $enrollment->school_id, 'dormitory_room_id' => $room->id, 'name' => 'Bed B']);
-        BoardingPlace::create([
-            'school_id' => $enrollment->school_id,
-            'student_record_id' => $enrollment->id,
-            'dormitory_bed_id' => $bed->id,
-            'effective_on' => now()->toDateString(),
-        ]);
-
-        $this->actingAs($enrollment->user)
-            ->get(route('portal.boarding.index', $enrollment))
-            ->assertOk()
-            ->assertSee('Maple House · Room 4 · Bed B');
     }
 
     public function test_a_student_can_open_their_own_attendance_screen(): void

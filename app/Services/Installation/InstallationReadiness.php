@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Authorization\SystemPermissionScope;
+use App\Services\Location\LocationCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Nnjeim\World\Models\Country;
@@ -16,6 +17,8 @@ use Throwable;
 
 class InstallationReadiness
 {
+    public function __construct(private LocationCatalog $locations) {}
+
     /**
      * @return array<string, array{label: string, passed: bool, detail: string, action: string|null}>
      */
@@ -67,9 +70,7 @@ class InstallationReadiness
                 return [];
             }
 
-            return Country::query()
-                ->orderBy('name')
-                ->get(['name'])
+            return $this->locations->countries()
                 ->map(fn (Country $country): array => ['name' => (string) $country->name])
                 ->all();
         } catch (Throwable) {

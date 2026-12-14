@@ -21,8 +21,6 @@ class DatabaseSeeder extends Seeder
             SubjectSeeder::class,
             AcademicYearSeeder::class,
             AcademicPeriodSeeder::class,
-            PromotionSeeder::class,
-            SyllabusSeeder::class,
             TimetableSeeder::class,
             ExamSeeder::class,
             NoticeSeeder::class,

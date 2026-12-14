@@ -10,6 +10,36 @@ use Nnjeim\World\Models\Timezone;
 return [
     /*
     |--------------------------------------------------------------------------
+    | Countries offered in address and profile pickers.
+    |--------------------------------------------------------------------------
+    |
+    | ISO2 codes for markets where WhatsApp is the usual channel: India,
+    | the Middle East, Malaysia, Singapore, Indonesia, and the rest of the
+    | WhatsApp belt (South Asia, Africa, Latin America, and Western Europe).
+    | Left out on purpose: the United States, the United Kingdom, Canada,
+    | Australia, New Zealand, and countries whose usual app is iMessage,
+    | LINE, KakaoTalk, WeChat, Zalo, or Telegram.
+    |
+    | The seeder inserts only these countries on a fresh install. Pickers
+    | filter by this list even when an older catalog still has every country.
+    |
+    */
+    'allowed_countries' => [
+        'AF', 'BD', 'BT', 'IN', 'LK', 'MV', 'NP', 'PK',
+        'BN', 'ID', 'MY', 'SG', 'TL',
+        'HK', 'MO',
+        'AE', 'BH', 'IL', 'IQ', 'JO', 'KW', 'LB', 'OM', 'PS', 'QA', 'SA', 'SY', 'TR', 'YE',
+        'DZ', 'AO', 'BJ', 'BW', 'BF', 'BI', 'CM', 'CV', 'CF', 'TD', 'KM', 'CG', 'CD', 'CI',
+        'DJ', 'EG', 'GQ', 'ER', 'SZ', 'ET', 'GA', 'GM', 'GH', 'GN', 'GW', 'KE', 'LS', 'LR',
+        'LY', 'MG', 'MW', 'ML', 'MR', 'MU', 'MA', 'MZ', 'NA', 'NE', 'NG', 'RW', 'ST', 'SN',
+        'SC', 'SL', 'SO', 'ZA', 'SS', 'SD', 'TZ', 'TG', 'TN', 'UG', 'ZM', 'ZW',
+        'AR', 'BB', 'BZ', 'BO', 'BR', 'CL', 'CO', 'CR', 'CU', 'DO', 'EC', 'SV', 'GT', 'GY',
+        'HT', 'HN', 'JM', 'MX', 'NI', 'PA', 'PY', 'PE', 'SR', 'TT', 'UY', 'VE',
+        'FJ', 'PG',
+        'AT', 'BE', 'CY', 'FR', 'DE', 'GR', 'IE', 'IT', 'LU', 'MT', 'NL', 'PT', 'ES', 'CH',
+    ],
+    /*
+    |--------------------------------------------------------------------------
     | Supported locales.
     |--------------------------------------------------------------------------
     */

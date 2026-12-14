@@ -8,7 +8,6 @@ use App\Enums\PortalArea;
 use App\Livewire\Layouts\Menu;
 use App\Livewire\ManageSchoolFeatures;
 use App\Models\AuditEvent;
-use App\Models\GraduationPlan;
 use App\Models\Program;
 use App\Models\School;
 use App\Services\Feature\FeatureManager;
@@ -32,11 +31,6 @@ class FeatureSettingTest extends TestCase
     public function test_a_feature_is_on_unless_a_school_says_otherwise(): void
     {
         $this->assertTrue(app(FeatureManager::class)->enabled(Feature::Attendance));
-    }
-
-    public function test_ranking_starts_off(): void
-    {
-        $this->assertFalse(app(FeatureManager::class)->enabled(Feature::Ranking));
     }
 
     public function test_a_school_can_turn_a_feature_off(): void
@@ -203,22 +197,9 @@ class FeatureSettingTest extends TestCase
         $this->authorized_user(['manage school settings']);
         $features = app(FeatureManager::class);
         $features->enable(Feature::Portal);
-        $features->disable(Feature::Library);
+        $features->disable(Feature::Attendance);
 
-        Livewire::test(ManageSchoolFeatures::class)->assertSee('Hidden while '.Feature::Library->label().' is off');
-    }
-
-    public function test_a_school_turns_boarding_on_and_the_sidebar_follows(): void
-    {
-        $this->authorized_user(['manage school settings', 'read boarding']);
-
-        Livewire::test(Menu::class)->assertDontSee(route('dormitories.index'));
-
-        Livewire::test(ManageSchoolFeatures::class)->set('enabled.boarding', true);
-
-        $this->assertTrue(app(FeatureManager::class)->enabled(Feature::Boarding));
-        app()->forgetInstance(FeatureManager::class);
-        Livewire::test(Menu::class)->dispatch('school-features-changed')->assertSee(route('dormitories.index'));
+        Livewire::test(ManageSchoolFeatures::class)->assertSee('Hidden while '.Feature::Attendance->label().' is off');
     }
 
     public function test_an_unknown_tool_is_ignored(): void
@@ -242,34 +223,25 @@ class FeatureSettingTest extends TestCase
         }
 
         $response->assertSee(Feature::Wellbeing->description())
-            ->assertSee('8 of 12 tools are on')
+            ->assertSee('7 of 8 tools are on')
             ->assertDontSee('What this screen changes')
             ->assertDontSee('This tool starts off');
     }
 
-    public function test_a_school_can_hide_graduation_and_programme_tools_without_deleting_them(): void
+    public function test_a_school_can_hide_programme_tools_without_deleting_them(): void
     {
-        $actor = $this->authorized_user(['read graduation plan', 'read program']);
-        $plan = GraduationPlan::create([
-            'school_id' => $this->workingSchool()->id,
-            'name' => 'Senior diploma',
-        ]);
+        $actor = $this->authorized_user(['read program']);
         $program = Program::create([
             'school_id' => $this->workingSchool()->id,
             'name' => 'Robotics club',
         ]);
 
-        app(FeatureManager::class)->disable(Feature::GraduationPlans, $this->workingSchool()->id);
         app(FeatureManager::class)->disable(Feature::Programmes, $this->workingSchool()->id);
 
-        $actor->get(route('graduation-plans.index'))->assertNotFound();
         $actor->get(route('programs.index'))->assertNotFound();
 
-        Livewire::test(Menu::class)
-            ->assertDontSee('Graduation plans')
-            ->assertDontSee('Programmes');
+        Livewire::test(Menu::class)->assertDontSee('Programmes');
 
-        $this->assertModelExists($plan);
         $this->assertModelExists($program);
     }
 

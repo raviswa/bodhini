@@ -5,26 +5,16 @@ namespace Tests\Feature;
 use App\Enums\AttendanceKind;
 use App\Enums\AttendanceStatus;
 use App\Enums\GradeEntryState;
-use App\Enums\LessonNoteStatus;
 use App\Enums\ResultApprovalStatus;
-use App\Enums\SyllabusStatus;
 use App\Enums\TimetableStatus;
-use App\Enums\TopicCoverageStatus;
 use App\Models\AttendanceRecord;
 use App\Models\CourseOffering;
 use App\Models\Exam;
 use App\Models\GradeEntry;
 use App\Models\GradingScale;
-use App\Models\GraduationPlan;
-use App\Models\LessonNote;
 use App\Models\ResultSnapshot;
-use App\Models\StudentRecord;
-use App\Models\Syllabus;
-use App\Models\SyllabusTopicCoverage;
 use App\Models\Timetable;
 use App\Models\TimetableRecord;
-use App\Services\Graduation\GraduationProgress;
-use App\Services\Syllabus\SyllabusCoverageService;
 use Database\Seeders\Demo\DemoSchool;
 use Database\Seeders\DemoSchoolSeeder;
 use Illuminate\Database\Eloquent\Model;
@@ -100,29 +90,7 @@ class DemoTeachingRecordsTest extends TestCase
         $this->assertSame(4, Exam::query()->whereIn('academic_period_id', collect($this->demo->periods)->pluck('id'))->count());
     }
 
-    public function test_syllabus_coverage_shows_covered_partial_and_outstanding_topics(): void
-    {
-        $published = Syllabus::query()->where('status', SyllabusStatus::Published)->count();
-        $this->assertSame(56, $published);
-
-        $statuses = SyllabusTopicCoverage::query()->pluck('status');
-        $this->assertContains(TopicCoverageStatus::Covered, $statuses);
-        $this->assertContains(TopicCoverageStatus::Partial, $statuses);
-
-        $summaries = Syllabus::query()
-            ->where('status', SyllabusStatus::Published)
-            ->get()
-            ->flatMap(fn (Syllabus $syllabus): array => app(SyllabusCoverageService::class)->summary($syllabus));
-
-        $this->assertTrue($summaries->contains(fn (array $row): bool => $row['behind'] > 0), 'No class is behind its plan.');
-        $this->assertTrue($summaries->every(fn (array $row): bool => $row['covered'] < $row['total']), 'A class has nothing left to teach.');
-
-        $english = $this->offering('10A', 'English Language Arts');
-        $this->assertTrue(LessonNote::query()->where('course_offering_id', $english->id)->where('status', LessonNoteStatus::Submitted)->exists());
-        $this->assertTrue(Syllabus::query()->where('course_offering_id', $english->id)->where('status', SyllabusStatus::Draft)->where('revision', 2)->exists());
-    }
-
-    public function test_10a_english_has_marks_states_letter_grades_approved_results_and_diploma_progress(): void
+    public function test_10a_english_has_marks_states_letter_grades_and_approved_results(): void
     {
         $english = $this->offering('10A', 'English Language Arts');
         $entries = GradeEntry::query()->whereIn('grade_item_id', $english->gradeItems()->select('id'))->get();
@@ -143,14 +111,6 @@ class DemoTeachingRecordsTest extends TestCase
             5,
             ResultSnapshot::query()->whereBelongsTo($this->offering('10B', 'English Language Arts'))->where('approval_status', ResultApprovalStatus::Pending)->count(),
         );
-
-        $diploma = GraduationPlan::query()->where('name', 'Riverside High School Diploma')->sole();
-        $enrollment = StudentRecord::query()->where('user_id', $this->demo->demoStudent->id)->sole();
-        $progress = app(GraduationProgress::class)->for($diploma, $enrollment);
-
-        $this->assertSame(18, $progress['credits_required']);
-        $this->assertGreaterThan(0, $progress['credits_earned']);
-        $this->assertCount(3, $progress['stages']);
     }
 
     private function offering(string $section, string $subject): CourseOffering

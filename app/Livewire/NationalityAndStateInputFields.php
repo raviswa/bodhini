@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Services\Location\LocationCatalog;
 use Livewire\Component;
 use Nnjeim\World\World;
 
@@ -31,14 +32,15 @@ class NationalityAndStateInputFields extends Component
         'state' => 'nullable|string',
     ];
 
-    public function mount()
+    public function mount(LocationCatalog $locations): void
     {
-        // @phpstan-ignore-next-line
-        $this->countries = World::countries()->data->pluck('name');
+        $names = $locations->countries()->pluck('name');
 
-        if ($this->country !== null && !in_array($this->country, $this->countries->all())) {
-            $this->country = null;
+        if (filled($this->country) && !$names->contains($this->country)) {
+            $names->prepend($this->country);
         }
+
+        $this->countries = $names;
     }
 
     public function updatedCountry(): void

@@ -2,22 +2,16 @@
 
 namespace Tests\Feature;
 
-use App\Enums\BoardingRollEntryStatus;
 use App\Enums\CalendarEventType;
-use App\Enums\Feature;
 use App\Enums\IncidentStatus;
 use App\Enums\LeaveStatus;
 use App\Enums\NoticeStatus;
 use App\Enums\ParticipationStatus;
 use App\Enums\SupportPlanStatus;
-use App\Models\BoardingResidence;
-use App\Models\BoardingRoll;
 use App\Models\CalendarEvent;
 use App\Models\Facility;
 use App\Models\FacilityBooking;
 use App\Models\Incident;
-use App\Models\LibraryCopy;
-use App\Models\LibraryLoan;
 use App\Models\Notice;
 use App\Models\Program;
 use App\Models\StaffLeaveRequest;
@@ -87,7 +81,7 @@ class DemoStudentLifeTest extends TestCase
         );
     }
 
-    public function test_clubs_rooms_boarding_and_library_hold_current_records(): void
+    public function test_clubs_and_rooms_hold_current_records(): void
     {
         $robotics = Program::query()->where('name', 'Robotics club')->sole();
         $states = $robotics->participations()->pluck('status')->unique();
@@ -98,19 +92,5 @@ class DemoStudentLifeTest extends TestCase
 
         $this->assertFalse(Facility::query()->where('name', 'Activity bus')->sole()->is_active);
         $this->assertTrue(FacilityBooking::query()->whereHas('facility', fn ($facility) => $facility->where('name', 'Gymnasium'))->where('starts_at', '>', now())->exists());
-
-        $this->assertTrue(features()->enabled(Feature::Boarding, $this->demo->campus));
-        $this->assertSame('Riverside Residence Hall', BoardingResidence::query()->sole()->name);
-        $completed = BoardingRoll::query()->whereNotNull('completed_at')->sole();
-        $this->assertSame(5, $completed->entries()->count());
-        $this->assertTrue($completed->entries()->where('status', BoardingRollEntryStatus::Late)->exists());
-        $this->assertTrue(BoardingRoll::query()->whereNull('completed_at')->sole()->entries()->where('status', BoardingRollEntryStatus::NotRecorded)->exists());
-
-        $this->assertTrue(features()->enabled(Feature::Library, $this->demo->campus));
-        $this->assertSame(12, LibraryCopy::query()->where('school_id', $this->demo->campus->id)->count());
-        $open = LibraryLoan::query()->where('school_id', $this->demo->campus->id)->whereNull('returned_on')->get();
-        $this->assertCount(5, $open);
-        $this->assertSame(2, $open->filter(fn (LibraryLoan $loan): bool => $loan->due_on->lt(today()))->count());
-        $this->assertTrue($open->contains('user_id', $this->demo->demoStudent->id));
-    }
+    }
 }

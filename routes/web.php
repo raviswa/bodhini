@@ -7,13 +7,13 @@ use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AcademicYearSetupController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdmissionWaitlistController;
-use App\Http\Controllers\BoardingRollController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CalendarTemplateController;
 use App\Http\Controllers\CashDepositController;
 use App\Http\Controllers\CourseOfferingController;
+use App\Http\Controllers\CredentialLandingController;
 use App\Http\Controllers\CustomTimetableItemController;
-use App\Http\Controllers\DormitoryController;
+use App\Http\Controllers\IdCardController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FacilityController;
@@ -24,20 +24,15 @@ use App\Http\Controllers\GradebookController;
 use App\Http\Controllers\GradingScaleController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\InstallationController;
-use App\Http\Controllers\LibraryCopyController;
-use App\Http\Controllers\LibraryLendingRulesController;
-use App\Http\Controllers\LibraryLoanController;
-use App\Http\Controllers\LibraryReservationController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\NoticeAttachmentController;
 use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\NoticeNotificationPreferenceController;
-use App\Http\Controllers\OrganizationBoardingResidenceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationDashboardController;
-use App\Http\Controllers\OvernightLeaveController;
 use App\Http\Controllers\ParentController;
-use App\Http\Controllers\PortalGraduationController;
+use App\Http\Controllers\ProgramAttendanceController;
+use App\Http\Controllers\ScannerDeviceController;
 use App\Http\Controllers\PortalInvoicesController;
 use App\Http\Controllers\PortalProgramController;
 use App\Http\Controllers\PortalResultController;
@@ -48,7 +43,6 @@ use App\Http\Controllers\StudentAccountController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentPaymentController;
 use App\Http\Controllers\SubjectController;
-use App\Http\Controllers\SyllabusController;
 use App\Http\Controllers\TeacherController;
 use App\Http\Controllers\TenantLockController;
 use App\Http\Controllers\TimetableController;
@@ -84,6 +78,10 @@ Route::get('/locations/states', [LocationController::class, 'states'])->name('lo
 Route::get('/locations/cities', [LocationController::class, 'cities'])->name('locations.cities');
 Route::post('/install', [InstallationController::class, 'store'])->name('install.store');
 
+Route::get('/c/{token}', [CredentialLandingController::class, 'show'])
+    ->where('token', '[A-Za-z0-9_-]+')
+    ->name('credentials.landing');
+
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
@@ -111,15 +109,9 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         Route::get('portal/enrollments/{studentRecord}/calendar', ['App\Http\Controllers\PortalCalendarController', 'index'])->name('portal.calendar.index');
         Route::get('portal/enrollments/{studentRecord}/invoices', [PortalInvoicesController::class, 'index'])->name('portal.invoices.index');
         Route::get('portal/enrollments/{studentRecord}/documents', ['App\Http\Controllers\PortalDocumentsController', 'index'])->name('portal.documents.index');
-        Route::get('portal/enrollments/{studentRecord}/documents/report-cards/{reportCardSnapshot}', ['App\Http\Controllers\PortalDocumentsController', 'downloadReportCard'])->name('portal.documents.report-cards.download');
-        Route::get('portal/enrollments/{studentRecord}/documents/transcripts/{transcriptSnapshot}', ['App\Http\Controllers\PortalDocumentsController', 'downloadTranscript'])->name('portal.documents.transcripts.download');
-        Route::get('portal/enrollments/{studentRecord}/boarding', ['App\Http\Controllers\PortalBoardingController', 'index'])->name('portal.boarding.index');
         Route::get('portal/enrollments/{studentRecord}/notices', ['App\Http\Controllers\PortalNoticeController', 'index'])->name('portal.notices.index');
-        Route::get('portal/enrollments/{studentRecord}/library', ['App\Http\Controllers\PortalLibraryController', 'index'])->name('portal.library.index');
         Route::get('portal/enrollments/{studentRecord}/requests', ['App\Http\Controllers\PortalRequestController', 'index'])->name('portal.requests.index');
-        Route::get('portal/enrollments/{studentRecord}/graduation', [PortalGraduationController::class, 'show'])->name('portal.graduation.show');
         Route::get('portal/enrollments/{studentRecord}/programmes', [PortalProgramController::class, 'index'])->name('portal.programmes.index');
-        Route::get('portal/enrollments/{studentRecord}/syllabi', ['App\Http\Controllers\PortalSyllabusController', 'index'])->name('portal.syllabi.index');
         Route::get('notices/{notice}/attachment', NoticeAttachmentController::class)->name('notices.attachments.download');
     });
     Route::get('notice-preferences', [NoticeNotificationPreferenceController::class, 'edit'])->middleware('App\Http\Middleware\RequireActiveSchool')->name('notice-preferences.edit');
@@ -127,7 +119,6 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
     Route::get('organizations/{organization}/members', ['App\Http\Controllers\OrganizationMemberController', 'index'])->name('organizations.members.index');
     Route::get('organizations/{organization}/domains', ['App\Http\Controllers\OrganizationDomainController', 'index'])->name('organizations.domains.index');
     Route::get('organizations/{organization}/billing-groups', ['App\Http\Controllers\OrganizationBillingGroupController', 'index'])->name('organizations.billing-groups.index');
-    Route::get('organizations/{organization}/boarding-residences', [OrganizationBoardingResidenceController::class, 'index'])->name('organizations.boarding-residences.index');
     Route::resource('organizations', OrganizationController::class)->only(['index', 'create', 'show', 'edit']);
     Route::get('organizations/{organization}/dashboard', OrganizationDashboardController::class)->name('organizations.dashboard');
     Route::resource('organizations.calendar-templates', CalendarTemplateController::class)
@@ -177,13 +168,13 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
         // Reports select their own period and do not require a working period.
         Route::get('reports', ['App\Http\Controllers\ReportController', 'index'])->name('reports.index');
-        Route::get('report-cards', ['App\Http\Controllers\ReportCardController', 'index'])->name('report-cards.index');
-        Route::get('report-cards/{reportCardSnapshot}', ['App\Http\Controllers\ReportCardController', 'show'])->name('report-cards.show');
-        Route::get('transcripts', ['App\Http\Controllers\TranscriptController', 'index'])->name('transcripts.index');
 
         Route::middleware(['feature:attendance'])->group(function () {
             Route::get('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'index'])->name('attendance.register');
             Route::post('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'store'])->name('attendance.register.store');
+            Route::get('attendance/preschool', [ProgramAttendanceController::class, 'preschool'])->name('attendance.preschool');
+            Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
+            Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
         });
         Route::get('reports/{reportRun}/download', ['App\Http\Controllers\ReportController', 'download'])->name('reports.download');
 
@@ -221,16 +212,6 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         // Keep the staff inbox available after the family portal closes.
         Route::get('portal-requests', ['App\Http\Controllers\PortalRequestController', 'inbox'])->name('portal-requests.index');
 
-        Route::middleware(['feature:graduation_plans'])->group(function (): void {
-            Route::get('graduation-plans', ['App\Http\Controllers\GraduationPlanController', 'index'])->name('graduation-plans.index');
-            Route::get('graduation-plans/create', ['App\Http\Controllers\GraduationPlanController', 'create'])->name('graduation-plans.create');
-            Route::get('graduation-plans/{graduationPlan}', ['App\Http\Controllers\GraduationPlanController', 'show'])->name('graduation-plans.show');
-        });
-
-        Route::middleware(['feature:ranking'])->group(function () {
-            Route::get('rankings', ['App\Http\Controllers\RankingController', 'index'])->name('rankings.index');
-        });
-
         // Calendar events select their own dates rather than the working academic period.
         Route::middleware(['feature:events'])->group(function () {
             Route::get('calendar-events', ['App\Http\Controllers\CalendarEventController', 'index'])->name('calendar-events.index');
@@ -252,8 +233,13 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         // Imports use the working school and select their own academic context.
         Route::middleware(['feature:imports'])->group(function () {
             Route::get('imports', ['App\Http\Controllers\ImportController', 'index'])->name('imports.index');
+            Route::get('imports/templates/{type}', ['App\Http\Controllers\ImportController', 'template'])->name('imports.template');
             Route::get('imports/{importBatch}', ['App\Http\Controllers\ImportController', 'show'])->name('imports.show');
         });
+
+        Route::get('id-cards', [IdCardController::class, 'index'])->name('id-cards.index');
+        Route::post('id-cards/print', [IdCardController::class, 'print'])->name('id-cards.print');
+        Route::post('id-cards/issue-and-print', [IdCardController::class, 'issueAndPrint'])->name('id-cards.issue-and-print');
 
         // Exam planning selects its own calendar, including draft years.
         Route::post('exams/{exam}/set--active-status', ['App\Http\Controllers\ExamController', 'setExamActiveStatus'])->name('exams.set-active-status');
@@ -271,14 +257,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
                 ->parameters(['course-offerings' => 'courseOffering']);
             Route::get('course-offerings/{courseOffering}/gradebook', [GradebookController::class, 'show'])->name('course-offerings.gradebook.show');
 
-            Route::get('students/promotions', ['App\Http\Controllers\PromotionController', 'index'])->name('students.promotions');
-            Route::get('students/promote', ['App\Http\Controllers\PromotionController', 'promoteView'])->name('students.promote');
-            Route::get('students/promotions/{promotion}', ['App\Http\Controllers\PromotionController', 'show'])->name('students.promotions.show');
-
             Route::get('students/campus-moves', ['App\Http\Controllers\CampusMoveRequestController', 'index'])->name('campus-moves.index');
-
-            Route::get('students/graduations', ['App\Http\Controllers\GraduationController', 'index'])->name('students.graduations');
-            Route::get('students/graduate', ['App\Http\Controllers\GraduationController', 'graduateView'])->name('students.graduate');
 
             Route::get('academic-periods', [AcademicPeriodController::class, 'index'])->name('academic-periods.index');
             Route::get('academic-periods/create', [AcademicPeriodController::class, 'create'])->name('academic-periods.create');
@@ -302,28 +281,6 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
                 Route::get('facilities', [FacilityController::class, 'index'])->name('facilities.index');
 
-                Route::middleware('feature:boarding')->group(function (): void {
-                    Route::resource('boarding/houses', DormitoryController::class)
-                        ->only(['index', 'create', 'show', 'edit'])
-                        ->parameters(['houses' => 'dormitory'])
-                        ->names('dormitories');
-                    Route::get('boarding/nights-away', [OvernightLeaveController::class, 'index'])->name('overnight-leaves.index');
-                    Route::get('boarding/rolls', [BoardingRollController::class, 'index'])->name('boarding-rolls.index');
-                    Route::get('boarding/rolls/{boardingRoll}', [BoardingRollController::class, 'show'])->name('boarding-rolls.show');
-                });
-
-                Route::middleware('feature:library')->group(function (): void {
-                    Route::get('library', [LibraryCopyController::class, 'index'])->name('library-copies.index');
-                    Route::get('library/desk', [LibraryLoanController::class, 'index'])->name('library-loans.index');
-                    Route::get('library/queue', [LibraryReservationController::class, 'index'])->name('library-reservations.index');
-                    Route::get('library/rules', [LibraryLendingRulesController::class, 'edit'])->name('library-rules.edit');
-                });
-
-                Route::get('syllabi/coverage', [SyllabusController::class, 'coverage'])->name('syllabi.coverage');
-                Route::get('syllabi/library', [SyllabusController::class, 'library'])->name('syllabi.library');
-                Route::get('syllabi/{syllabus}/lesson-notes', [SyllabusController::class, 'lessonNotes'])->name('syllabi.lesson-notes');
-                Route::get('syllabi/{syllabus}/print', [SyllabusController::class, 'print'])->name('syllabi.print');
-                Route::resource('syllabi', SyllabusController::class);
 
                 Route::get('timetables/week', [TimetableController::class, 'week'])->name('timetables.week');
                 Route::resource('timetables', TimetableController::class)->except(['store', 'update']);

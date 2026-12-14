@@ -286,14 +286,6 @@ class CourseOffering extends Model
     }
 
     /**
-     * @return HasMany<Syllabus, $this>
-     */
-    public function syllabi(): HasMany
-    {
-        return $this->hasMany(Syllabus::class);
-    }
-
-    /**
      * @return HasMany<GradeCategory, $this>
      */
     public function gradeCategories(): HasMany

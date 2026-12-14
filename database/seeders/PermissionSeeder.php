@@ -375,6 +375,21 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate([
             'name' => 'menu-attendance',
         ]);
+        Permission::firstOrCreate([
+            'name' => 'issue id cards',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'print id cards',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'scan attendance',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage attendance settings',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'view attendance reports',
+        ]);
 
         // permission for notices
 
@@ -867,6 +882,11 @@ class PermissionSeeder extends Seeder
             'read attendance',
             'take attendance',
             'menu-attendance',
+            'issue id cards',
+            'print id cards',
+            'scan attendance',
+            'manage attendance settings',
+            'view attendance reports',
             'create notice',
             'read notice',
             'update notice',
@@ -987,6 +1007,8 @@ class PermissionSeeder extends Seeder
             'read attendance',
             'take attendance',
             'menu-attendance',
+            'scan attendance',
+            'view attendance reports',
             'read notice',
             'read calendar event',
             'read ranking',

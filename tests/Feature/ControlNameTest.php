@@ -2,12 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Actions\Boarding\AssignBoardingPlace;
-use App\Actions\Boarding\StartBoardingRoll;
-use App\Enums\BoardingRollEntryStatus;
-use App\Enums\BoardingRollType;
-use App\Enums\Feature;
-use App\Livewire\BoardingRollSheet;
 use App\Livewire\CreateFeeInvoiceForm;
 use App\Livewire\GradebookMarkSheet;
 use App\Livewire\GradebookSetup;
@@ -16,9 +10,6 @@ use App\Models\AcademicLevel;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\CourseOffering;
-use App\Models\Dormitory;
-use App\Models\DormitoryBed;
-use App\Models\DormitoryRoom;
 use App\Models\Fee;
 use App\Models\FeeCategory;
 use App\Models\ResultSnapshot;
@@ -39,34 +30,6 @@ class ControlNameTest extends TestCase
 {
     use FeatureTestTrait;
     use RefreshDatabase;
-
-    public function test_every_box_on_a_house_roll_names_its_boarder(): void
-    {
-        $actor = $this->authorized_user(['read boarding', 'manage boarding']);
-        features()->enable(Feature::Boarding);
-
-        $student = StudentRecord::factory()->create(['school_id' => $this->workingSchool()->id]);
-        $house = Dormitory::factory()->create(['school_id' => $student->school_id]);
-        $room = DormitoryRoom::factory()->create(['school_id' => $student->school_id, 'dormitory_id' => $house->id]);
-        $bed = DormitoryBed::factory()->create(['school_id' => $student->school_id, 'dormitory_room_id' => $room->id]);
-        app(AssignBoardingPlace::class)->assign($student, $bed);
-
-        $roll = app(StartBoardingRoll::class)->start($house, BoardingRollType::Morning);
-        $boarder = $student->user->name;
-
-        $actor->get(route('boarding-rolls.show', $roll))->assertOk();
-
-        $entry = $roll->entries()->sole();
-        $html = Livewire::test(BoardingRollSheet::class, ['roll' => $roll])
-            ->set("answers.{$entry->id}.status", BoardingRollEntryStatus::Away->value)
-            ->html();
-
-        foreach (['Answer for '.e($boarder), 'Where '.e($boarder).' is', 'Note for '.e($boarder)] as $name) {
-            $this->assertStringContainsString('aria-label="'.$name.'"', $html, "A box must name the boarder it belongs to: {$name}.");
-        }
-
-        $this->assertEveryControlInATableIsNamed($html);
-    }
 
     public function test_the_reject_box_on_the_gradebook_names_its_student(): void
     {

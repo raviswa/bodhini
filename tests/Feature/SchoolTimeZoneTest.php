@@ -6,12 +6,10 @@ use App\Actions\Enrollment\ChangeEnrollmentStatus;
 use App\Actions\Finance\ReceivePayment;
 use App\Actions\Organization\GrantOrganizationMembership;
 use App\Enums\EnrollmentStatus;
-use App\Enums\LibraryReservationStatus;
 use App\Enums\NoticeStatus;
 use App\Livewire\CreateStudentForm;
 use App\Livewire\EditSchoolForm;
 use App\Models\DataSharingRequest;
-use App\Models\LibraryReservation;
 use App\Models\Notice;
 use App\Models\Organization;
 use App\Models\School;
@@ -151,23 +149,6 @@ class SchoolTimeZoneTest extends TestCase
         $this->artisan('skuul:process-notices')->assertSuccessful();
 
         $this->assertNotSame(NoticeStatus::Published, $notice->fresh()->status);
-    }
-
-    public function test_a_library_hold_lasts_to_the_end_of_the_school_day(): void
-    {
-        $losAngeles = School::factory()->create(['timezone' => 'America/Los_Angeles']);
-        $this->travelTo(now('UTC')->setDate(2026, 10, 2)->setTime(3, 0));
-        $hold = new LibraryReservation([
-            'school_id' => $losAngeles->id,
-            'status' => LibraryReservationStatus::Ready,
-            'holds_until' => '2026-10-01',
-        ]);
-
-        $this->assertFalse($hold->holdHasRunOut());
-
-        $this->travelTo(now('UTC')->setDate(2026, 10, 2)->setTime(8, 0));
-
-        $this->assertTrue($hold->holdHasRunOut());
     }
 
     public function test_a_sharing_request_runs_out_on_the_asking_school_clock(): void

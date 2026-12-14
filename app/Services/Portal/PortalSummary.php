@@ -2,21 +2,14 @@
 
 namespace App\Services\Portal;
 
-use App\Enums\Feature;
 use App\Enums\NoticeStatus;
 use App\Enums\PortalArea;
-use App\Models\BoardingPlace;
-use App\Models\BoardingRollEntry;
 use App\Models\FeeInvoice;
-use App\Models\LibraryLoan;
-use App\Models\LibraryReservation;
 use App\Models\NoticeRecipient;
-use App\Models\ReportCardSnapshot;
 use App\Models\ResultSnapshot;
 use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\Timetable;
-use App\Models\TranscriptSnapshot;
 use App\Models\User;
 use App\Services\Attendance\AttendanceSummary;
 use App\Services\Finance\StudentLedger;
@@ -147,121 +140,5 @@ class PortalSummary
                 ->reject(fn (array $row): bool => $row['school']->id === $enrollment->school_id)
                 ->values(),
         ];
-    }
-
-    /**
-     * Get the learner's current loans and library queue entries.
-     *
-     * A learner who moved campus may still hold a book from the library they
-     * left, and that library still fines it, so loans from every campus of
-     * the organization are listed.
-     *
-     * @return array{loans: Collection<int, LibraryLoan>, reservations: Collection<int, LibraryReservation>}|null
-     */
-    public function library(StudentRecord $enrollment): ?array
-    {
-        if (!$this->access->areaIsOpen(PortalArea::Library, $enrollment->school_id)) {
-            return null;
-        }
-
-        return [
-            'loans' => LibraryLoan::query()
-                ->whereIn('school_id', $this->campusIdsOf($enrollment))
-                ->where('user_id', $enrollment->user_id)
-                ->open()
-                ->with(['copy.title', 'school:id,name'])
-                ->orderBy('due_on')
-                ->get(),
-            'reservations' => LibraryReservation::query()
-                ->where('school_id', $enrollment->school_id)
-                ->where('user_id', $enrollment->user_id)
-                ->stillGoing()
-                ->with(['title', 'copy'])
-                ->orderBy('id')
-                ->get(),
-        ];
-    }
-
-    /**
-     * Get the newest official documents published for the learner.
-     *
-     * @return array{reportCards: Collection<int, ReportCardSnapshot>, transcript: TranscriptSnapshot|null}|null
-     */
-    public function documents(StudentRecord $enrollment): ?array
-    {
-        if (!$this->access->areaIsOpen(PortalArea::Documents, $enrollment->school_id)) {
-            return null;
-        }
-
-        $reportCards = ReportCardSnapshot::query()
-            ->where('student_record_id', $enrollment->id)
-            ->with('academicPeriod:id,name,label')
-            ->orderBy('academic_period_id')
-            ->orderByDesc('revision')
-            ->get()
-            ->unique('academic_period_id')
-            ->values();
-
-        return [
-            'reportCards' => $reportCards,
-            'transcript' => TranscriptSnapshot::query()
-                ->where('student_record_id', $enrollment->id)
-                ->latest('revision')
-                ->first(),
-        ];
-    }
-
-    /**
-     * Get the current house, room, and bed for a boarder.
-     *
-     * @return array{place: string|null, latest_roll: array{type: string, status: string, taken_on: string}|null}|null
-     */
-    public function boarding(StudentRecord $enrollment): ?array
-    {
-        if (!$this->access->areaIsOpen(PortalArea::Boarding, $enrollment->school_id)
-            || !features()->enabled(Feature::Boarding, $enrollment->school_id)) {
-            return null;
-        }
-
-        $place = BoardingPlace::query()
-            ->where('school_id', $enrollment->school_id)
-            ->where('student_record_id', $enrollment->id)
-            ->latest('id')
-            ->with('bed.room.dormitory')
-            ->first();
-        $bed = $place?->bed;
-        $room = $bed?->room;
-        $house = $room?->dormitory;
-        $latestRollEntry = $place?->isBoarding()
-            ? BoardingRollEntry::inSchool($enrollment->school_id)
-                ->where('student_record_id', $enrollment->id)
-                ->whereHas('roll', fn ($roll) => $roll->where('school_id', $enrollment->school_id)->whereDate('taken_on', '<=', school_today($enrollment->school_id)->toDateString()))
-                ->with('roll')
-                ->latest('id')
-                ->first()
-            : null;
-
-        return [
-            'place' => $place?->isBoarding()
-                ? trim(implode(' · ', array_filter([$house?->name, $room?->name, $bed?->name])), ' ·')
-                : null,
-            'latest_roll' => $latestRollEntry === null ? null : [
-                'type' => $latestRollEntry->roll->type->label(),
-                'status' => $latestRollEntry->status->label(),
-                'taken_on' => $latestRollEntry->roll->taken_on->format('j M Y'),
-            ],
-        ];
-    }
-
-    /**
-     * Get the campuses of the organization the learner attends.
-     *
-     * @return array<int, int>
-     */
-    private function campusIdsOf(StudentRecord $enrollment): array
-    {
-        $organizationId = School::query()->whereKey($enrollment->school_id)->value('organization_id');
-
-        return School::query()->where('organization_id', $organizationId)->pluck('id')->all();
     }
 }

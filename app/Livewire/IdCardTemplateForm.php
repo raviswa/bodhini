@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Actions\IdCard\SaveIdCardTemplate;
+use App\Livewire\Concerns\DispatchesStatusNotifications;
+use App\Models\IdCardTemplate;
+use App\Services\IdCard\IdCardDesignCatalog;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+use Livewire\Component;
+
+/**
+ * Campus default ID card design and colour overrides.
+ */
+class IdCardTemplateForm extends Component
+{
+    use DispatchesStatusNotifications;
+
+    public string $designKey = 'landscape-coral';
+
+    public string $name = 'Default card';
+
+    public string $primary = '';
+
+    public string $secondary = '';
+
+    public string $accent = '';
+
+    public string $text = '';
+
+    public string $background = '';
+
+    public bool $showBloodGroup = false;
+
+    public bool $showAdmissionNumber = true;
+
+    public bool $showRoleOrProgramme = true;
+
+    public string $backPhone = '';
+
+    public string $backText = '';
+
+    public function mount(IdCardDesignCatalog $designs): void
+    {
+        Gate::authorize('create', IdCardTemplate::class);
+
+        $school = current_school();
+        $template = IdCardTemplate::query()
+            ->where('school_id', $school->id)
+            ->where('is_default', true)
+            ->first();
+
+        if ($template !== null) {
+            $this->fillFromTemplate($template, $designs);
+
+            return;
+        }
+
+        $design = $designs->get($this->designKey);
+        $this->applyDesignColours($design['colours']);
+        $this->backPhone = (string) ($school->phone ?? '');
+        $this->backText = 'If found, please return to the campus office.';
+    }
+
+    public function updatedDesignKey(string $value): void
+    {
+        $design = app(IdCardDesignCatalog::class)->get($value);
+        $this->applyDesignColours($design['colours']);
+    }
+
+    public function save(SaveIdCardTemplate $save, IdCardDesignCatalog $designs): void
+    {
+        Gate::authorize('create', IdCardTemplate::class);
+
+        $this->validate([
+            'designKey' => ['required', 'in:'.implode(',', $designs->keys())],
+            'name' => ['required', 'string', 'max:120'],
+            'primary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'secondary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'accent' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'text' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'background' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'showBloodGroup' => ['boolean'],
+            'showAdmissionNumber' => ['boolean'],
+            'showRoleOrProgramme' => ['boolean'],
+            'backPhone' => ['nullable', 'string', 'max:40'],
+            'backText' => ['nullable', 'string', 'max:500'],
+        ], [], [
+            'designKey' => 'design',
+            'backPhone' => 'back of card phone',
+            'backText' => 'back of card text',
+        ]);
+
+        $design = $designs->get($this->designKey);
+        $colours = [
+            'primary' => $this->primary !== '' ? strtoupper($this->primary) : null,
+            'secondary' => $this->secondary !== '' ? strtoupper($this->secondary) : null,
+            'accent' => $this->accent !== '' ? strtoupper($this->accent) : null,
+            'text' => $this->text !== '' ? strtoupper($this->text) : null,
+            'background' => $this->background !== '' ? strtoupper($this->background) : null,
+        ];
+
+        // Only store overrides that differ from the packed design defaults.
+        $overrides = [];
+        foreach ($colours as $key => $value) {
+            if ($value !== null && strtoupper($design['colours'][$key]) !== $value) {
+                $overrides[$key] = $value;
+            }
+        }
+
+        $save->save(current_school(), [
+            'design_key' => $this->designKey,
+            'name' => $this->name,
+            'colours' => $overrides === [] ? null : $overrides,
+            'show_blood_group' => $this->showBloodGroup,
+            'show_admission_number' => $this->showAdmissionNumber,
+            'show_role_or_programme' => $this->showRoleOrProgramme,
+            'back_phone' => $this->backPhone !== '' ? $this->backPhone : null,
+            'back_text' => $this->backText !== '' ? $this->backText : null,
+        ], auth()->user());
+
+        $this->notify('The ID card template was saved.');
+    }
+
+    public function render(IdCardDesignCatalog $designs): View
+    {
+        return view('livewire.id-card-template-form', [
+            'designOptions' => $designs->all(),
+        ]);
+    }
+
+    private function fillFromTemplate(IdCardTemplate $template, IdCardDesignCatalog $designs): void
+    {
+        $this->designKey = $template->design_key;
+        $this->name = $template->name;
+        $design = $designs->get($template->design_key);
+        $merged = array_merge($design['colours'], $template->colours ?? []);
+        $this->applyDesignColours($merged);
+        $this->showBloodGroup = $template->show_blood_group;
+        $this->showAdmissionNumber = $template->show_admission_number;
+        $this->showRoleOrProgramme = $template->show_role_or_programme;
+        $this->backPhone = (string) ($template->back_phone ?? '');
+        $this->backText = (string) ($template->back_text ?? '');
+    }
+
+    /**
+     * @param  array{primary: string, secondary: string, accent: string, text: string, background: string}  $colours
+     */
+    private function applyDesignColours(array $colours): void
+    {
+        $this->primary = $colours['primary'];
+        $this->secondary = $colours['secondary'];
+        $this->accent = $colours['accent'];
+        $this->text = $colours['text'];
+        $this->background = $colours['background'];
+    }
+}

@@ -34,12 +34,20 @@ class DomPdfRenderer implements DocumentRenderer
     /**
      * Turn one HTML page into the bytes of a PDF.
      *
-     * @param  array{paper?: string, orientation?: string, title?: string}  $options
+     * @param  array{paper?: string|array{0: float, 1: float, 2: float, 3: float}, orientation?: string, title?: string}  $options
      */
     public function render(string $html, array $options = []): string
     {
         $pdf = Pdf::loadHTML($html);
-        $pdf->setPaper($options['paper'] ?? 'a4', $options['orientation'] ?? 'portrait');
+        $paper = $options['paper'] ?? 'a4';
+        $orientation = $options['orientation'] ?? 'portrait';
+
+        if (is_array($paper)) {
+            $pdf->setPaper($paper);
+        } else {
+            $pdf->setPaper($paper, $orientation);
+        }
+
         $pdf->getDomPDF()->setHttpContext(
             stream_context_create([
                 'ssl' => [

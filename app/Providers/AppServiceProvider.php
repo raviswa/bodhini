@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Jetstream\DeleteUser;
+use App\Contracts\HoursStayedReader;
 use App\Contracts\SubscriptionGateway;
 use App\Enums\OrganizationPermission;
 use App\Enums\PlatformPermission;
@@ -20,6 +21,7 @@ use App\Listeners\RecordAccountStatusChange;
 use App\Listeners\RecordPermissionChanges;
 use App\Models\User;
 use App\Services\Academic\AcademicPeriodContext;
+use App\Services\Attendance\ProgramHoursStayedReader;
 use App\Services\Authorization\OrganizationPermissionScope;
 use App\Services\Authorization\SystemPermissionScope;
 use App\Services\Curriculum\InstructionalModelResolver;
@@ -76,6 +78,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Manual billing until a payment gateway is wired.
         $this->app->singleton(SubscriptionGateway::class, ManualSubscriptionGateway::class);
+
+        $this->app->bind(HoursStayedReader::class, ProgramHoursStayedReader::class);
 
         // One school context per request, shared by every query and policy.
         $this->app->scoped(SchoolContext::class);

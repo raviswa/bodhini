@@ -18,6 +18,7 @@ use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Import\CsvReader;
+use App\Services\Import\ImportCsvTemplate;
 use App\Services\Import\ImportRegistry;
 use App\Services\Import\ImportRunner;
 use App\Traits\FeatureTestTrait;
@@ -48,6 +49,21 @@ class ImportTest extends TestCase
         $this->expectException(InvalidValueException::class);
 
         app(ImportRegistry::class)->get('nothing-like-this');
+    }
+
+    public function test_each_import_template_has_a_heading_and_one_sample_row(): void
+    {
+        $registry = app(ImportRegistry::class);
+        $templates = app(ImportCsvTemplate::class);
+        $reader = app(CsvReader::class);
+
+        foreach (array_keys($registry->all()) as $key) {
+            $importer = $registry->get($key);
+            $rows = $reader->parse($templates->csv($importer));
+
+            $this->assertCount(1, $rows);
+            $this->assertSame($importer->exampleRow(), $rows[0]);
+        }
     }
 
     public function test_a_csv_is_read_by_its_column_names(): void

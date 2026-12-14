@@ -185,28 +185,6 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Graduation plans',
-                'icon' => 'graduation-cap',
-                'route' => 'graduation-plans.index',
-                'can' => 'read graduation plan',
-                'visible' => feature_enabled(Feature::GraduationPlans) && $user->can('read graduation plan'),
-            ],
-            [
-                'type' => 'menu-item',
-                'text' => 'Promotions',
-                'icon' => 'circle-arrow-up',
-                'route' => 'students.promotions',
-                'can' => 'read promotion',
-            ],
-            [
-                'type' => 'menu-item',
-                'text' => 'Graduations',
-                'icon' => 'award',
-                'route' => 'students.graduations',
-                'can' => 'view graduations',
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Programmes',
                 'icon' => 'sparkles',
                 'route' => 'programs.index',
@@ -244,13 +222,6 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Syllabi',
-                'icon' => 'list',
-                'route' => 'syllabi.index',
-                'visible' => !$user->isParentPortalOnly() && $user->can('read syllabus'),
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Timetables',
                 'icon' => 'list-checks',
                 'route' => 'timetables.index',
@@ -262,6 +233,29 @@ class Menu extends Component
                 'icon' => 'clipboard-check',
                 'route' => 'attendance.register',
                 'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'Preschool attendance',
+                'icon' => 'sun',
+                'route' => 'attendance.preschool',
+                'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'Programmes attendance',
+                'icon' => 'users',
+                'route' => 'attendance.programmes',
+                'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'Scanner devices',
+                'icon' => 'smartphone',
+                'route' => 'scanner-devices.index',
+                'visible' => feature_enabled(Feature::Attendance)
+                    && !$user->isParentPortalOnly()
+                    && ($user->can('scan attendance') || $user->can('manage attendance settings')),
             ],
             ['header' => 'Assessment'],
             [
@@ -280,31 +274,10 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Rankings',
-                'icon' => 'list-ordered',
-                'route' => 'rankings.index',
-                'visible' => feature_enabled(Feature::Ranking) && $user->can('read ranking'),
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Grading scales',
                 'icon' => 'graduation-cap',
                 'route' => 'grading-scales.index',
                 'can' => 'manage grading scale',
-            ],
-            [
-                'type' => 'menu-item',
-                'text' => 'Report cards',
-                'icon' => 'file-badge',
-                'route' => 'report-cards.index',
-                'can' => 'read report',
-            ],
-            [
-                'type' => 'menu-item',
-                'text' => 'Transcripts',
-                'icon' => 'scroll-text',
-                'route' => 'transcripts.index',
-                'can' => 'read report',
             ],
             ['header' => 'Operations'],
             [
@@ -403,25 +376,6 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Boarding',
-                'icon' => 'bed-double',
-                'submenu' => [
-                    [
-                        'text' => 'Houses',
-                        'icon' => 'house',
-                        'route' => 'dormitories.index',
-                        'visible' => feature_enabled(Feature::Boarding) && $user->can('read boarding'),
-                    ],
-                    [
-                        'text' => 'Nights away',
-                        'icon' => 'moon',
-                        'route' => 'overnight-leaves.index',
-                        'visible' => feature_enabled(Feature::Boarding) && $user->can('read boarding'),
-                    ],
-                ],
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Facilities',
                 'icon' => 'building-2',
                 'route' => 'facilities.index',
@@ -429,35 +383,18 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Library',
-                'icon' => 'library',
-                'submenu' => [
-                    [
-                        'text' => 'Catalogue',
-                        'icon' => 'library',
-                        'route' => 'library-copies.index',
-                        'visible' => feature_enabled(Feature::Library) && $user->can('read library'),
-                    ],
-                    [
-                        'text' => 'Lending desk',
-                        'icon' => 'book-open-check',
-                        'route' => 'library-loans.index',
-                        'visible' => feature_enabled(Feature::Library) && $user->can('read library'),
-                    ],
-                    [
-                        'text' => 'Library queue',
-                        'icon' => 'clock',
-                        'route' => 'library-reservations.index',
-                        'visible' => feature_enabled(Feature::Library) && $user->can('read library'),
-                    ],
-                ],
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Imports',
                 'icon' => 'upload',
                 'route' => 'imports.index',
                 'visible' => feature_enabled(Feature::Imports) && $user->can('read import'),
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'ID cards',
+                'icon' => 'id-card',
+                'route' => 'id-cards.index',
+                'visible' => !$user->isParentPortalOnly()
+                    && ($user->can('print id cards') || $user->can('issue id cards')),
             ],
             [
                 'type' => 'menu-item',

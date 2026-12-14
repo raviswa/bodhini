@@ -8,26 +8,21 @@ use App\Enums\AcademicStructureStatus;
 use App\Enums\AttendanceKind;
 use App\Enums\AttendanceStatus;
 use App\Enums\Feature;
-use App\Enums\ResultApprovalStatus;
 use App\Enums\RosterMode;
-use App\Livewire\RankingFilters;
 use App\Models\AcademicCycleSection;
 use App\Models\AcademicPeriod;
 use App\Models\CourseOffering;
 use App\Models\Notice;
-use App\Models\ResultSnapshot;
 use App\Models\StudentRecord;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Attendance\AttendanceSummary;
-use App\Services\Ranking\ResultRanking;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Notices, rankings, and attendance figures follow subject rosters, for campuses where learners move between rooms.
+ * Notices and attendance figures follow subject rosters, for campuses where learners move between rooms.
  */
 class SubjectBasedReportingTest extends TestCase
 {
@@ -74,27 +69,6 @@ class SubjectBasedReportingTest extends TestCase
         app(PublishNotice::class)->publish($notice);
 
         $this->assertEqualsCanonicalizing([$this->first->user_id, $this->second->user_id], $notice->recipients()->pluck('user_id')->all());
-    }
-
-    public function test_the_learners_of_one_subject_are_ranked_by_their_result_in_it(): void
-    {
-        $this->authorized_user(['read ranking']);
-        features()->enable(Feature::Ranking);
-        $this->publishResult($this->first, $this->chemistry, 60);
-        $this->publishResult($this->second, $this->chemistry, 80);
-        $art = $this->namedOffering($this->chemistry->academicPeriod, $this->first->academicCycleSection, 'Art', [$this->first, $this->outsider]);
-        $this->publishResult($this->first, $art, 99);
-        $this->publishResult($this->outsider, $art, 10);
-
-        $rows = app(ResultRanking::class)->forCourseOffering($this->chemistry);
-
-        $this->assertSame([$this->second->id, $this->first->id], $rows->pluck('student_record_id')->all());
-        $this->assertSame([80.0, 60.0], $rows->pluck('average')->all());
-
-        Livewire::test(RankingFilters::class)
-            ->set('courseOfferingId', $this->chemistry->id)
-            ->assertSee('Bola')
-            ->assertDontSee('Chidi');
     }
 
     public function test_a_campus_without_a_daily_register_counts_its_lessons(): void
@@ -150,20 +124,5 @@ class SubjectBasedReportingTest extends TestCase
         $offering->studentRecords()->attach(array_map(fn (StudentRecord $learner): int => $learner->id, $learners));
 
         return $offering;
-    }
-
-    private function publishResult(StudentRecord $learner, CourseOffering $offering, float $percentage): void
-    {
-        ResultSnapshot::create([
-            'school_id' => $learner->school_id,
-            'student_record_id' => $learner->id,
-            'course_offering_id' => $offering->id,
-            'revision' => 1,
-            'percentage' => $percentage,
-            'payload' => ['percentage' => $percentage],
-            'approval_status' => ResultApprovalStatus::Approved,
-            'approved_at' => now(),
-            'published_at' => now(),
-        ]);
     }
 }

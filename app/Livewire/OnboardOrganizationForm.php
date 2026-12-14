@@ -4,11 +4,11 @@ namespace App\Livewire;
 
 use App\Actions\Organization\OnboardOrganization;
 use App\Models\Organization;
+use App\Services\Location\LocationCatalog;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
-use Nnjeim\World\Models\Country;
 
 /**
  * Open a customer organization with its first campus and administrator.
@@ -119,10 +119,10 @@ class OnboardOrganizationForm extends Component
         $this->redirectRoute('organizations.show', $result['organization']);
     }
 
-    public function render(): View
+    public function render(LocationCatalog $locations): View
     {
         return view('livewire.onboard-organization-form', [
-            'countries' => Country::query()->orderBy('name')->get(['name']),
+            'countries' => $locations->countries(),
         ]);
     }
 }

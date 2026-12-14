@@ -26,7 +26,7 @@ class PrintService
      * Render a view and get the bytes of the document.
      *
      * @param  array<string, mixed>  $data
-     * @param  array{paper?: string, orientation?: string, title?: string}  $options
+     * @param  array{paper?: string|array{0: float, 1: float, 2: float, 3: float}, orientation?: string, title?: string}  $options
      */
     public static function render(string $view, array $data, array $options = []): string
     {
@@ -38,8 +38,8 @@ class PrintService
     /**
      * Render a view and send it to the reader as a download.
      *
+     * @param  array{paper?: string|array{0: float, 1: float, 2: float, 3: float}, orientation?: string, title?: string}  $options
      * @param  array<string, mixed>  $data
-     * @param  array{paper?: string, orientation?: string, title?: string}  $options
      */
     public static function download(string $view, array $data, string $name, array $options = []): Response
     {

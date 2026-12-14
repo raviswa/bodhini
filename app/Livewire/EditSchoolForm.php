@@ -5,13 +5,13 @@ namespace App\Livewire;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Livewire\Concerns\EditsSchoolDetails;
 use App\Models\School;
+use App\Services\Location\LocationCatalog;
 use App\Services\School\SchoolService;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
-use Nnjeim\World\Models\Country;
 
 /**
  * Change the details a campus is known by.
@@ -58,10 +58,10 @@ class EditSchoolForm extends Component
         $this->notify('The changes were saved.');
     }
 
-    public function render(): View
+    public function render(LocationCatalog $locations): View
     {
         return view('livewire.edit-school-form', [
-            'countries' => Country::query()->orderBy('name')->get(['name']),
+            'countries' => $locations->countries(),
         ]);
     }
 }

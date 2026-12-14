@@ -26,9 +26,6 @@ class PortalAccess
     public const AREA_FEATURES = [
         'attendance' => Feature::Attendance,
         'calendar' => Feature::Events,
-        'library' => Feature::Library,
-        'boarding' => Feature::Boarding,
-        'graduation' => Feature::GraduationPlans,
         'programmes' => Feature::Programmes,
     ];
 

@@ -6,8 +6,6 @@ use App\Actions\Enrollment\ChangeEnrollmentStatus;
 use App\Enums\EnrollmentStatus;
 use App\Enums\Role;
 use App\Exceptions\InvalidValueException;
-use App\Livewire\GraduateStudents;
-use App\Livewire\ListGraduationsTable;
 use App\Livewire\ShowStudentProfile;
 use App\Models\AcademicCycleSection;
 use App\Models\EnrollmentStatusChange;
@@ -17,7 +15,6 @@ use App\Models\User;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use RuntimeException;
@@ -236,20 +233,6 @@ class EnrollmentStatusTest extends TestCase
         $this->assertSame(EnrollmentStatus::Active, $enrollment->fresh()->status);
     }
 
-    public function test_authorized_user_can_graduate_a_student(): void
-    {
-        $enrollment = StudentRecord::factory()->create();
-        $this->authorized_user(['graduate student']);
-
-        Livewire::test(GraduateStudents::class)
-            ->set('academicCycleSectionId', $enrollment->academic_cycle_section_id)
-            ->call('loadStudents')
-            ->call('graduate')
-            ->assertRedirect();
-
-        $this->assertSame(EnrollmentStatus::Graduated, $enrollment->fresh()->status);
-    }
-
     public function test_a_graduated_student_cannot_use_the_dashboard(): void
     {
         $enrollment = StudentRecord::factory()->create();
@@ -261,36 +244,6 @@ class EnrollmentStatusTest extends TestCase
             ->get('dashboard/students')
             ->assertRedirect('dashboard')
             ->assertSessionHas('danger');
-    }
-
-    public function test_authorized_user_can_reset_a_graduation(): void
-    {
-        $enrollment = StudentRecord::factory()->create();
-        app(ChangeEnrollmentStatus::class)->graduate($enrollment);
-
-        $this->authorized_user(['read student', 'reset graduation']);
-
-        Livewire::test(ListGraduationsTable::class)
-            ->assertSeeHtml('$wire.call(&quot;resetGraduation&quot;, row.id)')
-            ->call('resetGraduation', $enrollment->user_id)
-            ->assertDispatched('status-message', type: 'success');
-
-        $this->assertSame(EnrollmentStatus::Active, $enrollment->fresh()->status);
-        $this->assertFalse(Route::has('students.graduations.reset'));
-    }
-
-    public function test_unauthorized_user_cannot_reset_a_graduation(): void
-    {
-        $enrollment = StudentRecord::factory()->create();
-        app(ChangeEnrollmentStatus::class)->graduate($enrollment);
-
-        $this->authorized_user(['read student']);
-
-        Livewire::test(ListGraduationsTable::class)
-            ->call('resetGraduation', $enrollment->user_id)
-            ->assertForbidden();
-
-        $this->assertSame(EnrollmentStatus::Graduated, $enrollment->fresh()->status);
     }
 
     public function test_a_graduated_student_leaves_the_cycle_section_and_level_lists(): void
@@ -347,20 +300,5 @@ class EnrollmentStatusTest extends TestCase
                 fn ($query) => $query->where('academic_level_id', $academicLevelId),
             )
             ->pluck('id');
-    }
-
-    public function test_a_graduation_cannot_be_reset_in_another_school(): void
-    {
-        $enrollment = StudentRecord::factory()->create();
-        app(ChangeEnrollmentStatus::class)->graduate($enrollment);
-
-        $student = User::findOrFail($enrollment->user_id);
-        $student->schoolMemberships()->delete();
-
-        $this->authorized_user(['read student', 'reset graduation']);
-
-        Livewire::test(ListGraduationsTable::class)->call('resetGraduation', $student->id)->assertNotFound();
-
-        $this->assertSame(EnrollmentStatus::Graduated, $enrollment->fresh()->status);
     }
 }

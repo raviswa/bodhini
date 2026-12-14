@@ -2245,7 +2245,7 @@ CREATE TABLE `organizations` (
   `phone` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `app_branding` json DEFAULT NULL,
   `subscription_status` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'active',
-  `trial_ends_at` timestamp NULL DEFAULT NULL,
+  `trial_ends_at` datetime DEFAULT NULL,
   `plan_code` varchar(100) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `max_campuses` int unsigned DEFAULT NULL,
   `max_children` int unsigned DEFAULT NULL,
@@ -3690,3 +3690,4 @@ INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (224,'2026_11_23_18
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (225,'2026_11_23_180100_create_organization_subscription_events_table',2);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (226,'2026_11_23_180200_make_user_email_nullable_and_phone_unique',2);
 INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (227,'2026_11_24_060000_create_operating_entities_table',2);
+INSERT INTO `migrations` (`id`, `migration`, `batch`) VALUES (228,'2026_12_14_001000_change_organizations_trial_ends_at_to_datetime',3);

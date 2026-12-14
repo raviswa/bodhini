@@ -7,7 +7,6 @@ use App\Actions\Enrollment\RequestCampusMove;
 use App\Enums\AuditAction;
 use App\Enums\CampusMoveStatus;
 use App\Models\CampusMoveRequest;
-use App\Models\Dormitory;
 use App\Models\Organization;
 use App\Models\School;
 use App\Models\SchoolDomain;
@@ -23,7 +22,7 @@ class AssignSchoolToOrganization
     ) {}
 
     /**
-     * Detach the former organization's billing group, calendar, residences, and domains.
+     * Detach the former organization's billing group, calendar, and domains.
      * Cancel pending moves that would cross organizations after the reassignment.
      */
     public function assign(School $school, Organization $organization, ?User $actor = null): School
@@ -41,11 +40,6 @@ class AssignSchoolToOrganization
             $school->calendar_template_id = null;
             $school->save();
 
-            Dormitory::query()
-                ->where('school_id', $school->id)
-                ->whereNotNull('boarding_residence_id')
-                ->update(['boarding_residence_id' => null]);
-            $school->boardingResidences()->detach();
             SchoolDomain::query()
                 ->where('school_id', $school->id)
                 ->where('organization_id', '!=', $organization->id)

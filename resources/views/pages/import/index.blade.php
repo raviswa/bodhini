@@ -50,6 +50,13 @@
                                 Give a row a <code class="rounded bg-muted px-1 py-0.5">source_id</code> to import the same
                                 file twice without making a second record.
                             </p>
+                            @can('create', App\Models\ImportBatch::class)
+                                <p class="mt-3">
+                                    <april:button-link href="{{ route('imports.template', $import['key']) }}" variant="outline" size="sm">
+                                        Download {{ $import['title'] }} template
+                                    </april:button-link>
+                                </p>
+                            @endcan
                         </div>
                     @endforeach
                 </div>

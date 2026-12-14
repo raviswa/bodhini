@@ -75,6 +75,32 @@ class StaffImporter implements Importer
     }
 
     /**
+     * Get one sample row for a downloadable CSV template.
+     *
+     * @return array<string, string>
+     */
+    public function exampleRow(): array
+    {
+        return [
+            'name' => 'Priya Nair',
+            'email' => 'priya.nair@example.test',
+            'source_id' => 'STAFF-001',
+            'birthday' => '1992-04-10',
+            'gender' => 'Female',
+            'staff_number' => 'VS-T-01',
+            'job_title' => 'Lead teacher',
+            'department' => 'Pre-K',
+            'employment_type' => EmploymentType::FullTime->value,
+            'joined_on' => '2025-06-01',
+            'address' => '7 Venkateshwara Nagar Main Road',
+            'city' => 'Chennai',
+            'state' => 'Tamil Nadu',
+            'nationality' => 'Indian',
+            'phone' => '9884341413',
+        ];
+    }
+
+    /**
      * Get the rules one row must follow.
      *
      * @return array<string, mixed>

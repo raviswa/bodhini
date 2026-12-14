@@ -34,6 +34,15 @@ interface Importer
     public function optionalColumns(): array;
 
     /**
+     * Get one sample row for a downloadable CSV template.
+     *
+     * Keys must be the required columns, then the optional columns, in that order.
+     *
+     * @return array<string, string>
+     */
+    public function exampleRow(): array;
+
+    /**
      * Get the rules one row must follow.
      *
      * @return array<string, mixed>

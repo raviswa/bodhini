@@ -8,10 +8,6 @@ use App\Actions\Gradebook\ApproveResult;
 use App\Actions\Gradebook\PublishResult;
 use App\Actions\Gradebook\RecordGrade;
 use App\Actions\Gradebook\SaveGradingScale;
-use App\Actions\Graduation\ManageGraduationPlan;
-use App\Actions\Syllabus\PublishSyllabus;
-use App\Actions\Syllabus\ReviseSyllabus;
-use App\Actions\Syllabus\SubmitSyllabus;
 use App\Actions\Timetable\PublishTimetable;
 use App\Actions\Timetable\ReviseTimetable;
 use App\Enums\AttendanceStatus;
@@ -19,7 +15,6 @@ use App\Enums\GradeAggregation;
 use App\Enums\GradeEntryState;
 use App\Enums\GradeItemType;
 use App\Enums\GradingScaleType;
-use App\Enums\TopicCoverageStatus;
 use App\Models\AcademicCycleSection;
 use App\Models\AcademicPeriod;
 use App\Models\CourseOffering;
@@ -27,34 +22,25 @@ use App\Models\CustomTimetableItem;
 use App\Models\GradeCategory;
 use App\Models\GradeItem;
 use App\Models\GradingScale;
-use App\Models\GraduationPlan;
-use App\Models\GraduationRequirement;
 use App\Models\StudentRecord;
-use App\Models\Syllabus;
-use App\Models\SyllabusTopic;
 use App\Models\Timetable;
 use App\Models\TimetableTimeSlot;
 use App\Models\User;
 use App\Models\Weekday;
 use App\Services\Exam\ExamService;
-use App\Services\Syllabus\LessonNoteService;
-use App\Services\Syllabus\SyllabusCoverageService;
-use App\Services\Syllabus\SyllabusService;
 use App\Services\Timetable\TimeSlotService;
 use App\Services\Timetable\TimetableService;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
 /**
- * Fill the teaching screens: timetables, registers, syllabi and their
- * coverage, exam windows, gradebooks, results and a graduation plan.
+ * Fill the teaching screens: timetables, registers, exam windows,
+ * gradebooks and results.
  *
  * Every section has a published weekly timetable, and 10A also has a draft
  * revision. Each section's register is taken for the last two weeks of
- * school. Every course offering has a published syllabus, and each class
- * moves through it at its own pace. Grade 10 keeps gradebooks: 10A's results
- * are approved, one of them in a second revision, and 10B's English results
- * wait for approval. The diploma plan reads those approved results.
+ * school. Grade 10 keeps gradebooks: 10A's results are approved, one of
+ * them in a second revision, and 10B's English results wait for approval.
  */
 class TeachingRecords implements DemoPart
 {
@@ -79,98 +65,6 @@ class TeachingRecords implements DemoPart
 
     /** @var list<string> */
     private const SCHOOL_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-    /**
-     * The topics each subject teaches in a semester, in order.
-     *
-     * @var array<string, list<string>>
-     */
-    private const TOPICS = [
-        'English Language Arts' => [
-            'Personal narrative: telling a true story',
-            'Of Mice and Men: setting and character',
-            'Of Mice and Men: loneliness and dreams',
-            'Literary devices: symbolism and foreshadowing',
-            'Argumentative writing: claims and evidence',
-            'Research skills: evaluating sources',
-            'Poetry of the Harlem Renaissance',
-            'To Kill a Mockingbird: point of view',
-            'To Kill a Mockingbird: justice and courage',
-            'Speech and debate: persuasive presentations',
-        ],
-        'Algebra' => [
-            'Linear equations and inequalities',
-            'Functions and function notation',
-            'Slope and rate of change',
-            'Graphing linear functions',
-            'Systems of equations',
-            'Exponents and exponential functions',
-            'Adding and multiplying polynomials',
-            'Factoring quadratics',
-            'Solving quadratic equations',
-            'Scatter plots and lines of fit',
-        ],
-        'Biology' => [
-            'Lab safety and the scientific method',
-            'Biomolecules',
-            'Cell structure and function',
-            'Cell membranes and transport',
-            'Photosynthesis and cellular respiration',
-            'The cell cycle and mitosis',
-            'DNA structure and replication',
-            'Protein synthesis',
-            'Mendelian genetics',
-            'Evolution and natural selection',
-        ],
-        'U.S. History' => [
-            'Colonial America',
-            'The American Revolution',
-            'Writing the Constitution',
-            'The early republic',
-            'Westward expansion',
-            'Causes of the Civil War',
-            'The Civil War and Reconstruction',
-            'The Industrial Revolution',
-            'The Progressive Era',
-            'America in World War I',
-        ],
-        'Spanish' => [
-            'Greetings and introductions',
-            'Numbers, dates, and time',
-            'Family and descriptions',
-            'School life and schedules',
-            'Regular verbs in the present tense',
-            'Food and ordering at a restaurant',
-            'Ser and estar',
-            'Daily routines and reflexive verbs',
-            'Travel and directions',
-            'The preterite tense',
-        ],
-        'Visual Arts' => [
-            'Elements of art: line and shape',
-            'Value and shading',
-            'Color theory',
-            'Perspective drawing',
-            'Portrait proportions',
-            'Printmaking',
-            'Clay hand-building',
-            'Art history: Impressionism',
-            'Mixed media collage',
-            'Portfolio and artist statement',
-        ],
-        'Physical Education' => [
-            'Fitness testing baseline',
-            'Team sports: soccer',
-            'Volleyball skills',
-            'Cardiovascular endurance',
-            'Strength training basics',
-            'Basketball fundamentals',
-            'Flexibility and injury prevention',
-            'Badminton',
-            'Nutrition and healthy habits',
-            'Personal fitness plan',
-        ],
-    ];
 
     /**
      * The grade categories every gradebook uses, with their weights.
@@ -314,10 +208,8 @@ class TeachingRecords implements DemoPart
         $this->createTimetables();
         $this->takeRegisters();
         $this->planExams();
-        $this->writeSyllabi();
         $this->createLetterGrades();
         $this->keepGradebooks();
-        $this->createGraduationPlans();
     }
 
     /**
@@ -569,160 +461,6 @@ class TeachingRecords implements DemoPart
     }
 
     /**
-     * A published syllabus for every course offering, with each class's
-     * progress through it. 10A's English class also keeps weekly lesson notes
-     * and has a revision of its syllabus waiting as a draft.
-     */
-    private function writeSyllabi(): void
-    {
-        $sectionIndex = array_flip(array_keys($this->demo->sections));
-
-        foreach ($this->demo->offerings as $offering) {
-            $section = $this->sectionOf($offering);
-            $subject = $offering->subject->name;
-            $teacher = $this->demo->teachers[$subject];
-            $syllabus = $this->publishSyllabus($offering, $section, $teacher);
-
-            $this->recordCoverage($syllabus, $teacher, $sectionIndex[$section->name]);
-
-            if ($section->name === '10A' && $subject === 'English Language Arts') {
-                $this->writeLessonNotes($syllabus, $teacher);
-                app(ReviseSyllabus::class)->revise($syllabus, [
-                    'change_note' => 'Adds a week of Harlem Renaissance poetry before the midterm.',
-                ], $teacher);
-            }
-        }
-    }
-
-    private function publishSyllabus(CourseOffering $offering, AcademicCycleSection $section, User $teacher): Syllabus
-    {
-        $subject = $offering->subject->name;
-        $syllabuses = app(SyllabusService::class);
-        $syllabus = $syllabuses->createSyllabus([
-            'name' => "$subject $section->name: {$this->demo->currentPeriod->name}",
-            'description' => "What $section->name learns in $subject this semester, week by week.",
-            'course_offering_id' => $offering->id,
-        ]);
-        $topics = self::TOPICS[$subject];
-        $weeks = $this->teachingWeeks();
-
-        foreach ($topics as $index => $title) {
-            $syllabuses->saveTopic($syllabus, [
-                'title' => $title,
-                'week' => 1 + intdiv($index * $weeks, count($topics)),
-                'objectives' => 'Students can explain the key ideas of the topic "'.$title.'" and use them in class work.',
-                'content' => 'Direct instruction, guided practice in small groups, and an exit ticket at the end of each lesson.',
-            ]);
-        }
-
-        app(SubmitSyllabus::class)->submit($syllabus, $teacher);
-
-        return app(PublishSyllabus::class)->publish($syllabus, $this->demo->schoolAdmin);
-    }
-
-    /**
-     * Count the weeks of the current semester.
-     */
-    private function teachingWeeks(): int
-    {
-        $period = $this->demo->currentPeriod;
-
-        return max(1, intdiv((int) $period->starts_on->diffInDays($period->ends_on), 7) + 1);
-    }
-
-    /**
-     * Get the teaching week today falls in, kept inside the semester.
-     *
-     * A demo opened in the first days of the semester still shows a few
-     * covered topics.
-     */
-    private function currentWeek(): int
-    {
-        $period = $this->demo->currentPeriod;
-
-        if ($this->today->lessThan($period->starts_on)) {
-            return 3;
-        }
-
-        $week = intdiv((int) $period->starts_on->diffInDays($this->today), 7) + 1;
-
-        return min(max($week, 3), $this->teachingWeeks() + 1);
-    }
-
-    /**
-     * Record what one class was taught of its syllabus.
-     *
-     * Topics planned before this week are covered, except that some classes
-     * run one or two topics behind. The topic of the latest finished week is
-     * partly covered, and later topics are still to come.
-     */
-    private function recordCoverage(Syllabus $syllabus, User $teacher, int $sectionIndex): void
-    {
-        $coverage = app(SyllabusCoverageService::class);
-        $currentWeek = $this->currentWeek();
-        $lag = [0, 1, 0, 2, 1, 0, 1, 0][$sectionIndex % 8];
-        $taught = $syllabus->topics()->get()
-            ->filter(fn (SyllabusTopic $topic): bool => $topic->week !== null && $topic->week < $currentWeek)
-            ->values();
-        $taught = $taught->slice(0, max(2, $taught->count() - $lag))->values();
-
-        foreach ($taught as $index => $topic) {
-            $isLatest = $index === $taught->count() - 1;
-            $status = $isLatest ? TopicCoverageStatus::Partial : TopicCoverageStatus::Covered;
-            $note = $isLatest ? 'Started this topic. The practice work carries into next week.' : null;
-
-            if ($sectionIndex === 5 && $index === 1) {
-                $status = TopicCoverageStatus::Skipped;
-                $note = 'Skipped for the assembly week. Folded into the next topic.';
-            }
-
-            $plannedOn = $this->demo->currentPeriod->starts_on->copy()->addWeeks($topic->week - 1)->addDays(3);
-
-            $coverage->record(
-                $syllabus,
-                $topic,
-                null,
-                $status,
-                $plannedOn->min($this->today)->toDateString(),
-                $note,
-                $teacher,
-            );
-        }
-    }
-
-    /**
-     * Weekly lesson notes for 10A English: the earlier weeks are approved and
-     * the latest one waits for the principal's review.
-     */
-    private function writeLessonNotes(Syllabus $syllabus, User $teacher): void
-    {
-        $notes = app(LessonNoteService::class);
-        $topics = $syllabus->topics()->orderBy('position')->get();
-        $lastWeek = max(1, min($this->currentWeek() - 1, 5));
-
-        foreach (range(1, $lastWeek) as $week) {
-            $topic = $topics->filter(fn (SyllabusTopic $topic): bool => $topic->week <= $week)->last() ?? $topics->first();
-            $note = $notes->save($syllabus, null, [
-                'week' => $week,
-                'syllabus_topic_id' => $topic?->id,
-                'objectives' => "Students can discuss {$this->lowerFirst($topic?->title)} with evidence from the text.",
-                'activities' => 'Warm-up journal prompt, a short mini-lesson, small-group reading with discussion questions, and an exit ticket.',
-                'evaluation' => 'Most students met the goal. Three need another pass at citing evidence in small groups.',
-            ], $teacher);
-            $notes->submit($note, $teacher);
-
-            if ($week < $lastWeek) {
-                $notes->approve($note, $this->demo->schoolAdmin);
-            }
-        }
-    }
-
-    private function lowerFirst(?string $text): string
-    {
-        return lcfirst((string) $text);
-    }
-
-    /**
      * The school's US letter grade scale on a 4.0 grade point basis.
      */
     private function createLetterGrades(): void
@@ -948,98 +686,6 @@ class TeachingRecords implements DemoPart
         app(RecordGrade::class)->record($item, $enrollment, GradeEntryState::Graded, round((float) $item->max_points * 0.8), comment: 'Handed in late. Accepted with a small deduction.', actor: $teacher);
         $result = app(PublishResult::class)->publish($offering, $enrollment, $teacher, 'Late vocabulary set accepted.');
         app(ApproveResult::class)->approve($result, $this->demo->schoolAdmin, 'Late work confirmed with the teacher.');
-    }
-
-    /**
-     * The diploma plan, with stages for core courses, electives and health,
-     * and an honors plan that asks for strong marks in three core courses.
-     */
-    private function createGraduationPlans(): void
-    {
-        $plans = app(ManageGraduationPlan::class);
-        $admin = $this->demo->schoolAdmin;
-
-        $diploma = $plans->create([
-            'name' => 'Riverside High School Diploma',
-            'description' => 'What every learner finishes over four years to graduate from Riverside High School.',
-            'cohort_id' => null,
-            'completion_operator' => 'all',
-            'required_count' => null,
-            'uses_credits' => true,
-            'required_credits' => 18,
-        ], $admin);
-
-        $core = $plans->addStage($diploma, [
-            'name' => 'Core academics',
-            'description' => 'English, math, science and social studies.',
-            'completion_operator' => 'all',
-            'required_count' => null,
-            'required_credits' => null,
-            'is_negated' => false,
-        ], $admin);
-
-        foreach (['English Language Arts' => 4, 'Algebra' => 3, 'Biology' => 3, 'U.S. History' => 3] as $subject => $credits) {
-            $this->requirement($core, $subject, "$subject: $credits credits", $credits);
-        }
-
-        $electives = $plans->addStage($diploma, [
-            'name' => 'Arts and world languages',
-            'description' => 'At least one course in the arts or a world language.',
-            'completion_operator' => 'at_least',
-            'required_count' => 1,
-            'required_credits' => null,
-            'is_negated' => false,
-        ], $admin);
-
-        $this->requirement($electives, 'Spanish', 'Spanish: 2 credits', 2);
-        $this->requirement($electives, 'Visual Arts', 'Visual Arts: 1 credit', 1);
-
-        $health = $plans->addStage($diploma, [
-            'name' => 'Health and fitness',
-            'description' => 'Physical education and health education.',
-            'completion_operator' => 'all',
-            'required_count' => null,
-            'required_credits' => null,
-            'is_negated' => false,
-        ], $admin);
-
-        $physicalEducation = $this->requirement($health, 'Physical Education', 'Physical Education: 1 credit', 1);
-        $this->requirement($health, null, 'Health education: 1 credit', 1);
-
-        $this->requirement($diploma, null, 'Senior capstone project', 1);
-        $this->requirement($diploma, null, 'Community service: 40 hours', 0);
-
-        $excused = $this->demo->students['10A'][4];
-        $plans->excuse($physicalEducation, $this->enrollments[$excused->id], 'Medical exemption on file with the school nurse.', $admin);
-
-        $honors = $plans->create([
-            'name' => 'Honors diploma',
-            'description' => 'An 85% or higher in at least three core courses.',
-            'cohort_id' => null,
-            'completion_operator' => 'at_least',
-            'required_count' => 3,
-            'uses_credits' => false,
-            'required_credits' => null,
-        ], $admin);
-
-        foreach (['English Language Arts', 'Algebra', 'Biology', 'U.S. History'] as $subject) {
-            $this->requirement($honors, $subject, "$subject with 85% or higher", 0, 85);
-        }
-    }
-
-    /**
-     * Add one requirement to a plan or stage.
-     */
-    private function requirement(GraduationPlan $plan, ?string $subject, string $description, int $credits, float $passMark = 60): GraduationRequirement
-    {
-        return app(ManageGraduationPlan::class)->addRequirement($plan, [
-            'description' => $description,
-            'subject_id' => $subject === null ? null : $this->demo->subjects[$subject]->id,
-            'credits' => $credits,
-            'pass_mark' => $passMark,
-            'is_required' => true,
-            'is_negated' => false,
-        ], $this->demo->schoolAdmin);
     }
 
     /**

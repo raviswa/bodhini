@@ -32,8 +32,6 @@ return [
     'pilot_report_keys' => [
         'class-list',
         'student-balances',
-        'report-cards',
-        'transcripts',
     ],
 
     /*

@@ -4,7 +4,6 @@ namespace App\Console\Commands;
 
 use App\Models\Installation;
 use App\Models\Notice;
-use App\Models\Promotion;
 use App\Models\School;
 use App\Models\User;
 use App\Services\Dashboard\SchoolTrends;
@@ -50,9 +49,6 @@ class SmokeQueries extends Command
 
         $today = school_today()->toImmutable();
         $reader = User::query()->orderBy('id')->first();
-        $learnersCount = DB::connection()->getDriverName() === 'pgsql'
-            ? 'json_array_length(students::json)'
-            : 'JSON_LENGTH(students)';
 
         $checks = [
             'enrolled students' => fn (): mixed => User::query()->ofSchool()->students()->enrolledStudents()->count(),
@@ -69,10 +65,6 @@ class SmokeQueries extends Command
 
                 return $year === null ? null : $trends->enrolmentByClass($year->id);
             },
-            'promotion learner sort' => fn (): mixed => Promotion::query()
-                ->orderByRaw($learnersCount.' desc')
-                ->limit(1)
-                ->get(['id']),
         ];
 
         foreach ($checks as $label => $check) {

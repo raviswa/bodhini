@@ -1,8 +1,10 @@
 # ID card + QR attendance — Phase 0 plan
 
-**Status:** Phase 0 updated with cross-plan decisions (2026-11-23). Awaiting approval.  
+**Status:** Phase 0 **approved** (2026-12-14). **Phases 1–4** done: credentials, print, program attendance, `/api/scanner/v1` + device registration + offline sync.  
+**Follow-ons** (birthday, pickup verification, staff **PWA** scanner, settings) are tracked as **Phases E–F** in [`bodhini-scope-gap-and-phases.md`](bodhini-scope-gap-and-phases.md) — not as a continuation of this QR-only sequence. Expo staff app deferred unless reinstated.  
 **Product:** Bodhini (Laravel 13, Livewire 4, MySQL) — Indian preschool + daycare + enrichment.  
-**Depends on:** [`preschool-fork-plan.md`](preschool-fork-plan.md) (especially `campuses` rename before migrations); Autom8 events later only.
+**Depends on:** [`preschool-fork-plan.md`](preschool-fork-plan.md). Autom8 events later only.  
+**Pilot note:** Phase 1–2 tables use `school_id` (+ `organization_id`) until the fork renames `schools` → `campuses`; then rename FKs to `campus_id`.
 
 ### Settled vs fork plan
 
@@ -11,7 +13,9 @@
 | **FK naming** | Use **`campus_id`** (after `schools` → `campuses` rebase) and **`operating_entity_id`** on money/credential-adjacent rows. Do not create QR tables with `school_id`. |
 | **Franchise isolation** | Scanner/device tokens scoped so franchisee A cannot resolve franchisee B credentials or events. |
 | **Attendance model** | `attendance_events` = source of truth; `attendance_days` = derived projection (visit pairs). No separate primary `attendance_visits` write model. |
-| **Credential subject** | Bind card to **`student_record`** (campus child); **resolve enrolment at scan time**. `HoursStayedReader` is enrolment-keyed. |
+| **Programme scope** | **Every attendance stream is a Programme**, including preschool (`ProgramType::Core`). Names are configurable. Institutes without preschool simply omit Core programmes. Same-day preschool + enrichment ⇒ **two** `attendance_days` rows (`programme_scope_key` = `program:{id}`). |
+| **Scan programme resolve** | **Schedule window → single active participation → refuse with candidates** (staff pick once). No campus-wide mode switch; no silent default to preschool. |
+| **Credential subject** | Bind card to **`student_record`** (campus child); resolve **programme participation** at scan time. `HoursStayedReader` is keyed by participation / `program_id`. |
 | **Multiple pairs** | Required (`allow_multiple_pairs`). |
 | **Scanner / mobile** | Phase 4 = secured `/api/scanner/v1` + device registration + offline-sync only. Client = Expo staff app (fork Phase 7). No Vite PWA. User-bound device tokens. Show **allergy / medical alerts** on successful resolve (safety suite). |
 | **Digital ID** | Guardian/pickup QR can live in the mobile app; credential lifecycle already supports rotate/revoke. |
@@ -63,7 +67,7 @@
 | `Facility` / `FacilityBooking` | Room inventory + overlap detection — adapt for session rooms. |
 | `AcademicCycleSection.room` | String only; prefer `facilities` FK for conflict-aware scanning. |
 
-**Scan resolution depends on** knowing which programme/batch is active at scan time (schedule at campus/room/time, or explicit mode on the scanner device). That schedule model is a hard dependency for enrichment same-day dual attendance; Phase 3 of this module either consumes preschool Phase 3 domain tables or ships a minimal `batches` / `batch_sessions` stub.
+**Scan resolution** uses active `ProgramParticipation` rows plus minimal `program_sessions` (weekday + start/end time). Device explicit “mode” is not required for dual records. Full batch marketplace remains a later fork phase.
 
 ### 1.4 Fees and hours
 
@@ -107,12 +111,20 @@ id_credential_events
   action, actor_id, reason, created_at, context JSON
 
 id_card_templates
-  id, organization_id, campus_id nullable
-  name, is_default, layouts, show_* flags (blood_group default false)
+  id, organization_id, school_id nullable   -- school override; null = org default
+  design_key                -- one of 12 packed designs (see §4.2)
+  orientation               -- landscape | portrait
+  name
+  is_default
+  colours JSON              -- school overrides: primary, secondary, accent, text, background
+  show_blood_group          -- default false
+  show_admission_number, show_role_or_programme, …
 
 id_card_print_jobs
-  id, organization_id, campus_id, requested_by, filter JSON, layout, status, file_path
+  id, organization_id, school_id, requested_by, filter JSON, template_id, status, file_path
 ```
+
+**Design pack (settled 2026-12-14):** **6 landscape + 6 portrait** fixed layouts (12 total). Schools pick a design and **override colours** (primary / secondary / accent / text / background). Logo comes from the school logo field. No free-form card designer in v1.
 
 **Token strategy (recommended):**
 
@@ -213,8 +225,8 @@ AttendanceEngine
 3. Wrong campus → red error, no PII from other campuses.  
 4. Inactive/replaced → red error (“Card inactive”).  
 5. Debounce: same subject + same event_type within `debounce_seconds` → ignore with “Already scanned”.  
-6. Resolve programme/batch: device explicit mode → else schedule at campus/time/room → else child’s single open session → else prompt/error.  
-7. Append `attendance_events`; recompute `attendance_days`; emit domain event.
+6. Resolve programme: schedule window at `recorded_at` among active participations → else exactly one active participation → else **refuse** and return candidate programmes for an explicit pick on that scan.  
+7. Append `attendance_events` with `program_id` + `programme_scope_key`; recompute that scope’s `attendance_days`; emit domain event.
 
 ### 3.2 Mode rules
 
@@ -272,7 +284,7 @@ Enrolment is the fee key; credential resolves to `student_record`, then to the a
 
 ### 3.5 Enrichment same day
 
-Separate `attendance_days` rows (and event `programme_scope_key`) for preschool vs evening batch. Scanner must not merge them into one daily present mark when In/Out + multi-programme.
+Separate `attendance_days` rows (and event `programme_scope_key`) for Core (preschool) vs enrichment programmes. Staff UI: **Preschool attendance** (Core types) and **Programmes attendance** (non-Core). Scanner must not merge them into one daily present mark.
 
 ---
 
@@ -288,11 +300,14 @@ Separate `attendance_days` rows (and event `programme_scope_key`) for preschool 
 | **Browser print** | `PrintService::page()` for staff preview | Aligns with current print philosophy. |
 | **PVC vendor export** | PDF of CR80 fronts (bleed) + CSV of card_number/token URL for vendor systems that re-encode QR | Documented export profile. |
 
-**Dependency ask:** add `endroid/qr-code` only (Phase 2). No new PDF engine unless Unicode tests fail.
+**Dependency note:** QR uses existing `bacon/bacon-qr-code` (SVG). No `endroid/qr-code`. Dompdf CR80 custom paper works; Indic glyph fidelity needs Noto TTFs in `storage/app/fonts` (see README there). PDF generation with Tamil sample names is covered by `IdCardPrintTest`.
 
-### 4.2 Layouts
+### 4.2 Layouts and colour themes
 
 - **CR80:** 85.6 × 54 mm content; bleed ~2–3 mm; crop marks on sheet layout.  
+- **Orientations:** 6 **landscape** designs + 6 **portrait** designs (12 packed `design_key` values).  
+- **Colours:** each school template stores overrides for primary, secondary, accent, text, and background; defaults ship with each design.  
+- **Logo:** school logo field (existing); missing logo → template placeholder / warn on print.  
 - **A4 sheet:** e.g. 8–10 cards with gutters.  
 - **Bulk filters:** campus, age group/class, batch, selected credential ids; skip / warn missing photos (“missing photo” queue).  
 - Front: logo, photo, name, programme or role, QR. Back: campus phone, emergency instructions, org policy text — **no** health by default.
@@ -322,18 +337,18 @@ Reuse Jetstream upload disk; add crop UI (Livewire + JS cropper already common).
 
 ## 6. Phases, risks, open questions
 
-### 6.1 Implementation phases (after approval)
+### 6.1 Implementation phases (approved build order)
 
 | Phase | Scope | Ship criteria |
 |-------|--------|----------------|
-| **1** | Credentials: issue/replace/deactivate, hashed tokens, audit, permissions, replacement fee hook (interface) | Isolation + lifecycle tests |
-| **2** | Templates, Endroid QR, Dompdf CR80 + A4 + vendor export, photo crop, missing-photo list, Indic font test evidence | Print fixtures; Unicode sample PDF reviewed |
-| **3** | Settings, event log, derivation engine, Present/Absent + In/Out, manual marks, fee `HoursStayedReader`, cutoff jobs | Deterministic engine tests; billing constraint warnings |
-| **4** | Secured **`/api/scanner/v1`** + device registration + offline-sync endpoints; **no separate PWA client** | Isolation + idempotency tests; ready for staff app (fork Phase 7) |
-| **5** | Staff attendance; guardian/pickup credentials + verification; digital ID ready for app | Pickup warn/block; visiting instructors = staff cards |
-| **6** | Domain events to Notifier/outbox; reports | No WhatsApp send here |
+| **1** | Credentials: issue/replace/deactivate for child + staff, hashed tokens, audit, permissions, QR render for issue preview | Isolation + lifecycle tests |
+| **2** | 6 landscape + 6 portrait templates, colour overrides, Dompdf CR80 + A4, logo, photo, QR on card, missing-photo list | Print fixtures; Unicode sample PDF reviewed |
+| **3** | Settings, `attendance_events`, In/Out derivation, manual marks, fee `HoursStayedReader` | Deterministic engine tests |
+| **4** | Secured **`/api/scanner/v1`** + device registration + offline-sync | Isolation + idempotency tests |
+| **5** | Birthday reminders (school); then guardian/pickup credentials as needed | Reminder job + notice/email |
+| **6** | Expo staff app scanner (fork Phase 7); domain events / reports | Camera scan → API |
 
-**Scanner client** ships in fork **Phase 7** (Expo staff app: camera, SQLite offline queue, pending-count; renumbered after Q26 — single-centre pilot promotes apps ahead of chain dashboards). Optional thin web scanner only if a pilot needs scanning before then.
+**Scanner client** = Expo staff app (fork Phase 7). Phase 4 is API-only until the app lands.
 
 ### 6.2 Risks
 
@@ -351,17 +366,17 @@ Reuse Jetstream upload disk; add crop UI (Livewire + JS cropper already common).
 
 **Settled (including former Q8 / Q13):** child credential → `student_record` + enrolment at scan; multiple pairs; instructors have logins; consent/DPDP legal track; `campus_id` naming; **device tokens = user-bound custom device table (not PAT reuse)**; **scanner client = staff Expo app (fork Phase 7), not a Vite PWA**; Phase 4 = API + registration + offline-sync only. First Bodhini pilot = Vidhya Sadhan (single centre).
 
-Still need your call (or “use defaults”):
+**Defaults adopted (2026-12-14):**
 
-1. **Org-wide staff cards:** regional manager works at every campus, or campus-only?  
-2. **Double-in default:** auto close-and-reopen vs require staff confirm?  
-3. **Orphan check-out:** reject vs accept-with-review?  
-4. **Present/Absent + hourly fee:** hard block config, or allow with scheduled-hours billing only?  
-5. **Pickup verification v1:** warn-only until authorised_pickups ships, or block when list exists?  
-6. **Public QR URL:** apex `bodhini.app/c/{token}` vs org subdomain?  
-7. **Replacement fee:** org setting default **off**?  
-8. **Auto checkout at campus close:** required same night for daycare billing?  
-9. **Retention** of `attendance_events` / photos — await legal (fork Q23).
+1. **Org-wide staff cards:** campus-only for v1 (credential scoped to issuing school).  
+2. **Double-in:** auto close previous open pair and open a new one; log `needs_review` if within debounce.  
+3. **Orphan check-out:** accept with `needs_review`.  
+4. **Present/Absent + hourly fee:** allow config; hourly fees use schedule minutes only unless In/Out is on.  
+5. **Pickup verification v1:** warn-only until `authorised_pickups` ships.  
+6. **Public QR URL:** `{APP_URL}/c/{token}` (works with `bodhini.co.in` now).  
+7. **Replacement fee:** default **off**.  
+8. **Auto checkout at campus close:** deferred; manual/orphan-review until daycare billing needs it.  
+9. **Retention:** await legal (fork Q23); keep append-only events for now.
 
 ### 6.4 Assumptions
 
@@ -376,6 +391,8 @@ Still need your call (or “use defaults”):
 
 ---
 
-## 7. Stop
+## 7. Stop / go
 
-**No QR implementation until** (1) this plan is approved, (2) fork plan approves **`campuses` rename before migrations**, (3) remaining §6.3 items answered or “use defaults” requested.
+**Approved to implement** (2026-12-14): defaults above; `school_id` until campuses rename; 6+6 templates with colour overrides; build order §6.1.
+
+**Dependency:** prefer `bacon/bacon-qr-code` (already in lockfile via Fortify) for Phase 1 QR PNGs; add `endroid/qr-code` only if bacon proves awkward for Dompdf embeds.

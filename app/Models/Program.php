@@ -65,4 +65,19 @@ class Program extends Model
     {
         return $this->hasMany(ProgramParticipation::class)->orderBy('id');
     }
+
+    /**
+     * Weekly time windows used to resolve attendance scans.
+     *
+     * @return HasMany<ProgramSession, $this>
+     */
+    public function sessions(): HasMany
+    {
+        return $this->hasMany(ProgramSession::class)->orderBy('starts_at');
+    }
+
+    public function isCoreAttendance(): bool
+    {
+        return $this->type->isCoreAttendance();
+    }
 }

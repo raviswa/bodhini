@@ -18,21 +18,7 @@ enum PortalArea: string
     case Documents = 'documents';
     case Requests = 'requests';
 
-    /**
-     * What the learner has out of the library, and what they are waiting for.
-     */
-    case Library = 'library';
-
-    case Boarding = 'boarding';
-
-    case Graduation = 'graduation';
-
     case Programmes = 'programmes';
-
-    /**
-     * The published syllabi of the learner's courses, and how far the class is.
-     */
-    case Syllabi = 'syllabi';
 
     public function label(): string
     {
@@ -44,12 +30,8 @@ enum PortalArea: string
             self::Notices => 'Notices',
             self::Invoices => 'Invoices and payments',
             self::Documents => 'Documents',
-            self::Library => 'Library',
-            self::Boarding => 'Boarding',
             self::Requests => 'Requests',
-            self::Graduation => 'Graduation progress',
             self::Programmes => 'Programmes',
-            self::Syllabi => 'Syllabi',
         };
     }
 
@@ -66,12 +48,8 @@ enum PortalArea: string
             self::Notices => 'portal.notices.index',
             self::Invoices => 'portal.invoices.index',
             self::Documents => 'portal.documents.index',
-            self::Library => 'portal.library.index',
-            self::Boarding => 'portal.boarding.index',
             self::Requests => 'portal.requests.index',
-            self::Graduation => 'portal.graduation.show',
             self::Programmes => 'portal.programmes.index',
-            self::Syllabi => 'portal.syllabi.index',
         };
     }
 
@@ -88,12 +66,8 @@ enum PortalArea: string
             self::Notices => 'megaphone',
             self::Invoices => 'receipt',
             self::Documents => 'file-text',
-            self::Library => 'library',
-            self::Boarding => 'bed-double',
             self::Requests => 'message-square',
-            self::Graduation => 'graduation-cap',
             self::Programmes => 'sparkles',
-            self::Syllabi => 'book-open',
         };
     }
 

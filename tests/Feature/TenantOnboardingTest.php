@@ -84,6 +84,34 @@ class TenantOnboardingTest extends TestCase
         ]);
     }
 
+    public function test_onboarding_accepts_a_trial_end_after_the_mysql_timestamp_limit(): void
+    {
+        $actor = User::factory()->platformAdmin()->create();
+        $trialEndsAt = '2040-12-27';
+
+        Livewire::actingAs($actor)
+            ->test(OnboardOrganizationForm::class)
+            ->set('name', 'Vidhya Sadhan Montessori Preschool')
+            ->set('campusName', 'Main Campus')
+            ->set('campusAddress', '7 Venkateshwara Nagar Main Road')
+            ->set('campusCountry', 'India')
+            ->set('campusState', 'Tamil Nadu')
+            ->set('campusCity', 'Chennai')
+            ->set('campusPostalCode', '600001')
+            ->set('adminName', 'Campus Admin')
+            ->set('adminEmail', 'campus-admin@example.test')
+            ->set('trialEndsAt', $trialEndsAt)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $organization = Organization::query()
+            ->where('name', 'Vidhya Sadhan Montessori Preschool')
+            ->firstOrFail();
+
+        $this->assertSame(SubscriptionStatus::Trial, $organization->subscription_status);
+        $this->assertSame($trialEndsAt, $organization->trial_ends_at?->toDateString());
+    }
+
     public function test_an_organization_administrator_cannot_onboard_another_organization(): void
     {
         $organization = Organization::factory()->create();

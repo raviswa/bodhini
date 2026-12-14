@@ -2,15 +2,12 @@
 
 namespace App\Actions\School;
 
-use App\Actions\Boarding\AssignBoardingSupervisor;
 use App\Actions\Curriculum\AssignTeacher;
-use App\Actions\Library\CloseReservation;
 use App\Enums\AcademicStructureStatus;
 use App\Enums\SchoolMembershipStatus;
 use App\Exceptions\InvalidValueException;
 use App\Models\AcademicCycleSection;
 use App\Models\AcademicYear;
-use App\Models\BoardingSupervision;
 use App\Models\Incident;
 use App\Models\IncidentAction;
 use App\Models\School;
@@ -28,15 +25,13 @@ use RuntimeException;
 
 /**
  * End campus access and active assignments without deleting the person or history.
- * Release library reservations and return open cases and support plans to the campus.
+ * Return open cases and support plans to the campus.
  */
 class EndSchoolMembership
 {
     public function __construct(
         private AssignTeacher $teaching,
-        private AssignBoardingSupervisor $boardingDuty,
         private RoleAuthority $roleAuthority,
-        private CloseReservation $reservations,
     ) {}
 
     /**
@@ -69,9 +64,6 @@ class EndSchoolMembership
 
             $this->endDutiesFrom($user, $school->id, school_today($school));
 
-            // A copy held for somebody who no longer comes in goes to the next person.
-            $this->reservations->cancelEveryReservation($user, $school->id);
-
             $this->promoteAnotherPrimary($user);
 
             return $membership;
@@ -79,7 +71,7 @@ class EndSchoolMembership
     }
 
     /**
-     * End teaching, boarding duty, and future cover from the leaving date.
+     * End teaching and future cover from the leaving date.
      * Preserve completed cover.
      */
     public function endDutiesFrom(User $user, int $schoolId, CarbonInterface $firstDayAway): void
@@ -93,14 +85,6 @@ class EndSchoolMembership
                 ->where(fn ($running) => $running->whereNull('ends_on')->orWhereDate('ends_on', '>', $firstDayAway))
                 ->get()
                 ->each(fn (TeachingAssignment $assignment) => $this->teaching->end($assignment, $firstDayAway));
-
-            BoardingSupervision::query()
-                ->where('school_id', $schoolId)
-                ->where('user_id', $user->id)
-                ->whereNull('ends_on')
-                ->whereDate('starts_on', '<=', $firstDayAway)
-                ->get()
-                ->each(fn (BoardingSupervision $duty) => $this->boardingDuty->end($duty, $firstDayAway->copy()));
 
             TimetableSubstitution::query()
                 ->where('replacement_teacher_id', $user->id)
