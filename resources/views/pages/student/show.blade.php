@@ -24,6 +24,10 @@
             @livewire('student-authorised-pickups', ['student' => $student])
         @endcan
 
+        @can('viewAny', App\Models\StudentFeeLedgerEntry::class)
+            @livewire('student-programme-fees', ['student' => $student])
+        @endcan
+
         @can('viewAny', App\Models\FeeInvoice::class)
             @livewire('list-student-fee-invoices', ['student' => $student])
         @endcan

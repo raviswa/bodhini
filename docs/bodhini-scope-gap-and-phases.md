@@ -23,7 +23,7 @@
 | ID cards + QR + print | **Done (MVP)** | Credentials, templates, Dompdf CR80, `/c/{token}` |
 | Attendance events In/Out + programme scope | **Done (MVP)** | `attendance_events` / `attendance_days`; preschool vs programmes UI; legacy `AttendanceRecord` still parallel |
 | Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1`; **no** staff PWA/Expo client yet |
-| Fee templates / ledger / receipts (academy) | **In progress (D)** | `program_fee_templates`, append-only `student_fee_ledger_entries`, FY receipts; legacy invoices remain parallel |
+| Fee templates / ledger / receipts (academy) | **In progress (D)** | Templates, ledger, FY receipts, student screen, monthly `programme-fees:post-recurring`; legacy invoices parallel; overrides/session packs/receipt PDF still open |
 | Admissions CRM | **Stub** | Waitlist only — no enquiry → visit → admission funnel / sources |
 | Chain dashboards | **Not started** | Org dashboard slice only |
 | Parent WhatsApp bot + Autom8 | **Not started** | Contract file not in repo |

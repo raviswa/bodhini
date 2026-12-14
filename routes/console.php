@@ -5,6 +5,7 @@ use App\Console\Commands\CheckBackup;
 use App\Console\Commands\CreateBackup;
 use App\Console\Commands\EndLeaversAccess;
 use App\Console\Commands\GenerateUpcomingAcademicCycles;
+use App\Console\Commands\PostRecurringProgrammeFees;
 use App\Console\Commands\ProcessNotices;
 use App\Console\Commands\PruneExpiredInvitations;
 use App\Console\Commands\RefreshDemoData;
@@ -30,7 +31,6 @@ Schedule::job(new RecordQueueHeartbeat)->everyMinute()->name('queue-heartbeat')-
 
 Schedule::command(PruneExpiredInvitations::class)->hourly()->withoutOverlapping()->onOneServer();
 
-
 Schedule::command(ProcessNotices::class)->everyFifteenMinutes()->withoutOverlapping()->onOneServer();
 
 Schedule::command(EndLeaversAccess::class)->dailyAt('00:15')->withoutOverlapping()->onOneServer();
@@ -42,6 +42,7 @@ Schedule::command(GenerateUpcomingAcademicCycles::class)->weeklyOn(1, '01:00')->
 
 Schedule::command(SendAcademicCalendarReminders::class)->dailyAt('07:15')->withoutOverlapping()->onOneServer();
 
+Schedule::command(PostRecurringProgrammeFees::class)->monthlyOn(1, '02:15')->withoutOverlapping()->onOneServer();
 
 // Include uploaded files so restored database references have matching files.
 Schedule::command(CreateBackup::class, ['--with-files'])->dailyAt('01:30')->withoutOverlapping()->onOneServer();
