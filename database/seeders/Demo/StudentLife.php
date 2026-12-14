@@ -182,7 +182,7 @@ class StudentLife implements DemoPart
             summary: 'Disagreement in the cafeteria',
             category: IncidentCategory::Behaviour,
             description: 'Two students argued loudly over a lunch table. A teacher on duty separated them before it went further.',
-            occurredAt: $this->schoolDay(now()->subDays(2))->setTime(12, 20),
+            occurredAt: $this->schoolDay(now()->subDays(2))->setTime(9, 20),
             participants: [
                 ['enrollment' => $this->enrollment($this->demo->students['9B'][2]), 'role' => IncidentParticipantRole::Subject],
                 ['enrollment' => $this->enrollment($this->demo->students['9B'][3]), 'role' => IncidentParticipantRole::Subject],

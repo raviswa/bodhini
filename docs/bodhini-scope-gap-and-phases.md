@@ -49,9 +49,7 @@ Phases below are **new numbering for remaining work** after what is already in t
 
 ### Phase A — Redesign inventory + product surface cut (brief Phase 0 + delete)
 
-**Ship:** `docs/bodhini-redesign-plan.md` (KEEP/ADAPT/REMOVE/BUILD table, tenancy gaps, data model, roles, open questions) **then** execute REMOVE list: tag pre-removal git commit; delete gradebooks/exams/syllabus/timetable/promotions/boarding/library/student portal from routes, menu, permissions, seeders, tests; preschool demo seeder; feature flags cleaned.
-
-**Depends on:** Approval of KEEP/ADAPT/REMOVE table (stop after doc if preferred).
+**Status (2026-12-14):** Inventory written ([`bodhini-redesign-plan.md`](bodhini-redesign-plan.md)). Hard-deleted boarding, library, promotions, graduation plans, rankings, report cards/transcripts, syllabus/curriculum-library/lesson-notes. **Kept** gradebooks, exams, timetable, student portal (minus K–12 portal areas). App boots (`route:list`). Focused regression suites green. Recovery tag `pre-k12-removal` points at the commit before the K–12 surface cut. MySQL tables for removed modules not dropped yet.
 
 **Risk:** Large PR; keep recovery tag.
 

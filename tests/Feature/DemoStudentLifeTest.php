@@ -92,5 +92,6 @@ class DemoStudentLifeTest extends TestCase
 
         $this->assertFalse(Facility::query()->where('name', 'Activity bus')->sole()->is_active);
         $this->assertTrue(FacilityBooking::query()->whereHas('facility', fn ($facility) => $facility->where('name', 'Gymnasium'))->where('starts_at', '>', now())->exists());
-    }
+
+    }
 }

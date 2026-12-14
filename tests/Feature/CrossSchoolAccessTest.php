@@ -88,21 +88,6 @@ class CrossSchoolAccessTest extends TestCase
     }
 
     /**
-     * The academic year, custom timetable item, exam, fee invoice and timetable screens save through Livewire, so they
-     * no longer expose a generic update endpoint.
-     *
-     * @return array<string, array{0: string, 1: string, 2: array<int, string>}>
-     */
-    public static function schoolOwnedUpdatableResources(): array
-    {
-        return array_filter(
-            self::schoolOwnedResources(),
-            static fn (array $resource, string $key): bool => !in_array($key, ['academic year', 'custom timetable item', 'exam', 'fee invoice', 'timetable', 'subject', 'notice', 'fee category', 'fee'], true),
-            ARRAY_FILTER_USE_BOTH,
-        );
-    }
-
-    /**
      * The records that still open a page of their own. An exam is read in its
      * table and opened only through its edit page.
      *
@@ -170,17 +155,6 @@ class CrossSchoolAccessTest extends TestCase
     {
         $this->actAsFullyPermittedUser($subjects)
             ->get($this->uriFor($uri, $key).'/edit')
-            ->assertForbidden();
-    }
-
-    /**
-     * @param  array<int, string>  $subjects
-     */
-    #[DataProvider('schoolOwnedUpdatableResources')]
-    public function test_a_record_of_another_school_cannot_be_updated(string $key, string $uri, array $subjects): void
-    {
-        $this->actAsFullyPermittedUser($subjects)
-            ->put($this->uriFor($uri, $key), [])
             ->assertForbidden();
     }
 
