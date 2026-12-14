@@ -42,6 +42,7 @@ class Organization extends Model
     protected static function booted(): void
     {
         static::creating(function (Organization $organization): void {
+            $organization->public_id ??= (string) Str::ulid();
             $organization->subscription_status ??= SubscriptionStatus::Active;
             $organization->timezone ??= 'Asia/Kolkata';
             $organization->slug ??= static::uniqueSlugFrom($organization->name, $organization->code);
@@ -144,6 +145,14 @@ class Organization extends Model
     public function schools(): HasMany
     {
         return $this->hasMany(School::class);
+    }
+
+    /**
+     * @return HasMany<TenantWhatsappChannel, $this>
+     */
+    public function whatsappChannels(): HasMany
+    {
+        return $this->hasMany(TenantWhatsappChannel::class);
     }
 
     /**

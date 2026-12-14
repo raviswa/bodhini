@@ -28,7 +28,7 @@
 | Fee templates / ledger / receipts (academy) | **Shipped (D core)** | Overrides, discount rules, schedules, session packs, term billing (`programme-fees:post-term`), receipt PDF; legacy invoices still parallel |
 | Admissions CRM | **Partial (G)** | Enquiry pipeline + Autom8 lead upsert stub; waitlist unchanged |
 | Chain dashboards | **Partial (G)** | Org dashboard + fee due / check-ins / open enquiries per campus |
-| Parent WhatsApp bot + Autom8 | **Phase 0 plan** | `docs/autom8-integration-plan.md`; contract file not in repo — approval gate |
+| Parent WhatsApp bot + Autom8 | **Phase I in progress** | Plan + contract in repo; **Phase 1** channel model + resolver + permissions shipped |
 | Parent PWA + `/api/v1` | **MVP (H)** | OTP + Sanctum `/api/v1`; PWA at `/v1/app`; legacy portal still present |
 | Consent / opt-in / DPDP | **Not started** | |
 | Birthday reminders | **Shipped (E)** | Daily staff notice per campus via `skuul:send-birthday-reminders` |

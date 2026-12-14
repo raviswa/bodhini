@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * @property int|null $academic_year_id
@@ -44,6 +45,13 @@ class School extends Model
     protected $casts = [
         'setup_details_completed_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (School $school): void {
+            $school->public_id ??= (string) Str::ulid();
+        });
+    }
 
     /**
      * Get the organization that owns this campus.

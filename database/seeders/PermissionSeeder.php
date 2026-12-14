@@ -162,6 +162,27 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate([
             'name' => 'manage admission enquiries',
         ]);
+        Permission::firstOrCreate([
+            'name' => 'read whatsapp channels',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'whatsapp connect',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'whatsapp disconnect',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage whatsapp settings',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage whatsapp templates',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'send whatsapp broadcasts',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'read whatsapp usage',
+        ]);
 
         // Permission for admins
         Permission::firstOrCreate([
@@ -836,6 +857,13 @@ class PermissionSeeder extends Seeder
             'manage admission waitlist',
             'read admission enquiries',
             'manage admission enquiries',
+            'read whatsapp channels',
+            'whatsapp connect',
+            'whatsapp disconnect',
+            'manage whatsapp settings',
+            'manage whatsapp templates',
+            'send whatsapp broadcasts',
+            'read whatsapp usage',
             'create academic year',
             'read academic year',
             'update academic year',
