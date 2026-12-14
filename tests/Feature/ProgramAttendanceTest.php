@@ -31,7 +31,7 @@ class ProgramAttendanceTest extends TestCase
     {
         $school = $this->workingSchool();
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
-        $program = $this->program(ProgramType::Core, 'Morning preschool');
+        $program = $this->program(ProgramType::Preschool, 'Morning preschool');
         $this->participate($student, $program);
 
         $resolved = app(ProgrammeAttendanceResolver::class)->resolve(
@@ -50,8 +50,8 @@ class ProgramAttendanceTest extends TestCase
         $this->authorized_user(['take attendance', 'read attendance']);
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
 
-        $preschool = $this->program(ProgramType::Core, 'Vidhya Preschool');
-        $evening = $this->program(ProgramType::Extracurricular, 'Evening dance');
+        $preschool = $this->program(ProgramType::Preschool, 'Vidhya Preschool');
+        $evening = $this->program(ProgramType::Enrichment, 'Evening dance');
         $this->participate($student, $preschool);
         $this->participate($student, $evening);
 
@@ -92,8 +92,10 @@ class ProgramAttendanceTest extends TestCase
 
         $this->assertArrayHasKey('event', $first);
         $this->assertArrayHasKey('event', $second);
-        $this->assertSame(ProgrammeScopeKey::forProgram($preschool->id), $first['event']->programme_scope_key);
-        $this->assertSame(ProgrammeScopeKey::forProgram($evening->id), $second['event']->programme_scope_key);
+        $preschoolPlace = ProgramParticipation::query()->where('program_id', $preschool->id)->where('student_record_id', $student->id)->firstOrFail();
+        $eveningPlace = ProgramParticipation::query()->where('program_id', $evening->id)->where('student_record_id', $student->id)->firstOrFail();
+        $this->assertSame(ProgrammeScopeKey::forParticipation($preschoolPlace->program_batch_id, $preschool->id), $first['event']->programme_scope_key);
+        $this->assertSame(ProgrammeScopeKey::forParticipation($eveningPlace->program_batch_id, $evening->id), $second['event']->programme_scope_key);
         $this->assertNotSame($first['day']->id, $second['day']->id);
         $this->assertSame($morning->toDateString(), $first['day']->attended_on->toDateString());
         $this->assertSame($late->toDateString(), $second['day']->attended_on->toDateString());
@@ -105,8 +107,8 @@ class ProgramAttendanceTest extends TestCase
         $school = $this->workingSchool();
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
 
-        $a = $this->program(ProgramType::Core, 'Core A');
-        $b = $this->program(ProgramType::Extracurricular, 'Club B');
+        $a = $this->program(ProgramType::Preschool, 'Core A');
+        $b = $this->program(ProgramType::Enrichment, 'Club B');
         $this->participate($student, $a);
         $this->participate($student, $b);
 
@@ -137,8 +139,8 @@ class ProgramAttendanceTest extends TestCase
         $this->authorized_user(['take attendance']);
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
 
-        $a = $this->program(ProgramType::Core, 'Core A');
-        $b = $this->program(ProgramType::Club, 'Club B');
+        $a = $this->program(ProgramType::Preschool, 'Core A');
+        $b = $this->program(ProgramType::Enrichment, 'Club B');
         $this->participate($student, $a);
         $this->participate($student, $b);
 
@@ -172,7 +174,7 @@ class ProgramAttendanceTest extends TestCase
         $school = $this->workingSchool();
         $this->authorized_user(['take attendance']);
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
-        $program = $this->program(ProgramType::Core, 'Daycare');
+        $program = $this->program(ProgramType::Preschool, 'Daycare');
         $this->participate($student, $program);
 
         $record = app(RecordProgramAttendance::class);
@@ -212,12 +214,12 @@ class ProgramAttendanceTest extends TestCase
         $school = $this->workingSchool();
         $this->authorized_user(['read attendance', 'take attendance']);
 
-        $core = $this->program(ProgramType::Core, 'Morning Care');
-        $this->program(ProgramType::Club, 'Chess');
+        $core = $this->program(ProgramType::Preschool, 'Morning Care');
+        $this->program(ProgramType::Enrichment, 'Chess');
 
         $this->get(route('attendance.preschool'))
             ->assertOk()
-            ->assertSee('Preschool attendance')
+            ->assertSee('Day programme attendance')
             ->assertSee('Morning Care')
             ->assertDontSee('Chess');
 
@@ -234,8 +236,8 @@ class ProgramAttendanceTest extends TestCase
         $this->workingSchool();
         $this->authorized_user(['read attendance']);
 
-        $this->program(ProgramType::Core, 'Morning Care');
-        $this->program(ProgramType::Club, 'Chess club');
+        $this->program(ProgramType::Preschool, 'Morning Care');
+        $this->program(ProgramType::Enrichment, 'Chess club');
 
         $this->get(route('attendance.programmes'))
             ->assertOk()
@@ -249,7 +251,7 @@ class ProgramAttendanceTest extends TestCase
         $school = $this->workingSchool();
         $this->authorized_user(['take attendance']);
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
-        $program = $this->program(ProgramType::Core, 'Core');
+        $program = $this->program(ProgramType::Preschool, 'Core');
         $this->participate($student, $program);
 
         $result = app(RecordProgramAttendance::class)->record(
@@ -266,19 +268,27 @@ class ProgramAttendanceTest extends TestCase
 
     private function program(ProgramType $type, string $name): Program
     {
-        return Program::query()->create([
+        $program = Program::query()->create([
             'school_id' => $this->workingSchool()->id,
             'name' => $name,
             'type' => $type,
             'is_active' => true,
         ]);
+
+        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault($program, auth()->user() ?? \App\Models\User::factory()->create());
+
+        return $program->fresh(['batches']) ?? $program;
     }
 
     private function participate(StudentRecord $student, Program $program): ProgramParticipation
     {
+        $batch = $program->batches()->first()
+            ?? app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault($program, auth()->user() ?? \App\Models\User::factory()->create());
+
         return ProgramParticipation::query()->create([
             'school_id' => $student->school_id,
             'program_id' => $program->id,
+            'program_batch_id' => $batch->id,
             'student_record_id' => $student->id,
             'status' => ParticipationStatus::Active,
         ]);

@@ -195,13 +195,13 @@ class CohortScreenTest extends TestCase
     public function test_programme_filters_update_without_a_reload_and_keep_query_filter_compatibility(): void
     {
         $this->authorized_user(['read program']);
-        $club = $this->program(ProgramType::Club, 'Chess club');
-        $closedClub = $this->program(ProgramType::Club, 'Former club');
+        $club = $this->program(ProgramType::Enrichment, 'Chess club');
+        $closedClub = $this->program(ProgramType::Enrichment, 'Former club');
         $closedClub->update(['is_active' => false]);
-        $support = $this->program(ProgramType::Intervention, 'Reading support');
+        $support = $this->program(ProgramType::Tuition, 'Reading support');
 
         Livewire::test(ProgramDirectoryComponent::class)
-            ->set('type', ProgramType::Club->value)
+            ->set('type', ProgramType::Enrichment->value)
             ->assertSee(route('programs.show', $club))
             ->assertDontSee(route('programs.show', $support))
             ->set('activeOnly', true)
@@ -212,7 +212,7 @@ class CohortScreenTest extends TestCase
             ->assertSet('activeOnly', false)
             ->assertSee(route('programs.show', $support));
 
-        $this->get(route('programs.index', ['type' => ProgramType::Club->value, 'active' => 1]))
+        $this->get(route('programs.index', ['type' => ProgramType::Enrichment->value, 'active' => 1]))
             ->assertOk()
             ->assertSee(route('programs.show', $club))
             ->assertDontSee(route('programs.show', $support));
@@ -270,7 +270,7 @@ class CohortScreenTest extends TestCase
     public function test_a_programme_is_opened_from_the_screen(): void
     {
         $this->authorized_user(['read program', 'create program']);
-        $this->program(ProgramType::Club, 'Chess club');
+        $this->program(ProgramType::Enrichment, 'Chess club');
 
         $this->get(route('programs.create'))->assertOk()->assertSeeLivewire(CreateProgramForm::class);
 
@@ -279,7 +279,7 @@ class CohortScreenTest extends TestCase
             ->call('save')
             ->assertHasErrors('name')
             ->set('name', ' Reading support ')
-            ->set('type', ProgramType::Intervention->value)
+            ->set('type', ProgramType::Tuition->value)
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('programs.show', Program::inSchool()->where('name', 'Reading support')->sole()));
@@ -406,7 +406,7 @@ class CohortScreenTest extends TestCase
     {
         $this->authorized_user(['read program', 'update program']);
         $program = $this->program();
-        $other = $this->program(ProgramType::Intervention, 'Reading support');
+        $other = $this->program(ProgramType::Tuition, 'Reading support');
         $theirPlace = app(ChangeProgramParticipation::class)->join($other, $this->enrollment());
 
         Livewire::test(ProgramRecord::class, ['program' => $program])
@@ -477,13 +477,20 @@ class CohortScreenTest extends TestCase
     /**
      * Open a programme in the working school.
      */
-    private function program(ProgramType $type = ProgramType::Club, string $name = 'Chess club'): Program
+    private function program(ProgramType $type = ProgramType::Enrichment, string $name = 'Chess club'): Program
     {
-        return Program::create([
+        $program = Program::create([
             'school_id' => $this->workingSchool()->id,
             'name' => $name,
             'type' => $type,
         ]);
+
+        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+            $program,
+            auth()->user() ?? \App\Models\User::factory()->create(),
+        );
+
+        return $program->fresh(['batches']) ?? $program;
     }
 
     /**

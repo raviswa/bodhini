@@ -25,6 +25,7 @@ class ProgramParticipation extends Model
     protected $fillable = [
         'school_id',
         'program_id',
+        'program_batch_id',
         'student_record_id',
         'status',
         'starts_on',
@@ -72,6 +73,16 @@ class ProgramParticipation extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    /**
+     * Get the batch this place sits in.
+     *
+     * @return BelongsTo<ProgramBatch, $this>
+     */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(ProgramBatch::class, 'program_batch_id');
     }
 
     /**

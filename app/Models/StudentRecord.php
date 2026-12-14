@@ -293,4 +293,14 @@ class StudentRecord extends Model
     {
         return $this->academicYears()->wherePivot('academic_year_id', current_academic_year()->id);
     }
+
+    /**
+     * People allowed to collect this child who are not guardian accounts.
+     *
+     * @return HasMany<AuthorisedPickup, $this>
+     */
+    public function authorisedPickups(): HasMany
+    {
+        return $this->hasMany(AuthorisedPickup::class)->orderBy('name');
+    }
 }

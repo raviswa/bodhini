@@ -114,14 +114,15 @@ class TransferPackageBuilder
             return [];
         }
 
-        return ParentRecord::query()
-            ->whereHas('students', fn ($query) => $query->where('users.id', $person->id))
+        return $person->parents()
             ->with('user')
             ->get()
             ->map(fn (ParentRecord $parentRecord): array => [
                 'name' => $parentRecord->user?->name,
                 'email' => $parentRecord->user?->email,
                 'phone' => $parentRecord->user?->phone,
+                'relationship' => $parentRecord->pivot->relationship,
+                'is_fee_payer' => (bool) $parentRecord->pivot->is_fee_payer,
             ])
             ->all();
     }

@@ -625,6 +625,11 @@ enum AuditAction: string
     case GuardianLinkChanged = 'guardian.link_changed';
 
     /**
+     * An authorised pickup person was added, edited or removed.
+     */
+    case AuthorisedPickupChanged = 'authorised_pickup.changed';
+
+    /**
      * Somebody joined or left a group.
      */
     case CohortMembershipChanged = 'cohort.membership_changed';
@@ -907,6 +912,7 @@ enum AuditAction: string
             self::CohortChanged => 'Group changed',
             self::ExamChanged => 'Exam changed',
             self::GuardianLinkChanged => 'Guardian link changed',
+            self::AuthorisedPickupChanged => 'Authorised pickup changed',
             self::CohortMembershipChanged => 'Group membership changed',
             self::ProgramChanged => 'Programme changed',
             self::ProgramParticipationChanged => 'Programme place changed',

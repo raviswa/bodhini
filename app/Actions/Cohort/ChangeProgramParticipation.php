@@ -8,25 +8,35 @@ use App\Enums\EnrollmentStatus;
 use App\Enums\ParticipationStatus;
 use App\Exceptions\InvalidValueException;
 use App\Models\Program;
+use App\Models\ProgramBatch;
 use App\Models\ProgramParticipation;
 use App\Models\StudentRecord;
 use App\Models\User;
+use App\Services\Programmes\BatchSeats;
+use App\Services\Programmes\ProgramScheduleConflictChecker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Put a student into a programme and move their place through its states.
+ * Put a student into a programme batch and move their place through its states.
  *
  * Taking part never touches enrollment. A student who leaves a club is still
  * a student.
  */
 class ChangeProgramParticipation
 {
-    public function __construct(private RecordAuditEvent $audit) {}
+    public function __construct(
+        private RecordAuditEvent $audit,
+        private BatchSeats $seats,
+        private ProgramScheduleConflictChecker $conflicts,
+        private SaveProgramBatch $batches,
+    ) {}
 
     /**
-     * Give a student a place.
+     * Give a student a place in a batch.
+     *
+     * When the batch is full, the learner is waitlisted instead of joining.
      *
      * @throws InvalidValueException when the programme is closed, in another school, or the enrollment is closed
      */
@@ -37,39 +47,79 @@ class ChangeProgramParticipation
         ?User $staff = null,
         ?string $schedule = null,
         ?User $actor = null,
+        ?ProgramBatch $batch = null,
+        bool $enqueueWhenFull = true,
     ): ProgramParticipation {
         if ($program->school_id !== $enrollment->school_id) {
             throw new InvalidValueException('A student can only join a programme in their own school.');
         }
 
-        return DB::transaction(function () use ($program, $enrollment, $startsOn, $staff, $schedule, $actor): ProgramParticipation {
-            $program = Program::query()->lockForUpdate()->findOrFail($program->getKey());
-            $this->refuseAClosedDoor($program, $enrollment);
+        $waitlist = null;
 
-            $running = $this->runningPlace($program, $enrollment);
+        try {
+            return DB::transaction(function () use ($program, $enrollment, $startsOn, $staff, $schedule, $actor, $batch, $enqueueWhenFull, &$waitlist): ProgramParticipation {
+                $program = Program::query()->lockForUpdate()->findOrFail($program->getKey());
+                $this->refuseAClosedDoor($program, $enrollment);
 
-            if ($running !== null) {
-                return $running;
+                $batch ??= $this->batches->ensureDefault($program, $actor);
+                $batch = ProgramBatch::query()->lockForUpdate()->findOrFail($batch->getKey());
+
+                if ((int) $batch->program_id !== (int) $program->id) {
+                    throw new InvalidValueException('That batch does not belong to this programme.');
+                }
+
+                if (!$batch->is_active) {
+                    throw new InvalidValueException('This batch is closed.');
+                }
+
+                $running = $this->runningPlace($program, $enrollment);
+
+                if ($running !== null) {
+                    return $running;
+                }
+
+                if ($this->conflicts->hasConflict($enrollment, $batch)) {
+                    throw new InvalidValueException('That batch overlaps another programme the learner already attends.');
+                }
+
+                if ($this->seats->isFull($batch, $enrollment)) {
+                    if (!$enqueueWhenFull) {
+                        throw new InvalidValueException('This batch is full.');
+                    }
+
+                    $waitlist = [$batch, $enrollment, $actor];
+
+                    throw new InvalidValueException('This batch is full. The learner was added to the waitlist.');
+                }
+
+                $participation = ProgramParticipation::create([
+                    'school_id' => $program->school_id,
+                    'program_id' => $program->id,
+                    'program_batch_id' => $batch->id,
+                    'student_record_id' => $enrollment->id,
+                    'starts_on' => Carbon::parse($startsOn ?? school_today()),
+                    'schedule' => $schedule,
+                    'staff_id' => $staff?->id,
+                    'academic_year_id' => current_academic_year_id(),
+                ]);
+
+                $this->audit->record(AuditAction::ProgramParticipationChanged, $program, [
+                    'participation_id' => $participation->id,
+                    'program_batch_id' => $batch->id,
+                    'student_record_id' => $enrollment->id,
+                    'status' => $participation->status->value,
+                ], $actor);
+
+                return $participation;
+            });
+        } catch (InvalidValueException $exception) {
+            if ($waitlist !== null) {
+                [$batch, $enrollment, $actor] = $waitlist;
+                app(ManageProgramBatchWaitlist::class)->enqueue($batch, $enrollment, actor: $actor);
             }
 
-            $participation = ProgramParticipation::create([
-                'school_id' => $program->school_id,
-                'program_id' => $program->id,
-                'student_record_id' => $enrollment->id,
-                'starts_on' => Carbon::parse($startsOn ?? school_today()),
-                'schedule' => $schedule,
-                'staff_id' => $staff?->id,
-                'academic_year_id' => current_academic_year_id(),
-            ]);
-
-            $this->audit->record(AuditAction::ProgramParticipationChanged, $program, [
-                'participation_id' => $participation->id,
-                'student_record_id' => $enrollment->id,
-                'status' => $participation->status->value,
-            ], $actor);
-
-            return $participation;
-        });
+            throw $exception;
+        }
     }
 
     /**
@@ -111,7 +161,21 @@ class ChangeProgramParticipation
                 if ($this->runningPlace($program, $enrollment) !== null) {
                     throw new InvalidValueException('The learner already holds another place in this programme.');
                 }
+
+                if ($participation->program_batch_id !== null) {
+                    $batch = ProgramBatch::query()->lockForUpdate()->findOrFail($participation->program_batch_id);
+
+                    if ($this->conflicts->hasConflict($enrollment, $batch)) {
+                        throw new InvalidValueException('That batch overlaps another programme the learner already attends.');
+                    }
+
+                    if ($this->seats->isFull($batch, $enrollment)) {
+                        throw new InvalidValueException('This batch is full.');
+                    }
+                }
             }
+
+            $freedSeat = $current->isRunning() && !$status->isRunning();
 
             $participation->status = $status;
             $participation->note = $note ?? $participation->note;
@@ -133,16 +197,24 @@ class ChangeProgramParticipation
                 'status' => $status->value,
             ], $actor);
 
+            if ($freedSeat && $participation->program_batch_id !== null) {
+                $batch = ProgramBatch::query()->find($participation->program_batch_id);
+
+                if ($batch !== null) {
+                    try {
+                        app(ManageProgramBatchWaitlist::class)->promoteNext($batch, $actor);
+                    } catch (InvalidValueException) {
+                        // No free seat or empty waitlist after race — fine.
+                    }
+                }
+            }
+
             return $participation;
         });
     }
 
     /**
      * Withdraw the learner from every place they still hold at one campus.
-     *
-     * A learner who leaves the campus no longer attends its clubs, so their
-     * places stop counting there. A learner who graduates finishes the places
-     * they were taking part in instead.
      *
      * @return int the number of places ended
      */

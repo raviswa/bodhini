@@ -31,7 +31,7 @@ class PortalProgramController extends Controller
             ->where('student_record_id', $studentRecord->id)
             ->whereHas('program', fn (Builder $query) => $query
                 ->where('school_id', $studentRecord->school_id)
-                ->whereIn('type', [ProgramType::Club->value, ProgramType::Extracurricular->value]))
+                ->whereIn('type', [ProgramType::Enrichment->value, ProgramType::Tuition->value]))
             ->with('program:id,name,type,description')
             ->orderByDesc('id')
             ->get();

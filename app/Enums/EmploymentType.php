@@ -12,6 +12,7 @@ enum EmploymentType: string
     case Contract = 'contract';
     case Volunteer = 'volunteer';
     case Intern = 'intern';
+    case Visiting = 'visiting';
 
     public function label(): string
     {
@@ -21,6 +22,7 @@ enum EmploymentType: string
             self::Contract => 'Contract',
             self::Volunteer => 'Volunteer',
             self::Intern => 'Intern',
+            self::Visiting => 'Visiting',
         };
     }
 

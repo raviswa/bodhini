@@ -55,9 +55,31 @@ class AcademicCalendarForm extends Component
             return;
         }
 
-        $this->startsOn = now()->startOfYear()->toDateString();
-        $this->endsOn = now()->endOfYear()->toDateString();
+        [$this->startsOn, $this->endsOn] = $this->defaultAcademicYearDates();
         $this->generatePeriods();
+    }
+
+    /**
+     * The school year that contains today, running 1 June to 31 March.
+     *
+     * April and May sit after one year has ended and before the next has
+     * started, so a new calendar opens on the coming 1 June.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function defaultAcademicYearDates(): array
+    {
+        $today = now()->startOfDay();
+        $startYear = $today->month >= 6 ? $today->year : $today->year - 1;
+
+        if ($today->month === 4 || $today->month === 5) {
+            $startYear = $today->year;
+        }
+
+        return [
+            Carbon::create($startYear, 6, 1)->toDateString(),
+            Carbon::create($startYear + 1, 3, 31)->toDateString(),
+        ];
     }
 
     public function updatedStructure(): void
@@ -86,28 +108,61 @@ class AcademicCalendarForm extends Component
 
         $firstDay = Carbon::parse($this->startsOn)->startOfDay();
         $lastDay = Carbon::parse($this->endsOn)->startOfDay();
-        $intervalDays = $firstDay->diff($lastDay)->days;
-        $totalDays = ($intervalDays === false ? 0 : $intervalDays) + 1;
-        $baseLength = intdiv($totalDays, $count);
-        $remainder = $totalDays % $count;
-        $cursor = $firstDay->copy();
-
+        $bounds = $this->juneToMarchTerms($firstDay, $lastDay, $count, $type) ?? [];
         $this->periods = [];
 
-        for ($position = 1; $position <= $count; $position++) {
-            $length = $baseLength + ($position <= $remainder ? 1 : 0);
-            $periodEndsOn = $cursor->copy()->addDays($length - 1);
-            $label = $type === AcademicPeriodType::Other ? 'Period '.$position : $type->label().' '.$position;
+        if ($bounds === []) {
+            $intervalDays = $firstDay->diff($lastDay)->days;
+            $totalDays = ($intervalDays === false ? 0 : $intervalDays) + 1;
+            $baseLength = intdiv($totalDays, $count);
+            $remainder = $totalDays % $count;
+            $cursor = $firstDay->copy();
+
+            for ($position = 1; $position <= $count; $position++) {
+                $length = $baseLength + ($position <= $remainder ? 1 : 0);
+                $periodEndsOn = $cursor->copy()->addDays($length - 1);
+                $bounds[] = [$cursor->copy(), $periodEndsOn];
+                $cursor = $periodEndsOn->copy()->addDay();
+            }
+        }
+
+        foreach ($bounds as $position => $bound) {
+            $labelNumber = $position + 1;
+            $label = $type === AcademicPeriodType::Other ? 'Period '.$labelNumber : $type->label().' '.$labelNumber;
 
             $this->periods[] = [
                 'name' => $label,
                 'type' => $type->value,
-                'starts_on' => $cursor->toDateString(),
-                'ends_on' => $periodEndsOn->toDateString(),
+                'starts_on' => $bound[0]->toDateString(),
+                'ends_on' => $bound[1]->toDateString(),
             ];
-
-            $cursor = $periodEndsOn->copy()->addDay();
         }
+    }
+
+    /**
+     * Three terms for a 1 June to 31 March school year: June, October, and January.
+     *
+     * @return list<array{0: Carbon, 1: Carbon}>|null
+     */
+    private function juneToMarchTerms(Carbon $firstDay, Carbon $lastDay, int $count, AcademicPeriodType $type): ?array
+    {
+        $isJuneToMarch = $count === 3
+            && $type === AcademicPeriodType::Term
+            && $firstDay->month === 6
+            && $firstDay->day === 1
+            && $lastDay->month === 3
+            && $lastDay->day === 31
+            && $lastDay->year === $firstDay->year + 1;
+
+        if (!$isJuneToMarch) {
+            return null;
+        }
+
+        return [
+            [$firstDay->copy(), Carbon::create($firstDay->year, 9, 30)->startOfDay()],
+            [Carbon::create($firstDay->year, 10, 1)->startOfDay(), Carbon::create($firstDay->year, 12, 31)->startOfDay()],
+            [Carbon::create($lastDay->year, 1, 1)->startOfDay(), $lastDay->copy()],
+        ];
     }
 
     public function addPeriod(): void

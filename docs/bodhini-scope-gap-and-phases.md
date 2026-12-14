@@ -17,9 +17,9 @@
 | Org → operating entity → campus tenancy | **Partial** | Entity layer + onboard + subscription lock shipped; still named `schools` / `school_id`; franchise roles thin; org scoping incomplete |
 | Super admin onboard + subscription state | **Mostly done** | Manual gateway; audit events; tenant lock |
 | Module toggles (preschool optional) | **Partial** | Feature flags exist; programme types not yet daycare/tuition-first; Core = preschool only |
-| REMOVE K–12 surface | **Not started** | Gradebooks, exams, syllabus, timetable, promotions, boarding, library, student portal still in menu/routes/tests |
-| Programmes / batches / multi-enrolment | **Partial** | `Program` + `ProgramParticipation` + `ProgramSession`; no real batches, capacity, waitlists, conflict detection, visiting-instructor assignment |
-| Guardians / fee payer / authorised pickups | **Partial** | `ParentRecord` exists; no fee-payer flag, no `authorised_pickups`, no pickup QR |
+| REMOVE K–12 surface | **Done (Phase A)** | Boarding/library/promotions/graduation/rankings/RC/syllabus removed; gradebooks/exams/timetable/portal kept |
+| Programmes / batches / multi-enrolment | **Done (Phase B MVP)** | Types remapped; batches, capacity, waitlists, sessions/rooms, conflicts, visiting instructors, type toggles |
+| Guardians / fee payer / authorised pickups | **Shipped (C)** | Pivot fee-payer + consent; `authorised_pickups`; ID/scanner consent gates; pickup QR in Phase E |
 | ID cards + QR + print | **Done (MVP)** | Credentials, templates, Dompdf CR80, `/c/{token}` |
 | Attendance events In/Out + programme scope | **Done (MVP)** | `attendance_events` / `attendance_days`; preschool vs programmes UI; legacy `AttendanceRecord` still parallel |
 | Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1`; **no** staff PWA/Expo client yet |
@@ -56,6 +56,8 @@ Phases below are **new numbering for remaining work** after what is already in t
 ---
 
 ### Phase B — Academy programmes domain
+
+**Status (2026-12-14):** Programme types remapped to **preschool | daycare | enrichment | tuition**. `ProgramBatch` with capacity, sessions (optional room), waitlist, instructors (`EmploymentType::Visiting`), schedule conflict checks on join, batch attendance scope keys, and campus `Feature::Programmes` `enabled_types` toggles.
 
 **Ship:** Programme types **preschool | daycare | enrichment | tuition** (extend `ProgramType`); batches; schedules/rooms/capacity/waitlists; multi-programme enrolments (child in preschool + evening batch); instructors including visiting; schedule conflict detection; org module toggles so academies without preschool hide Core/daycare.
 
@@ -186,7 +188,7 @@ A (cut K–12 + redesign doc)
 | Item | State |
 |------|--------|
 | This gap document | **Written 2026-12-14** |
-| Next action | User picks next phase (recommend **A** or **B** if deletion deferred) |
+| Next action | Phase C shipped; recommend **Phase D** (fee ledger) or **Phase E** (pickup verification) |
 | QR/ID plan Phases 1–4 | Complete |
 | Birthday (old QR Phase 5) | Moved into **Phase E** |
 | Expo staff app (old QR Phase 6) | Superseded by **Phase F** PWA unless user reinstates Expo |

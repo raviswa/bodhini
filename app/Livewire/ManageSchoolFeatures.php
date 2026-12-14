@@ -4,9 +4,11 @@ namespace App\Livewire;
 
 use App\Enums\Feature;
 use App\Enums\PortalArea;
+use App\Enums\ProgramType;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Services\Feature\FeatureManager;
 use App\Services\Portal\PortalAccess;
+use App\Services\Programmes\ProgrammeTypeAvailability;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -31,12 +33,20 @@ class ManageSchoolFeatures extends Component
      */
     public array $portalAreas = [];
 
-    public function mount(FeatureManager $features): void
+    /**
+     * Which programme kinds the campus may run, keyed by ProgramType value.
+     *
+     * @var array<string, bool>
+     */
+    public array $programmeTypes = [];
+
+    public function mount(FeatureManager $features, ProgrammeTypeAvailability $programmeTypes): void
     {
         Gate::authorize('update', current_school());
 
         $this->enabled = $features->all();
         $this->portalAreas = $this->currentPortalAreas($features);
+        $this->programmeTypes = $this->currentProgrammeTypes($programmeTypes);
     }
 
     /**
@@ -84,12 +94,50 @@ class ManageSchoolFeatures extends Component
         $this->notify($feature->label().($isOn ? ' turned on.' : ' turned off.'));
     }
 
+    /**
+     * Show or hide one programme kind while Programmes is on.
+     */
+    public function updatedProgrammeTypes(mixed $value, string $key): void
+    {
+        Gate::authorize('update', current_school());
+
+        $features = app(FeatureManager::class);
+        $availability = app(ProgrammeTypeAvailability::class);
+        $type = ProgramType::tryFrom($key);
+
+        if ($type === null || $features->disabled(Feature::Programmes)) {
+            $this->programmeTypes = $this->currentProgrammeTypes($availability);
+
+            return;
+        }
+
+        $choices = array_merge($this->currentProgrammeTypes($availability), [$type->value => (bool) $value]);
+        $enabledValues = array_keys(array_filter($choices));
+
+        if ($enabledValues === []) {
+            $this->programmeTypes[$type->value] = true;
+            $this->notify('Keep at least one programme kind on.', 'danger');
+
+            return;
+        }
+
+        $features->enable(
+            Feature::Programmes,
+            actor: auth()->user(),
+            config: $availability->configFromValues($enabledValues),
+        );
+        $this->programmeTypes = $choices;
+        $this->dispatch('school-features-changed');
+        $this->notify($type->label().((bool) $value ? ' programmes are available.' : ' programmes are hidden.'));
+    }
+
     public function render(): View
     {
         return view('livewire.manage-school-features', [
             'groups' => Feature::grouped(),
             'areas' => PortalArea::cases(),
             'areaNeeds' => PortalAccess::AREA_FEATURES,
+            'programmeTypeCases' => ProgramType::cases(),
         ]);
     }
 
@@ -107,5 +155,20 @@ class ManageSchoolFeatures extends Component
         }
 
         return $areas;
+    }
+
+    /**
+     * @return array<string, bool>
+     */
+    private function currentProgrammeTypes(ProgrammeTypeAvailability $availability): array
+    {
+        $enabled = $availability->enabledTypes();
+        $types = [];
+
+        foreach (ProgramType::cases() as $type) {
+            $types[$type->value] = in_array($type, $enabled, true);
+        }
+
+        return $types;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ProgramType;
 use App\Traits\InSchool;
+use Database\Factories\ProgramFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Program extends Model
 {
+    /** @use HasFactory<ProgramFactory> */
     use HasFactory;
+
     use InSchool;
 
     protected $fillable = [
@@ -33,7 +36,7 @@ class Program extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'type' => ProgramType::Club->value,
+        'type' => ProgramType::Enrichment->value,
         'is_active' => true,
     ];
 
@@ -67,6 +70,16 @@ class Program extends Model
     }
 
     /**
+     * Named intakes / schedule groups inside this programme.
+     *
+     * @return HasMany<ProgramBatch, $this>
+     */
+    public function batches(): HasMany
+    {
+        return $this->hasMany(ProgramBatch::class)->orderBy('name');
+    }
+
+    /**
      * Weekly time windows used to resolve attendance scans.
      *
      * @return HasMany<ProgramSession, $this>
@@ -76,8 +89,13 @@ class Program extends Model
         return $this->hasMany(ProgramSession::class)->orderBy('starts_at');
     }
 
+    public function isDayProgrammeAttendance(): bool
+    {
+        return $this->type->isDayProgrammeAttendance();
+    }
+
     public function isCoreAttendance(): bool
     {
-        return $this->type->isCoreAttendance();
+        return $this->isDayProgrammeAttendance();
     }
 }

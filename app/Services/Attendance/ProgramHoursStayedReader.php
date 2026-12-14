@@ -5,6 +5,7 @@ namespace App\Services\Attendance;
 use App\Contracts\HoursStayedReader;
 use App\Enums\AttendanceEventType;
 use App\Models\AttendanceEvent;
+use App\Models\ProgramBatch;
 use Carbon\CarbonInterface;
 
 class ProgramHoursStayedReader implements HoursStayedReader
@@ -24,14 +25,19 @@ class ProgramHoursStayedReader implements HoursStayedReader
         int $programId,
         CarbonInterface $day,
     ): array {
-        $scopeKey = ProgrammeScopeKey::forProgram($programId);
+        $scopeKeys = ProgramBatch::query()
+            ->where('program_id', $programId)
+            ->pluck('id')
+            ->map(fn (int $batchId): string => ProgrammeScopeKey::forBatch($batchId))
+            ->push(ProgrammeScopeKey::forProgram($programId))
+            ->all();
 
         $events = AttendanceEvent::query()
             ->where('organization_id', $organizationId)
             ->where('school_id', $schoolId)
             ->where('subject_type', 'student_record')
             ->where('subject_id', $studentRecordId)
-            ->where('programme_scope_key', $scopeKey)
+            ->whereIn('programme_scope_key', $scopeKeys)
             ->whereDate('recorded_at', $day->toDateString())
             ->orderBy('recorded_at')
             ->orderBy('id')
@@ -61,11 +67,13 @@ class ProgramHoursStayedReader implements HoursStayedReader
             $pairs[] = ['in' => $openIn->toIso8601String(), 'out' => null];
         }
 
+        $primaryScope = $events->first()?->programme_scope_key ?? ProgrammeScopeKey::forProgram($programId);
+
         return [
             'total_minutes' => $total,
             'pairs' => $pairs,
             'incomplete' => $openIn !== null,
-            'programme_scope_key' => $scopeKey,
+            'programme_scope_key' => $primaryScope,
         ];
     }
 }

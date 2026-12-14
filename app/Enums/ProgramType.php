@@ -3,38 +3,42 @@
 namespace App\Enums;
 
 /**
- * What kind of programme a school runs.
+ * What kind of programme a campus runs.
  *
- * Core covers the main day (preschool / daycare). Other cases are enrichment
- * and support programmes. Attendance screens group by isCoreAttendance().
+ * Preschool and daycare are day programmes (In/Out attendance family).
+ * Enrichment and tuition are the other programmes attendance family.
  */
 enum ProgramType: string
 {
-    case Core = 'core';
-    case Club = 'club';
-    case Intervention = 'intervention';
-    case SupportService = 'support_service';
-    case Extracurricular = 'extracurricular';
-    case Special = 'special';
+    case Preschool = 'preschool';
+    case Daycare = 'daycare';
+    case Enrichment = 'enrichment';
+    case Tuition = 'tuition';
 
     public function label(): string
     {
         return match ($this) {
-            self::Core => 'Core day / preschool',
-            self::Club => 'Club',
-            self::Intervention => 'Intervention',
-            self::SupportService => 'Support service',
-            self::Extracurricular => 'Extracurricular activity',
-            self::Special => 'Special programme',
+            self::Preschool => 'Preschool',
+            self::Daycare => 'Daycare',
+            self::Enrichment => 'Enrichment',
+            self::Tuition => 'Tuition',
         };
     }
 
     /**
-     * Core programmes appear under Preschool attendance; all others under Programmes attendance.
+     * Day programmes appear under Preschool attendance; others under Programmes attendance.
+     */
+    public function isDayProgrammeAttendance(): bool
+    {
+        return $this === self::Preschool || $this === self::Daycare;
+    }
+
+    /**
+     * @deprecated Use isDayProgrammeAttendance()
      */
     public function isCoreAttendance(): bool
     {
-        return $this === self::Core;
+        return $this->isDayProgrammeAttendance();
     }
 
     /**
@@ -50,9 +54,19 @@ enum ProgramType: string
     /**
      * @return list<self>
      */
+    public static function dayProgrammeAttendanceTypes(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $type): bool => $type->isDayProgrammeAttendance()));
+    }
+
+    /**
+     * @return list<self>
+     *
+     * @deprecated Use dayProgrammeAttendanceTypes()
+     */
     public static function coreAttendanceTypes(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $type): bool => $type->isCoreAttendance()));
+        return self::dayProgrammeAttendanceTypes();
     }
 
     /**
@@ -60,6 +74,6 @@ enum ProgramType: string
      */
     public static function enrichmentAttendanceTypes(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $type): bool => !$type->isCoreAttendance()));
+        return array_values(array_filter(self::cases(), fn (self $type): bool => !$type->isDayProgrammeAttendance()));
     }
 }

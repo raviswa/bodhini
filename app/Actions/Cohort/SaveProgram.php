@@ -37,6 +37,8 @@ class SaveProgram
                     'school_id' => current_school_id(),
                 ]);
 
+                app(SaveProgramBatch::class)->ensureDefault($program, $actor);
+
                 $this->audit->record(AuditAction::ProgramChanged, $program, ['created' => true], $actor);
 
                 return $program;

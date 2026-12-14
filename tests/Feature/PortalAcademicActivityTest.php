@@ -30,7 +30,7 @@ class PortalAcademicActivityTest extends TestCase
         $club = Program::create([
             'school_id' => $school->id,
             'name' => 'Robotics club',
-            'type' => ProgramType::Club,
+            'type' => ProgramType::Enrichment,
             'description' => 'Build and program small robots.',
         ]);
         ProgramParticipation::create([
@@ -44,7 +44,7 @@ class PortalAcademicActivityTest extends TestCase
         $support = Program::create([
             'school_id' => $school->id,
             'name' => 'Reading intervention',
-            'type' => ProgramType::Intervention,
+            'type' => ProgramType::Preschool,
         ]);
         ProgramParticipation::create([
             'school_id' => $school->id,

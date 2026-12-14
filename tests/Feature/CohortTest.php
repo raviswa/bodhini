@@ -284,11 +284,18 @@ class CohortTest extends TestCase
      */
     private function program(array $values = []): Program
     {
-        return Program::create($values + [
+        $program = Program::create($values + [
             'school_id' => $this->workingSchool()->id,
             'name' => 'Chess club '.fake()->unique()->numberBetween(1, 9999),
-            'type' => ProgramType::Club,
+            'type' => ProgramType::Enrichment,
         ]);
+
+        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+            $program,
+            auth()->user() ?? \App\Models\User::factory()->create(),
+        );
+
+        return $program->fresh(['batches']) ?? $program;
     }
 
     /**

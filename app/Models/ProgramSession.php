@@ -26,6 +26,8 @@ class ProgramSession extends Model
     protected $fillable = [
         'school_id',
         'program_id',
+        'program_batch_id',
+        'facility_id',
         'weekday',
         'starts_at',
         'ends_at',
@@ -49,6 +51,22 @@ class ProgramSession extends Model
     public function program(): BelongsTo
     {
         return $this->belongsTo(Program::class);
+    }
+
+    /**
+     * @return BelongsTo<ProgramBatch, $this>
+     */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(ProgramBatch::class, 'program_batch_id');
+    }
+
+    /**
+     * @return BelongsTo<Facility, $this>
+     */
+    public function facility(): BelongsTo
+    {
+        return $this->belongsTo(Facility::class);
     }
 
     public function covers(CarbonInterface $at): bool

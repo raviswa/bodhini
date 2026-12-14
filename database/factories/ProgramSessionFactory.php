@@ -18,11 +18,15 @@ class ProgramSessionFactory extends Factory
      */
     public function definition(): array
     {
-        $program = Program::query()->first();
+        $program = Program::factory()->create();
+        $batch = $program->batches()->first()
+            ?? \App\Models\ProgramBatch::factory()->forProgram($program)->create();
 
         return [
-            'school_id' => $program?->school_id ?? 1,
-            'program_id' => $program?->id ?? 1,
+            'school_id' => $program->school_id,
+            'program_id' => $program->id,
+            'program_batch_id' => $batch->id,
+            'facility_id' => null,
             'weekday' => null,
             'starts_at' => '08:00:00',
             'ends_at' => '12:00:00',

@@ -29,7 +29,7 @@ enum DataCategory: string
             self::AcademicResults => 'Published results',
             self::Attendance => 'Attendance',
             self::Health => 'Health',
-            self::Discipline => 'Discipline',
+            self::Discipline => 'Incidents and observations',
             self::Safeguarding => 'Safeguarding',
             self::Wellbeing => 'Support and wellbeing',
             self::Finance => 'Detailed finance',

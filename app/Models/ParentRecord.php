@@ -30,7 +30,16 @@ class ParentRecord extends Model
      */
     public function students(): BelongsToMany
     {
-        return $this->belongsToMany(User::class);
+        return $this->belongsToMany(User::class)
+            ->withPivot([
+                'relationship',
+                'is_fee_payer',
+                'consent_photo_on_id_at',
+                'consent_photo_on_id_by',
+                'consent_health_share_at',
+                'consent_health_share_by',
+            ])
+            ->withTimestamps();
     }
 
     /**

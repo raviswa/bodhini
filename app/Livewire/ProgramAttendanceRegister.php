@@ -73,7 +73,7 @@ class ProgramAttendanceRegister extends Component
             'programs' => $this->programs(),
             'program' => $program,
             'rows' => $rows,
-            'heading' => $this->family === 'core' ? 'Preschool attendance' : 'Programmes attendance',
+            'heading' => $this->family === 'core' ? 'Day programme attendance' : 'Programmes attendance',
         ]);
     }
 
@@ -83,7 +83,7 @@ class ProgramAttendanceRegister extends Component
     private function programs(): Collection
     {
         $types = $this->family === 'core'
-            ? ProgramType::coreAttendanceTypes()
+            ? ProgramType::dayProgrammeAttendanceTypes()
             : ProgramType::enrichmentAttendanceTypes();
 
         return Program::query()
@@ -109,7 +109,6 @@ class ProgramAttendanceRegister extends Component
     private function rowsFor(Program $program): Collection
     {
         $day = Carbon::parse($this->attendedOn)->toDateString();
-        $scope = ProgrammeScopeKey::forProgram($program->id);
 
         $participations = ProgramParticipation::query()
             ->with(['studentRecord.user'])
@@ -125,20 +124,41 @@ class ProgramAttendanceRegister extends Component
             ->orderBy('id')
             ->get();
 
+        $scopeKeys = collect($participations->all())
+            ->map(fn (ProgramParticipation $participation): string => ProgrammeScopeKey::forParticipation(
+                $participation->program_batch_id,
+                (int) $participation->program_id,
+            ))
+            ->push(ProgrammeScopeKey::forProgram($program->id))
+            ->unique()
+            ->values()
+            ->all();
+
         $days = AttendanceDay::query()
             ->where('school_id', current_school_id())
-            ->where('programme_scope_key', $scope)
+            ->whereIn('programme_scope_key', $scopeKeys)
             ->whereDate('attended_on', $day)
             ->where('subject_type', 'student_record')
             ->whereIn('subject_id', $participations->pluck('student_record_id'))
             ->get()
-            ->keyBy('subject_id');
+            ->groupBy('subject_id');
 
-        return $participations->map(fn (ProgramParticipation $participation): array => [
-            'participation' => $participation,
-            'student' => $participation->studentRecord,
-            'day' => $days->get($participation->student_record_id),
-        ]);
+        return $participations->map(function (ProgramParticipation $participation) use ($days, $program): array {
+            $scope = ProgrammeScopeKey::forParticipation(
+                $participation->program_batch_id,
+                (int) $participation->program_id,
+            );
+            $legacy = ProgrammeScopeKey::forProgram($program->id);
+            $subjectDays = $days->get($participation->student_record_id, collect());
+            $dayRow = $subjectDays->firstWhere('programme_scope_key', $scope)
+                ?? $subjectDays->firstWhere('programme_scope_key', $legacy);
+
+            return [
+                'participation' => $participation,
+                'student' => $participation->studentRecord,
+                'day' => $dayRow,
+            ];
+        });
     }
 
     private function mark(int $studentRecordId, AttendanceEventType $type, RecordProgramAttendance $record): void
@@ -162,7 +182,7 @@ class ProgramAttendanceRegister extends Component
         $at = Carbon::parse($this->attendedOn)->setTimeFrom(now());
 
         $types = $this->family === 'core'
-            ? ProgramType::coreAttendanceTypes()
+            ? ProgramType::dayProgrammeAttendanceTypes()
             : ProgramType::enrichmentAttendanceTypes();
 
         $result = $record->record(

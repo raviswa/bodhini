@@ -19,6 +19,11 @@
     <div class="flex flex-col gap-10">
         @livewire('show-student-profile', ['student' => $student])
 
+        @can('read parent')
+            @livewire('student-guardians', ['student' => $student])
+            @livewire('student-authorised-pickups', ['student' => $student])
+        @endcan
+
         @can('viewAny', App\Models\FeeInvoice::class)
             @livewire('list-student-fee-invoices', ['student' => $student])
         @endcan

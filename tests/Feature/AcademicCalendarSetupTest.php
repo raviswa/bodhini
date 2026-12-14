@@ -50,6 +50,98 @@ class AcademicCalendarSetupTest extends TestCase
         $this->assertSame('2031-08-31', $calendar->topLevelPeriods()->get()->last()->ends_on->toDateString());
     }
 
+    public function test_a_new_calendar_defaults_to_june_through_march(): void
+    {
+        $this->authorized_user(['create academic year']);
+
+        try {
+            Carbon::setTestNow('2026-12-14');
+
+            Livewire::test(AcademicCalendarForm::class)
+                ->assertSet('startsOn', '2026-06-01')
+                ->assertSet('endsOn', '2027-03-31')
+                ->assertSet('periods.0.ends_on', '2026-09-30')
+                ->assertSet('periods.1.starts_on', '2026-10-01')
+                ->assertSet('periods.1.ends_on', '2026-12-31')
+                ->assertSet('periods.2.starts_on', '2027-01-01')
+                ->assertSet('periods.2.ends_on', '2027-03-31');
+
+            Carbon::setTestNow('2026-02-01');
+
+            Livewire::test(AcademicCalendarForm::class)
+                ->assertSet('startsOn', '2025-06-01')
+                ->assertSet('endsOn', '2026-03-31');
+
+            Carbon::setTestNow('2026-04-20');
+
+            Livewire::test(AcademicCalendarForm::class)
+                ->assertSet('startsOn', '2026-06-01')
+                ->assertSet('endsOn', '2027-03-31');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_saving_june_to_march_updates_the_draft_that_already_covers_those_days(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['create academic year', 'update academic year'], $school);
+        $draft = AcademicYear::factory()->create([
+            'school_id' => $school->id,
+            'status' => AcademicPeriodStatus::Draft,
+            'start_year' => 2026,
+            'stop_year' => 2027,
+            'starts_on' => '2026-08-24',
+            'ends_on' => '2027-06-11',
+        ]);
+
+        Livewire::test(AcademicCalendarForm::class)
+            ->set('startsOn', '2026-06-01')
+            ->set('endsOn', '2027-03-31')
+            ->set('structure', 'three_terms')
+            ->call('generatePeriods')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame(1, AcademicYear::query()->where('school_id', $school->id)->whereNotNull('starts_on')->count());
+        $draft->refresh();
+        $this->assertSame('2026-06-01', $draft->starts_on->toDateString());
+        $this->assertSame('2027-03-31', $draft->ends_on->toDateString());
+        $this->assertSame('2026-09-30', $draft->topLevelPeriods()->orderBy('position')->first()->ends_on->toDateString());
+        $this->assertSame('2027-03-31', $draft->topLevelPeriods()->orderByDesc('position')->first()->ends_on->toDateString());
+    }
+
+    public function test_a_published_year_still_blocks_a_second_calendar_on_the_same_days(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['create academic year'], $school);
+        AcademicYear::factory()->create([
+            'school_id' => $school->id,
+            'status' => AcademicPeriodStatus::Open,
+            'start_year' => 2026,
+            'stop_year' => 2027,
+            'starts_on' => '2026-08-24',
+            'ends_on' => '2027-06-11',
+        ]);
+
+        Livewire::test(AcademicCalendarForm::class)
+            ->set('startsOn', '2026-06-01')
+            ->set('endsOn', '2027-03-31')
+            ->set('periods', [[
+                'name' => 'Term 1',
+                'type' => AcademicPeriodType::Term->value,
+                'starts_on' => '2026-06-01',
+                'ends_on' => '2027-03-31',
+            ]])
+            ->call('save')
+            ->assertHasErrors('startsOn')
+            ->assertSee('24 Aug 2026')
+            ->assertSee('11 Jun 2027');
+
+        $this->assertSame(1, AcademicYear::query()->where('school_id', $school->id)->whereNotNull('starts_on')->count());
+    }
+
     public function test_calendar_creation_rejects_overlapping_reporting_periods(): void
     {
         $this->expectException(InvalidValueException::class);

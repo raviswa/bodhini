@@ -80,11 +80,20 @@
                 <p class="muted">None recorded.</p>
             @else
                 <table class="list">
-                    <thead><tr><th>Name</th>@if ($showsContactDetails)<th>Phone</th><th>Email</th>@endif</tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Relationship</th>
+                            <th>Fee payer</th>
+                            @if ($showsContactDetails)<th>Phone</th><th>Email</th>@endif
+                        </tr>
+                    </thead>
                     <tbody>
                         @foreach ($guardians as $guardian)
                             <tr>
                                 <td>{{ $guardian->user?->name ?? $dash }}</td>
+                                <td>{{ $guardian->pivot->relationship ?: $dash }}</td>
+                                <td>{{ $guardian->pivot->is_fee_payer ? 'Yes' : $dash }}</td>
                                 @if ($showsContactDetails)
                                     <td>{{ $guardian->user?->phone ?: $dash }}</td>
                                     <td>{{ $guardian->user?->email ?: $dash }}</td>

@@ -19,7 +19,7 @@ use InvalidArgumentException;
 class ProgrammeAttendanceResolver
 {
     /**
-     * @param  list<ProgramType>|null  $typeFilter  Limit candidates (Core vs enrichment screens).
+     * @param  list<ProgramType>|null  $typeFilter  Limit candidates (day vs enrichment screens).
      * @return array{status: 'resolved', program: Program, participation: ProgramParticipation}|array{status: 'ambiguous', candidates: list<array{program: Program, participation: ProgramParticipation}>}|array{status: 'none'}
      */
     public function resolve(
@@ -52,7 +52,7 @@ class ProgrammeAttendanceResolver
         }
 
         $inWindow = $participations->filter(function (ProgramParticipation $row) use ($at): bool {
-            $sessions = $row->program->sessions->where('is_active', true);
+            $sessions = $this->sessionsFor($row);
 
             if ($sessions->isEmpty()) {
                 return false;
@@ -107,7 +107,7 @@ class ProgrammeAttendanceResolver
         $day = $at->toDateString();
 
         $query = ProgramParticipation::query()
-            ->with(['program.sessions'])
+            ->with(['program.sessions', 'batch.sessions'])
             ->where('school_id', $schoolId)
             ->where('student_record_id', $studentRecordId)
             ->where('status', ParticipationStatus::Active)
@@ -126,6 +126,22 @@ class ProgrammeAttendanceResolver
         }
 
         return $query->get();
+    }
+
+    /**
+     * @return Collection<int, ProgramSession>
+     */
+    private function sessionsFor(ProgramParticipation $row): Collection
+    {
+        if ($row->batch !== null) {
+            $batchSessions = $row->batch->sessions->where('is_active', true)->values();
+
+            if ($batchSessions->isNotEmpty()) {
+                return $batchSessions;
+            }
+        }
+
+        return $row->program->sessions->where('is_active', true)->values();
     }
 
     /**

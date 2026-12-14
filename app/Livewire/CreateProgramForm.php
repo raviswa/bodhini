@@ -6,13 +6,14 @@ use App\Actions\Cohort\SaveProgram;
 use App\Enums\ProgramType;
 use App\Exceptions\InvalidValueException;
 use App\Models\Program;
+use App\Services\Programmes\ProgrammeTypeAvailability;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * Open a club, a support programme or any other activity learners take part in.
+ * Open a preschool, daycare, enrichment, or tuition programme.
  */
 class CreateProgramForm extends Component
 {
@@ -22,14 +23,15 @@ class CreateProgramForm extends Component
 
     public string $description = '';
 
-    public function mount(): void
+    public function mount(ProgrammeTypeAvailability $types): void
     {
         Gate::authorize('create', Program::class);
 
-        $this->type = ProgramType::Club->value;
+        $enabled = $types->enabledTypes();
+        $this->type = ($enabled[0] ?? ProgramType::Enrichment)->value;
     }
 
-    public function save(SaveProgram $saveProgram): void
+    public function save(SaveProgram $saveProgram, ProgrammeTypeAvailability $types): void
     {
         Gate::authorize('create', Program::class);
 
@@ -38,7 +40,7 @@ class CreateProgramForm extends Component
 
         $this->validate([
             'name' => ['required', 'string', 'max:100'],
-            'type' => ['required', Rule::enum(ProgramType::class)],
+            'type' => ['required', Rule::enum(ProgramType::class), Rule::in(array_map(fn (ProgramType $type): string => $type->value, $types->enabledTypes()))],
             'description' => ['nullable', 'string', 'max:1000'],
         ], [], ['type' => 'kind']);
 
@@ -58,8 +60,8 @@ class CreateProgramForm extends Component
         $this->redirectRoute('programs.show', $program);
     }
 
-    public function render(): View
+    public function render(ProgrammeTypeAvailability $types): View
     {
-        return view('livewire.create-program-form', ['types' => ProgramType::cases()]);
+        return view('livewire.create-program-form', ['types' => $types->enabledTypes()]);
     }
 }

@@ -6,6 +6,7 @@ use App\Actions\Audit\RecordAuditEvent;
 use App\Enums\AuditAction;
 use App\Enums\IdCredentialEventAction;
 use App\Enums\IdCredentialStatus;
+use App\Enums\GuardianConsentKind;
 use App\Enums\IdCredentialSubjectType;
 use App\Models\IdCredential;
 use App\Models\IdCredentialEvent;
@@ -15,6 +16,7 @@ use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\IdCard\CredentialQrCode;
 use App\Services\IdCard\IdCredentialToken;
+use App\Services\Parent\GuardianLinkConsent;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use RuntimeException;
@@ -30,6 +32,7 @@ class IssueIdCredential
         private IdCredentialToken $tokens,
         private CredentialQrCode $qrCodes,
         private RecordAuditEvent $recordAuditEvent,
+        private GuardianLinkConsent $guardianLinkConsent,
     ) {}
 
     /**
@@ -60,6 +63,8 @@ class IssueIdCredential
         if ($activeExists) {
             throw new InvalidArgumentException('This person already has an active ID card. Replace it instead of issuing another.');
         }
+
+        $this->assertPhotoConsentForStudentCard($subjectType, $subjectId);
 
         return DB::transaction(function () use ($subjectType, $subjectId, $school, $organizationId, $actor): array {
             $pair = $this->tokens->generate();
@@ -112,6 +117,24 @@ class IssueIdCredential
                 'qr_data_uri' => $this->qrCodes->dataUri($publicUrl),
             ];
         });
+    }
+
+    private function assertPhotoConsentForStudentCard(IdCredentialSubjectType $type, int $subjectId): void
+    {
+        if ($type !== IdCredentialSubjectType::StudentRecord) {
+            return;
+        }
+
+        $enrollment = StudentRecord::query()->with('user')->find($subjectId);
+        $learner = $enrollment?->user;
+
+        if ($learner === null || trim((string) $learner->profile_photo_path) === '') {
+            return;
+        }
+
+        if (!$this->guardianLinkConsent->has($learner, GuardianConsentKind::PhotoOnId)) {
+            throw new InvalidArgumentException('Record parental consent for photo on ID before issuing a card with a photo.');
+        }
     }
 
     private function assertSubjectBelongsToSchool(IdCredentialSubjectType $type, int $subjectId, int $schoolId): void

@@ -284,7 +284,7 @@ class StudentLife implements DemoPart
         $admin = $this->demo->schoolAdmin;
         $startsOn = $this->demo->academicYear->starts_on->copy()->addWeeks(2);
 
-        $robotics = $programmes->create(['name' => 'Robotics club', 'type' => ProgramType::Club->value, 'description' => 'Students design, build and program a robot for the regional competition in March.'], $admin);
+        $robotics = $programmes->create(['name' => 'Robotics club', 'type' => ProgramType::Enrichment->value, 'description' => 'Students design, build and program a robot for the regional competition in March.'], $admin);
         $roboticsMembers = [
             [$this->demo->students['10A'][0], ParticipationStatus::Active],
             [$this->demo->students['10B'][1], ParticipationStatus::Active],
@@ -298,7 +298,7 @@ class StudentLife implements DemoPart
             $this->moveTo($places, $place, $status);
         }
 
-        $scholars = $programmes->create(['name' => 'AP Scholars', 'type' => ProgramType::Special->value, 'description' => 'Juniors and seniors taking three or more Advanced Placement courses meet for study skills and exam preparation.'], $admin);
+        $scholars = $programmes->create(['name' => 'AP Scholars', 'type' => ProgramType::Tuition->value, 'description' => 'Juniors and seniors taking three or more Advanced Placement courses meet for study skills and exam preparation.'], $admin);
         $scholarMembers = [
             [$this->demo->students['11A'][0], ParticipationStatus::Active],
             [$this->demo->students['11A'][3], ParticipationStatus::Active],

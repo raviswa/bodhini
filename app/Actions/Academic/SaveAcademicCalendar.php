@@ -38,6 +38,14 @@ class SaveAcademicCalendar
             throw new InvalidValueException('A school calendar cannot end before it starts.');
         }
 
+        if ($academicYear === null) {
+            $overlap = $this->overlappingYear($school, $startsOn, $endsOn, null);
+
+            if ($overlap?->status === AcademicPeriodStatus::Draft) {
+                $academicYear = $overlap;
+            }
+        }
+
         if ($academicYear !== null) {
             if ($academicYear->school_id !== $school->id) {
                 throw new InvalidValueException('That school calendar belongs to another school.');
@@ -177,17 +185,25 @@ class SaveAcademicCalendar
 
     private function refuseOverlap(School $school, Carbon $startsOn, Carbon $endsOn, ?AcademicYear $ignore): void
     {
-        $overlap = $school->academicYears()
+        $overlap = $this->overlappingYear($school, $startsOn, $endsOn, $ignore);
+
+        if ($overlap !== null) {
+            $coveredFrom = $overlap->starts_on?->format('j M Y');
+            $coveredUntil = $overlap->ends_on?->format('j M Y');
+
+            throw new InvalidValueException("This calendar overlaps {$overlap->name} ({$coveredFrom} – {$coveredUntil}). Change that school year instead of creating another.");
+        }
+    }
+
+    private function overlappingYear(School $school, Carbon $startsOn, Carbon $endsOn, ?AcademicYear $ignore): ?AcademicYear
+    {
+        return $school->academicYears()
             ->when($ignore !== null, fn ($query) => $query->whereKeyNot($ignore->id))
             ->whereNotNull('starts_on')
             ->whereNotNull('ends_on')
             ->whereDate('starts_on', '<=', $endsOn->toDateString())
             ->whereDate('ends_on', '>=', $startsOn->toDateString())
             ->first();
-
-        if ($overlap !== null) {
-            throw new InvalidValueException("This calendar overlaps {$overlap->name}.");
-        }
     }
 
     /**

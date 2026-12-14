@@ -7,6 +7,7 @@ use App\Enums\AttendanceDayMode;
 use App\Enums\AttendanceDayStatus;
 use App\Enums\AttendanceEventSource;
 use App\Enums\AttendanceEventType;
+use App\Enums\GuardianConsentKind;
 use App\Enums\IdCredentialStatus;
 use App\Enums\IdCredentialSubjectType;
 use App\Models\AttendanceDay;
@@ -20,6 +21,7 @@ use App\Services\Attendance\AttendanceEngine;
 use App\Services\Attendance\ProgrammeAttendanceResolver;
 use App\Services\Attendance\ProgrammeScopeKey;
 use App\Services\IdCard\IdCredentialToken;
+use App\Services\Parent\GuardianLinkConsent;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -38,6 +40,7 @@ class ProcessScannerScan
         private RecordProgramAttendance $recordProgramAttendance,
         private AttendanceEngine $engine,
         private ProgrammeAttendanceResolver $programmeResolver,
+        private GuardianLinkConsent $guardianLinkConsent,
     ) {}
 
     /**
@@ -211,7 +214,12 @@ class ProcessScannerScan
             );
 
             if ($resolved['status'] === 'resolved') {
-                return ProgrammeScopeKey::forProgram($resolved['program']->id);
+                $participation = $resolved['participation'];
+
+                return ProgrammeScopeKey::forParticipation(
+                    $participation->program_batch_id,
+                    (int) $participation->program_id,
+                );
             }
         }
 
@@ -402,6 +410,16 @@ class ProcessScannerScan
      */
     private function childAlerts(int $studentRecordId): array
     {
+        $enrollment = StudentRecord::query()->with('user')->find($studentRecordId);
+        $learner = $enrollment?->user;
+
+        if ($learner === null || !$this->guardianLinkConsent->has($learner, GuardianConsentKind::HealthShare)) {
+            return [
+                'has_allergy_alert' => false,
+                'has_medical_alert' => false,
+            ];
+        }
+
         $health = StudentHealthRecord::query()
             ->where('student_record_id', $studentRecordId)
             ->first();

@@ -326,7 +326,7 @@ class DataSharingScreenTest extends TestCase
             ->assertDontSee('Admission date')
             ->call('receive');
 
-        $screen->assertSeeInOrder(['Identity', 'Moved Learner', 'Enrollment', 'Admission date', 'Health', 'Peanuts', 'Discipline', 'Nothing on record'])
+        $screen->assertSeeInOrder(['Identity', 'Moved Learner', 'Enrollment', 'Admission date', 'Health', 'Peanuts', 'Incidents and observations', 'Nothing on record'])
             ->assertSeeHtml('<dd class="font-medium break-words">—</dd>')
             ->assertDontSee('Student record id');
     }

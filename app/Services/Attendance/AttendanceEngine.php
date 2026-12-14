@@ -51,7 +51,11 @@ class AttendanceEngine
         }
 
         $program = $input['program'] ?? null;
+        $participation = $input['participation'] ?? null;
         $scopeKey = $input['programme_scope_key']
+            ?? ($participation instanceof ProgramParticipation
+                ? ProgrammeScopeKey::forParticipation($participation->program_batch_id, (int) $participation->program_id)
+                : null)
             ?? ($program instanceof Program ? ProgrammeScopeKey::forProgram($program->id) : null);
 
         if ($scopeKey === null || $scopeKey === '') {

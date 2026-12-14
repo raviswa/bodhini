@@ -56,7 +56,7 @@ enum Feature: string
         return match ($this) {
             self::Attendance => 'Attendance',
             self::Portal => 'Student and guardian portal',
-            self::Discipline => 'Discipline and safeguarding',
+            self::Discipline => 'Incidents and observations',
             self::Wellbeing => 'Student support and wellbeing',
             self::StaffOperations => 'Staff operations',
             self::Events => 'Calendar and events',
@@ -73,12 +73,12 @@ enum Feature: string
         return match ($this) {
             self::Attendance => 'Daily and lesson registers, and the attendance a family reads.',
             self::Portal => 'The area where learners and guardians sign in to read their own records.',
-            self::Discipline => 'Behaviour records, incidents, and safeguarding cases.',
+            self::Discipline => 'Incident and observation records, and safeguarding cases.',
             self::Wellbeing => 'Health notes, counselling, and support plans.',
             self::StaffOperations => 'Staff leave, qualifications, and cover for absent teachers.',
             self::Events => 'The school calendar and the events on it.',
             self::Imports => 'Bulk uploads and links to outside systems.',
-            self::Programmes => 'Clubs and activities outside the normal timetable.',
+            self::Programmes => 'Preschool, daycare, enrichment, and tuition programmes.',
         };
     }
 

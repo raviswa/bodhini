@@ -538,7 +538,16 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     public function parents()
     {
-        return $this->belongsToMany(ParentRecord::class);
+        return $this->belongsToMany(ParentRecord::class)
+            ->withPivot([
+                'relationship',
+                'is_fee_payer',
+                'consent_photo_on_id_at',
+                'consent_photo_on_id_by',
+                'consent_health_share_at',
+                'consent_health_share_by',
+            ])
+            ->withTimestamps();
     }
 
     /**

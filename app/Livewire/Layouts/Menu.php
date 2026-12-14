@@ -19,6 +19,7 @@ use App\Models\StudentRecord;
 use App\Models\SupportPlan;
 use App\Models\User;
 use App\Services\Portal\PortalAccess;
+use App\Services\Programmes\ProgrammeTypeAvailability;
 use App\Services\School\SchoolService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -236,17 +237,23 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Preschool attendance',
+                'text' => 'Day programme attendance',
                 'icon' => 'sun',
                 'route' => 'attendance.preschool',
-                'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+                'visible' => feature_enabled(Feature::Attendance)
+                    && app(ProgrammeTypeAvailability::class)->dayProgrammesVisible()
+                    && !$user->isParentPortalOnly()
+                    && $user->can('read attendance'),
             ],
             [
                 'type' => 'menu-item',
                 'text' => 'Programmes attendance',
                 'icon' => 'users',
                 'route' => 'attendance.programmes',
-                'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+                'visible' => feature_enabled(Feature::Attendance)
+                    && app(ProgrammeTypeAvailability::class)->enrichmentProgrammesVisible()
+                    && !$user->isParentPortalOnly()
+                    && $user->can('read attendance'),
             ],
             [
                 'type' => 'menu-item',

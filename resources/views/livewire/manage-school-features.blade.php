@@ -42,6 +42,22 @@
                                 </ul>
                             </fieldset>
                         @endif
+                        @if ($feature === \App\Enums\Feature::Programmes && $isOn)
+                            <fieldset class="mb-3 ml-4 border-l pl-4">
+                                <legend class="mb-1 text-sm font-medium">Programme kinds</legend>
+                                <ul class="divide-y">
+                                    @foreach ($programmeTypeCases as $type)
+                                        @php($isShown = $programmeTypes[$type->value] ?? true)
+                                        <li wire:key="programme-type-{{ $type->value }}">
+                                            <label for="programme-type-{{ $type->value }}" class="flex min-h-11 cursor-pointer items-center justify-between gap-4 py-2 select-none">
+                                                <span @class(['block text-sm', 'text-muted-foreground' => !$isShown])>{{ $type->label() }}</span>
+                                                <input type="checkbox" role="switch" id="programme-type-{{ $type->value }}" wire:model.live="programmeTypes.{{ $type->value }}" @class([$switchClasses, 'bg-foreground before:translate-x-4' => $isShown, 'bg-input' => !$isShown])>
+                                            </label>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </fieldset>
+                        @endif
                     </li>
                 @endforeach
             </ul>

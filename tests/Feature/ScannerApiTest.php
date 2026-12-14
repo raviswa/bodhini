@@ -137,8 +137,8 @@ class ScannerApiTest extends TestCase
         $actor = auth()->user();
 
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
-        $a = $this->program(ProgramType::Core, 'Core A');
-        $b = $this->program(ProgramType::Club, 'Club B');
+        $a = $this->program(ProgramType::Preschool, 'Core A');
+        $b = $this->program(ProgramType::Enrichment, 'Club B');
         $this->participate($student, $a);
         $this->participate($student, $b);
 
@@ -255,7 +255,7 @@ class ScannerApiTest extends TestCase
     private function deviceAndChildToken(School $school, $actor): array
     {
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
-        $program = $this->program(ProgramType::Core, 'Morning Care');
+        $program = $this->program(ProgramType::Preschool, 'Morning Care');
         $this->participate($student, $program);
 
         $issued = app(IssueIdCredential::class)->issue(
@@ -275,19 +275,33 @@ class ScannerApiTest extends TestCase
 
     private function program(ProgramType $type, string $name): Program
     {
-        return Program::query()->create([
+        $program = Program::query()->create([
             'school_id' => $this->workingSchool()->id,
             'name' => $name,
             'type' => $type,
             'is_active' => true,
         ]);
+
+        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+            $program,
+            auth()->user() ?? \App\Models\User::factory()->create(),
+        );
+
+        return $program->fresh(['batches']) ?? $program;
     }
 
     private function participate(StudentRecord $student, Program $program): ProgramParticipation
     {
+        $batch = $program->batches()->first()
+            ?? app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+                $program,
+                auth()->user() ?? \App\Models\User::factory()->create(),
+            );
+
         return ProgramParticipation::query()->create([
             'school_id' => $student->school_id,
             'program_id' => $program->id,
+            'program_batch_id' => $batch->id,
             'student_record_id' => $student->id,
             'status' => ParticipationStatus::Active,
         ]);
