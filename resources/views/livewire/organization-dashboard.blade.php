@@ -50,12 +50,15 @@
             <slot:content class="space-y-4">
                 @forelse ($campuses as $campus)
                     @php($hasAcademicSetup = $this->hasRequiredAcademicSetup($campus))
-                    <div wire:key="campus-health-{{ $campus->id }}" class="grid gap-4 rounded-lg border p-4 lg:grid-cols-[minmax(12rem,1.4fr)_repeat(4,minmax(0,1fr))_auto] lg:items-center">
+                    <div wire:key="campus-health-{{ $campus->id }}" class="grid gap-4 rounded-lg border p-4 lg:grid-cols-[minmax(12rem,1.4fr)_repeat(6,minmax(0,1fr))_auto] lg:items-center">
                         <div>
                             <p class="font-semibold">{{ $campus->name }}</p>
                             <p class="mt-1 text-sm text-muted-foreground">Campus operational summary</p>
                         </div>
                         <div><p class="text-xs font-medium uppercase text-muted-foreground">Students</p><p class="mt-1 font-semibold">{{ number_format($campus->active_students_count) }} active</p></div>
+                        <div><p class="text-xs font-medium uppercase text-muted-foreground">Fee due</p><p class="mt-1 font-semibold">{{ number_format($this->campusMetric($campus, 'students_with_fee_due')) }} learners</p><p class="text-sm text-muted-foreground">₹{{ number_format($this->campusMetric($campus, 'fee_due_paise') / 100, 2) }}</p></div>
+                        <div><p class="text-xs font-medium uppercase text-muted-foreground">Check-ins today</p><p class="mt-1 font-semibold">{{ number_format($this->campusMetric($campus, 'check_ins_today')) }}</p></div>
+                        <div><p class="text-xs font-medium uppercase text-muted-foreground">Open enquiries</p><p class="mt-1 font-semibold">{{ number_format($this->campusMetric($campus, 'open_enquiries')) }}</p></div>
                         <div><p class="text-xs font-medium uppercase text-muted-foreground">Campus access</p><p class="mt-1 font-semibold">{{ number_format($campus->campus_access_count) }} people</p></div>
                         <div><p class="text-xs font-medium uppercase text-muted-foreground">Academic year</p><p class="mt-1 font-semibold">{{ $campus->academicYear?->name ?? 'Not set' }}</p><p class="text-sm text-muted-foreground">{{ $this->academicPeriodStatus($campus->academicYear?->status) }}</p></div>
                         <div><p class="text-xs font-medium uppercase text-muted-foreground">{{ school_term('period', 'Academic period') }}</p><p class="mt-1 font-semibold">{{ $campus->academicPeriod?->name ?? 'Not set' }}</p><p class="text-sm text-muted-foreground">{{ $this->academicPeriodStatus($campus->academicPeriod?->status) }}</p></div>

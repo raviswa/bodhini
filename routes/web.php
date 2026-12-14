@@ -82,6 +82,8 @@ Route::get('/c/{token}', [CredentialLandingController::class, 'show'])
     ->where('token', '[A-Za-z0-9_-]+')
     ->name('credentials.landing');
 
+Route::get('/v1/app', \App\Http\Controllers\ParentPwaController::class)->name('parent.app');
+
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
@@ -160,6 +162,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             ->parameters(['academic-cycle-sections' => 'academicCycleSection'])
             ->only(['index', 'create', 'show', 'edit']);
 
+        Route::get('admissions/enquiries', [\App\Http\Controllers\AdmissionEnquiryController::class, 'index'])->name('admissions.enquiries.index');
         Route::get('admissions/waitlist', [AdmissionWaitlistController::class, 'index'])->name('admissions.waitlist.index');
         Route::post('admissions/waitlist', [AdmissionWaitlistController::class, 'store'])->name('admissions.waitlist.store');
         Route::post('admissions/waitlist/{admissionWaitlistEntry}/offer', [AdmissionWaitlistController::class, 'offer'])->name('admissions.waitlist.offer');

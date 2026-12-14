@@ -156,6 +156,12 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate([
             'name' => 'manage admission waitlist',
         ]);
+        Permission::firstOrCreate([
+            'name' => 'read admission enquiries',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage admission enquiries',
+        ]);
 
         // Permission for admins
         Permission::firstOrCreate([
@@ -828,6 +834,8 @@ class PermissionSeeder extends Seeder
             'delete student',
             'read admission waitlist',
             'manage admission waitlist',
+            'read admission enquiries',
+            'manage admission enquiries',
             'create academic year',
             'read academic year',
             'update academic year',

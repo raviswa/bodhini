@@ -121,6 +121,16 @@ enum AuditAction: string
     case AdmissionWaitlistDeclined = 'admission_waitlist.declined';
 
     /**
+     * A new admission enquiry was recorded.
+     */
+    case AdmissionEnquiryRecorded = 'admission_enquiry.recorded';
+
+    /**
+     * An admission enquiry moved along the pipeline.
+     */
+    case AdmissionEnquiryAdvanced = 'admission_enquiry.advanced';
+
+    /**
      * A teacher was given a subject to teach.
      */
     case TeachingAssignmentCreated = 'teaching_assignment.created';
@@ -821,6 +831,8 @@ enum AuditAction: string
             self::AdmissionWaitlistOffered => 'Admission place offered',
             self::AdmissionWaitlistPlaced => 'Waitlisted learner placed',
             self::AdmissionWaitlistDeclined => 'Admission waitlist declined',
+            self::AdmissionEnquiryRecorded => 'Admission enquiry recorded',
+            self::AdmissionEnquiryAdvanced => 'Admission enquiry updated',
             self::TeachingAssignmentCreated => 'Teacher assigned to a subject',
             self::TeachingAssignmentEnded => 'Teaching assignment ended',
             self::CourseOfferingCreated => 'Course offering created',

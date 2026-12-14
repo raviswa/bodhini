@@ -1,0 +1,1248 @@
+openapi: 3.1.0
+info:
+  title: Bodhini ↔ Autom8 partner API
+  version: 1.0.0
+  summary: Versioned contract for the Bodhini embedded WhatsApp integration.
+  description: |
+    Public Autom8 base is https://api.autom8.works. Bodhini lookup routes live on
+    the pre-registered Bodhini origin. Narrative rules are in
+    docs/bodhini-integration-contract.md. Byte-exact signing vectors are in
+    fixtures/signing-vector.json.
+servers:
+  - url: https://api.autom8.works
+    description: Autom8 partner API
+  - url: https://{bodhiniHost}
+    description: Bodhini lookup and webhook origin (allow-listed per environment)
+    variables:
+      bodhiniHost:
+        default: bodhini.example
+tags:
+  - name: Connect
+  - name: Channel
+  - name: Events
+  - name: Knowledge
+  - name: Usage
+  - name: Webhooks
+  - name: Lookup
+paths:
+  /v1/partner/connect-sessions:
+    post:
+      tags: [Connect]
+      operationId: createConnectSession
+      summary: Create a single-use Embedded Signup session
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectSessionRequest'
+      responses:
+        '201':
+          description: Session created. connect_url contains only an opaque code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectSessionResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/partner/connect-sessions/{connect_session_id}/claim:
+    post:
+      tags: [Connect]
+      operationId: claimConnectSession
+      summary: Single-use claim of channel credentials
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - name: connect_session_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimRequest'
+      responses:
+        '200':
+          description: Credentials returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClaimResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/partner/events:
+    post:
+      tags: [Events]
+      operationId: enqueuePartnerEvent
+      summary: Queue one template send
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartnerEvent'
+            examples:
+              feeDue:
+                $ref: '#/components/examples/FeeDueReminder'
+      responses:
+        '202':
+          description: Accepted and queued.
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: string
+                enum: ['true']
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuedMessage'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+  /v1/partner/session-messages:
+    post:
+      tags: [Events]
+      operationId: enqueueSessionMessage
+      summary: Staff reply inside an open 24-hour service window
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionMessage'
+      responses:
+        '202':
+          description: Accepted and queued as a service message.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuedMessage'
+        '422':
+          $ref: '#/components/responses/Error'
+  /v1/partner/opt-outs:
+    post:
+      tags: [Events]
+      operationId: recordPortalOptOut
+      summary: Record a Bodhini-portal opt-out for one sender
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortalOptOut'
+      responses:
+        '202':
+          description: Opt-out stored for the resolved sender.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, correlation_id]
+                properties:
+                  status:
+                    type: string
+                    const: recorded
+                  correlation_id:
+                    $ref: '#/components/schemas/Ulid'
+  /v1/partner/knowledge-base/{campus_key}:
+    put:
+      tags: [Knowledge]
+      operationId: putKnowledgeBase
+      summary: Replace FAQ documents for org defaults or one campus
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: campus_key
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CampusKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeBasePut'
+      responses:
+        '200':
+          description: Documents stored for this workspace and campus key.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campus_key, document_count, correlation_id]
+                properties:
+                  campus_key:
+                    $ref: '#/components/schemas/CampusKey'
+                  document_count:
+                    type: integer
+                    minimum: 0
+                  correlation_id:
+                    $ref: '#/components/schemas/Ulid'
+  /v1/partner/usage:
+    get:
+      tags: [Usage]
+      operationId: getUsage
+      summary: Per-channel delivered-message counts
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: campus_key
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/CampusKey'
+      responses:
+        '200':
+          description: Counts for the workspace that owns the API key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageReport'
+  /v1/partner/channels:
+    get:
+      tags: [Channel]
+      operationId: listChannels
+      summary: Channels in the API key's workspace
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Channel statuses. Tokens and secrets are omitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channels]
+                properties:
+                  channels:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChannelStatus'
+  /v1/partner/channels/{channel_id}:
+    get:
+      tags: [Channel]
+      operationId: getChannel
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/ChannelId'
+      responses:
+        '200':
+          description: One channel.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelStatus'
+  /v1/partner/channels/{channel_id}/rotate-key:
+    post:
+      tags: [Channel]
+      operationId: rotateChannelKey
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ChannelId'
+      responses:
+        '200':
+          description: New API key, returned once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RotatedKey'
+  /v1/partner/channels/{channel_id}/rotate-secret:
+    post:
+      tags: [Channel]
+      operationId: rotateWebhookSecret
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ChannelId'
+      responses:
+        '200':
+          description: New current webhook secret. Previous current stays valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RotatedSecret'
+  /v1/partner/channels/{channel_id}/disconnect:
+    post:
+      tags: [Channel]
+      operationId: disconnectChannel
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/ChannelId'
+      responses:
+        '202':
+          description: Channel revoked. Meta assets stay with the customer.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [channel_id, status, correlation_id]
+                properties:
+                  channel_id:
+                    $ref: '#/components/schemas/Ulid'
+                  status:
+                    type: string
+                    const: disconnected
+                  correlation_id:
+                    $ref: '#/components/schemas/Ulid'
+  /v1/partner/marketing-sessions:
+    post:
+      tags: [Channel]
+      operationId: createMarketingSession
+      summary: Open the template editor and broadcast page for one channel
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarketingSessionRequest'
+      responses:
+        '201':
+          description: Single-use desktop URL. No query string and no personal data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketingSessionResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+  /v1/partner/audiences/{audience_id}:
+    put:
+      tags: [Channel]
+      operationId: putAudience
+      summary: Replace a send snapshot. Phones and opt-in only.
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: audience_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AudiencePut'
+      responses:
+        '200':
+          description: Snapshot stored for this workspace.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [audience_id, contact_count, correlation_id]
+                properties:
+                  audience_id:
+                    $ref: '#/components/schemas/Ulid'
+                  contact_count:
+                    type: integer
+                    minimum: 0
+                  correlation_id:
+                    $ref: '#/components/schemas/Ulid'
+  /v1/partner/template-bindings:
+    put:
+      tags: [Channel]
+      operationId: putTemplateBinding
+      summary: Point a system slug at an approved utility template
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateBinding'
+      responses:
+        '200':
+          description: Later events for this slug and language use the named template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateBinding'
+        '422':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/channels/{channel_uuid}/events:
+    post:
+      tags: [Webhooks]
+      operationId: deliverWebhook
+      summary: Autom8 → Bodhini webhook
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - name: channel_uuid
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/WebhookTimestamp'
+        - $ref: '#/components/parameters/WebhookEventId'
+        - $ref: '#/components/parameters/WebhookSignature'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEnvelope'
+      responses:
+        '200':
+          description: Accepted. Process on a queue.
+        '204':
+          description: Accepted with an empty body.
+        '401':
+          description: Bad signature or stale timestamp. Autom8 may retry.
+  /v1/autom8/guardians:
+    get:
+      tags: [Lookup]
+      operationId: lookupGuardian
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - name: phone
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/E164'
+      responses:
+        '200':
+          description: Children and programme types for this phone inside the channel org.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuardianLookup'
+        '404':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/attendance:
+    get:
+      tags: [Lookup]
+      operationId: lookupAttendance
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Attendance summary. Requires step-up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceSummary'
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/fees:
+    get:
+      tags: [Lookup]
+      operationId: lookupFees
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: Fee balance. Requires step-up. Autom8 does not write the ledger.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeeBalance'
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/receipts:
+    get:
+      tags: [Lookup]
+      operationId: lookupReceipts
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: Receipt list or a short-lived PDF link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptList'
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/verification:
+    post:
+      tags: [Lookup]
+      operationId: checkVerification
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationCheck'
+      responses:
+        '200':
+          description: Opaque verification token. Do not log the submitted code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationToken'
+        '401':
+          $ref: '#/components/responses/Error'
+components:
+  parameters:
+    KeyId:
+      name: X-Autom8-Key-Id
+      in: header
+      required: true
+      schema:
+        type: string
+    Timestamp:
+      name: X-Autom8-Timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+        description: Unix seconds.
+    Nonce:
+      name: X-Autom8-Nonce
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 16
+    PartnerSignature:
+      name: X-Autom8-Signature
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^v1=[A-Za-z0-9+/]+=*$'
+        description: Ed25519 over the v1 canonical string. Base64.
+    CorrelationId:
+      name: X-Correlation-Id
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    BearerKey:
+      name: Authorization
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^Bearer a8k_'
+    ChannelId:
+      name: channel_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    LookupChannelId:
+      name: X-Autom8-Channel-Id
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    WebhookTimestamp:
+      name: X-Autom8-Timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+    WebhookEventId:
+      name: X-Autom8-Event-Id
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ulid'
+    WebhookSignature:
+      name: X-Autom8-Signature
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{64}$'
+        description: Hex HMAC-SHA256 of "{timestamp}.{raw_body}". No prefix.
+    Verification:
+      name: X-Autom8-Verification
+      in: header
+      required: true
+      schema:
+        type: string
+      description: Opaque token from POST /v1/autom8/verification. Bodhini owns the PIN or OTP.
+  responses:
+    Error:
+      description: Error envelope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  examples:
+    FeeDueReminder:
+      value:
+        type: fee_due_reminder
+        template_slug: fee_due_reminder
+        language: ta
+        category_intent: utility
+        variables:
+          guardian_name: Asha
+          child_first_name: Ira
+          campus_name: Adyar
+          amount: "2500"
+          due_date: 30 Dec 2026
+        recipient: "+919876543210"
+        campus_key: 01ARZ3NDEKTSV4RRFFQ69G5FAW
+        consent_ref: 01ARZ3NDEKTSV4RRFFQ69G5FAX
+  schemas:
+    Ulid:
+      type: string
+      pattern: '^[0-7][0-9A-HJKMNP-TV-Z]{25}$'
+      minLength: 26
+      maxLength: 26
+    CampusKey:
+      type: string
+      description: Campus ULID, or the literal org for the organization default.
+      pattern: '^(org|[0-7][0-9A-HJKMNP-TV-Z]{25})$'
+    E164:
+      type: string
+      pattern: '^\+[1-9][0-9]{7,14}$'
+    Language:
+      type: string
+      enum: [en, ta, hi]
+    ProgrammeType:
+      type: string
+      enum: [preschool, daycare, enrichment, tuition]
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlation_id]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            correlation_id:
+              $ref: '#/components/schemas/Ulid'
+    ConnectSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [partner, external_org_id, campus_key, state]
+      properties:
+        partner:
+          type: string
+          enum: [bodhini, bodhini-staging]
+        external_org_id:
+          $ref: '#/components/schemas/Ulid'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        state:
+          type: string
+          minLength: 32
+          maxLength: 128
+        display_name:
+          type: string
+          maxLength: 120
+          description: Academy or campus display name. Not an admin's personal data.
+    ConnectSessionResponse:
+      type: object
+      required: [connect_session_id, expires_at, connect_url]
+      properties:
+        connect_session_id:
+          $ref: '#/components/schemas/Ulid'
+        expires_at:
+          type: string
+          format: date-time
+        connect_url:
+          type: string
+          format: uri
+          description: Single path segment opaque code. No query string.
+    ClaimRequest:
+      type: object
+      additionalProperties: false
+      required: [state]
+      properties:
+        state:
+          type: string
+          minLength: 32
+          maxLength: 128
+    ClaimResponse:
+      type: object
+      required: [workspace_id, channel_id, webhook_channel_uuid, api_key, webhook_secret, webhook_secret_id]
+      properties:
+        workspace_id:
+          $ref: '#/components/schemas/Ulid'
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        webhook_channel_uuid:
+          type: string
+          format: uuid
+        api_key:
+          type: string
+        webhook_secret:
+          type: string
+        webhook_secret_id:
+          type: string
+    PartnerEvent:
+      type: object
+      additionalProperties: false
+      required: [type, template_slug, language, variables, recipient, campus_key, consent_ref]
+      properties:
+        type:
+          type: string
+          enum:
+            - fee_due_reminder
+            - fee_receipt_issued
+            - student_absent_alert
+            - extended_hours_charged
+            - attendance_checked_in
+            - attendance_checked_out
+            - announcement_broadcast
+            - tour_confirmation
+            - test_message
+        template_slug:
+          type: string
+          pattern: '^[a-z0-9_]{1,64}$'
+        language:
+          $ref: '#/components/schemas/Language'
+        category_intent:
+          type: string
+          enum: [utility, marketing]
+        variables:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 1024
+        recipient:
+          $ref: '#/components/schemas/E164'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        consent_ref:
+          $ref: '#/components/schemas/Ulid'
+        broadcast_id:
+          $ref: '#/components/schemas/Ulid'
+    SessionMessage:
+      type: object
+      additionalProperties: false
+      required: [recipient, campus_key, text]
+      properties:
+        recipient:
+          $ref: '#/components/schemas/E164'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        handoff_event_id:
+          $ref: '#/components/schemas/Ulid'
+    PortalOptOut:
+      type: object
+      additionalProperties: false
+      required: [recipient, campus_key, scope, at]
+      properties:
+        recipient:
+          $ref: '#/components/schemas/E164'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        scope:
+          type: string
+          enum: [marketing, all]
+        at:
+          type: string
+          format: date-time
+    QueuedMessage:
+      type: object
+      required: [message_id, status, channel_id, correlation_id]
+      properties:
+        message_id:
+          $ref: '#/components/schemas/Ulid'
+        status:
+          type: string
+          const: queued
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        correlation_id:
+          $ref: '#/components/schemas/Ulid'
+    KnowledgeDocument:
+      type: object
+      additionalProperties: false
+      required: [slug, title, locale, body, content_hash]
+      properties:
+        slug:
+          type: string
+          pattern: '^[a-z0-9_]{1,64}$'
+        title:
+          type: string
+          maxLength: 200
+        locale:
+          $ref: '#/components/schemas/Language'
+        body:
+          type: string
+          maxLength: 200000
+        content_hash:
+          type: string
+          pattern: '^sha256:[0-9a-f]{64}$'
+    KnowledgeBasePut:
+      type: object
+      additionalProperties: false
+      required: [documents]
+      properties:
+        documents:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/KnowledgeDocument'
+    UsageRow:
+      type: object
+      required: [channel_id, campus_key, marketing, utility, authentication, service, failed, free_service]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        marketing:
+          type: integer
+          minimum: 0
+        utility:
+          type: integer
+          minimum: 0
+        authentication:
+          type: integer
+          minimum: 0
+        service:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        free_service:
+          type: integer
+          minimum: 0
+          description: Delivered service messages Meta marked free_tier or free entry point.
+    UsageReport:
+      type: object
+      required: [from, to, rows]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/UsageRow'
+    ChannelStatus:
+      type: object
+      required: [channel_id, campus_key, status]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        webhook_channel_uuid:
+          type: string
+          format: uuid
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        status:
+          type: string
+          enum: [pending, connected, payment_method_required, degraded, disconnected]
+        display_phone:
+          type: string
+          nullable: true
+        waba_id:
+          type: string
+          nullable: true
+        phone_number_id:
+          type: string
+          nullable: true
+        quality_rating:
+          type: string
+          nullable: true
+          description: Raw Meta value. Do not invent a default tier.
+        messaging_limit:
+          type: string
+          nullable: true
+          description: Raw Meta portfolio limit string.
+        coexistence:
+          type: boolean
+        templates:
+          type: array
+          items:
+            type: object
+            required: [slug, language, meta_status, meta_category]
+            properties:
+              slug:
+                type: string
+              language:
+                $ref: '#/components/schemas/Language'
+              meta_status:
+                type: string
+                enum: [PENDING, APPROVED, REJECTED, PAUSED, DISABLED]
+              meta_category:
+                type: string
+                enum: [MARKETING, UTILITY, AUTHENTICATION]
+    RotatedKey:
+      type: object
+      required: [channel_id, api_key, previous_key_valid_until]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        api_key:
+          type: string
+        previous_key_valid_until:
+          type: string
+          format: date-time
+    RotatedSecret:
+      type: object
+      required: [channel_id, webhook_secret, webhook_secret_id]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        webhook_secret:
+          type: string
+        webhook_secret_id:
+          type: string
+    WebhookEnvelope:
+      type: object
+      required: [schema_version, event, event_id, occurred_at, workspace_id, channel_id, correlation_id, data]
+      properties:
+        schema_version:
+          type: string
+          const: '1.0'
+        event:
+          type: string
+          enum:
+            - channel.status_updated
+            - message.status
+            - lead.captured
+            - leave.requested
+            - consent.opt_in
+            - consent.opt_out
+            - handoff.requested
+        event_id:
+          $ref: '#/components/schemas/Ulid'
+        occurred_at:
+          type: string
+          format: date-time
+        workspace_id:
+          $ref: '#/components/schemas/Ulid'
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        correlation_id:
+          $ref: '#/components/schemas/Ulid'
+        data:
+          type: object
+    GuardianLookup:
+      type: object
+      required: [phone, children]
+      properties:
+        phone:
+          $ref: '#/components/schemas/E164'
+        children:
+          type: array
+          items:
+            type: object
+            required: [child_id, first_name, programme_types]
+            properties:
+              child_id:
+                $ref: '#/components/schemas/Ulid'
+              first_name:
+                type: string
+              programme_types:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProgrammeType'
+    AttendanceSummary:
+      type: object
+      required: [child_id, date, status]
+      properties:
+        child_id:
+          $ref: '#/components/schemas/Ulid'
+        date:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [present, absent, leave, unmarked]
+    FeeBalance:
+      type: object
+      required: [child_id, currency, balance]
+      properties:
+        child_id:
+          $ref: '#/components/schemas/Ulid'
+        currency:
+          type: string
+          const: INR
+        balance:
+          type: string
+          description: Bodhini-formatted amount. Autom8 does not recompute it.
+        as_of:
+          type: string
+          format: date-time
+    ReceiptList:
+      type: object
+      required: [child_id, receipts]
+      properties:
+        child_id:
+          $ref: '#/components/schemas/Ulid'
+        receipts:
+          type: array
+          items:
+            type: object
+            required: [receipt_id, amount, issued_at]
+            properties:
+              receipt_id:
+                $ref: '#/components/schemas/Ulid'
+              amount:
+                type: string
+              issued_at:
+                type: string
+                format: date-time
+              pdf_url:
+                type: string
+                format: uri
+                description: Short-lived Bodhini URL. Optional.
+    VerificationCheck:
+      type: object
+      additionalProperties: false
+      required: [phone, child_id, method, code]
+      properties:
+        phone:
+          $ref: '#/components/schemas/E164'
+        child_id:
+          $ref: '#/components/schemas/Ulid'
+        method:
+          type: string
+          enum: [pin, otp]
+        code:
+          type: string
+          minLength: 4
+          maxLength: 8
+    MarketingSessionRequest:
+      type: object
+      additionalProperties: false
+      required: [channel_id]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        audience_id:
+          $ref: '#/components/schemas/Ulid'
+    MarketingSessionResponse:
+      type: object
+      required: [marketing_url, expires_at]
+      properties:
+        marketing_url:
+          type: string
+          format: uri
+          description: https://app.autom8.works/m/{opaque}. No query string.
+        expires_at:
+          type: string
+          format: date-time
+    AudienceContact:
+      type: object
+      additionalProperties: false
+      required: [phone, marketing_opt_in, locale]
+      properties:
+        phone:
+          $ref: '#/components/schemas/E164'
+        name:
+          type: string
+          maxLength: 80
+        marketing_opt_in:
+          type: boolean
+        locale:
+          $ref: '#/components/schemas/Language'
+    AudiencePut:
+      type: object
+      additionalProperties: false
+      required: [channel_id, contacts]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        contacts:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: '#/components/schemas/AudienceContact'
+    TemplateBinding:
+      type: object
+      additionalProperties: false
+      required: [channel_id, slug, language, template_name]
+      properties:
+        channel_id:
+          $ref: '#/components/schemas/Ulid'
+        slug:
+          type: string
+          enum:
+            - fee_due_reminder
+            - fee_receipt_issued
+            - student_absent_alert
+            - extended_hours_charged
+            - attendance_checked_in
+            - attendance_checked_out
+            - announcement
+            - tour_confirmation
+            - test_message
+        language:
+          $ref: '#/components/schemas/Language'
+        template_name:
+          type: string
+          pattern: '^[a-z0-9_]{1,512}$'
+    VerificationToken:
+      type: object
+      required: [verification_token, expires_at, level]
+      properties:
+        verification_token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        level:
+          type: string
+          enum: [pin, otp]

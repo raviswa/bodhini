@@ -1,0 +1,14 @@
+{
+  "status": 422,
+  "headers": {
+    "X-Correlation-Id": "01ARZ3NDEKTSV4RRFFQ69G5FB1",
+    "Content-Type": "application/json; charset=utf-8"
+  },
+  "body": {
+    "error": {
+      "code": "consent_required",
+      "message": "Marketing sends require an opt-in on file.",
+      "correlation_id": "01ARZ3NDEKTSV4RRFFQ69G5FB1"
+    }
+  }
+}

@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\School;
 use App\Models\SchoolMembership;
 use App\Models\StudentRecord;
+use App\Services\Organizations\OrganizationCampusOperationsSnapshot;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -29,6 +30,11 @@ class OrganizationDashboard extends Component
 
     public bool $loaded = false;
 
+    /**
+     * @var array<int, array<string, int>>
+     */
+    public array $campusOperations = [];
+
     public function mount(Organization $organization): void
     {
         $this->organization = $organization;
@@ -40,7 +46,7 @@ class OrganizationDashboard extends Component
     /**
      * Load aggregate campus health data without exposing school operational records.
      */
-    public function loadDashboard(): void
+    public function loadDashboard(OrganizationCampusOperationsSnapshot $operations): void
     {
         $this->authorizeOrganization();
 
@@ -84,7 +90,15 @@ class OrganizationDashboard extends Component
         $this->campusesMissingAcademicSetup = $this->campuses
             ->filter(fn (School $campus): bool => !$this->hasRequiredAcademicSetup($campus))
             ->count();
+        $this->campusOperations = $operations->forCampuses($this->campuses);
         $this->loaded = true;
+    }
+
+    public function campusMetric(School $campus, string $key): int
+    {
+        $metrics = $this->campusOperations[$campus->id] ?? [];
+
+        return (int) ($metrics[$key] ?? 0);
     }
 
     /**

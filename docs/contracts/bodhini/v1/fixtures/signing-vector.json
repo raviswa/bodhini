@@ -1,0 +1,23 @@
+{
+  "note": "Contract test key only. Do not deploy this seed. Ed25519 seed and public key were generated together and the signature was verified with Node crypto.sign / crypto.verify. Webhook MAC is HMAC-SHA256 over the exact raw string, not a re-serialized object.",
+  "ed25519": {
+    "kid": "bodhini-contract-fixture-1",
+    "public_key_hex": "a4c0c6f1b0cf5551fa3be106f8fde28bd4179361ddb10744f76cf77ef66f1ee9",
+    "private_key_seed_hex": "5f9d0afb731429c1495b480b04e425a6ab35d03f5e545c90ed53f59e23a2bebf",
+    "method": "POST",
+    "path": "/v1/partner/connect-sessions",
+    "timestamp": "1765700000",
+    "body": "{\"partner\":\"bodhini\",\"external_org_id\":\"01ARZ3NDEKTSV4RRFFQ69G5FAV\",\"campus_key\":\"org\",\"state\":\"nonce_fixture_do_not_use_in_prod\"}",
+    "body_sha256_hex": "60ff8baf792419ebd428c4610152b2dcae9737b1763ce9c23537acd75303395d",
+    "canonical": "v1.1765700000.POST./v1/partner/connect-sessions.60ff8baf792419ebd428c4610152b2dcae9737b1763ce9c23537acd75303395d",
+    "signature_base64": "fmEjG54Ho6RRDqAD6qJBGAC5q97i2l8884kszk2uf25cSThqFduvuuzmLfyMeCRYfoDvpboW/sXMgDY37qS3Aw=="
+  },
+  "webhook_hmac": {
+    "secret": "whsec_fixture_current_do_not_use",
+    "timestamp": "1765700000",
+    "raw_body": "{\"event\":\"message.status\",\"event_id\":\"01ARZ3NDEKTSV4RRFFQ69G5FAV\"}",
+    "signed_string": "1765700000.{\"event\":\"message.status\",\"event_id\":\"01ARZ3NDEKTSV4RRFFQ69G5FAV\"}",
+    "signature_hex": "4739ffbac749d3a9f2294f4492840f11133f9af5a46889b75b97bb4719ab1383"
+  },
+  "empty_body_sha256_hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

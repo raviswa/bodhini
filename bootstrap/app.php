@@ -51,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 EnsureApplicationInstalled::class,
             ])
             ->alias([
+                'parent.api' => \App\Http\Middleware\EnsureParentApiToken::class,
                 'feature' => EnsureFeatureIsEnabled::class,
                 'role' => RoleMiddleware::class,
                 'permission' => PermissionMiddleware::class,

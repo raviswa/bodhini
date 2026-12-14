@@ -26,10 +26,10 @@
 | Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1` |
 | Staff scanner PWA | **Shipped (F)** | `/scanner/app` — camera/manual QR, offline queue, sync, allergy alerts |
 | Fee templates / ledger / receipts (academy) | **Shipped (D core)** | Overrides, discount rules, schedules, session packs, term billing (`programme-fees:post-term`), receipt PDF; legacy invoices still parallel |
-| Admissions CRM | **Stub** | Waitlist only — no enquiry → visit → admission funnel / sources |
-| Chain dashboards | **Not started** | Org dashboard slice only |
-| Parent WhatsApp bot + Autom8 | **Not started** | Contract file not in repo |
-| Parent PWA + `/api/v1` | **Not started** | Legacy parent **web** portal (K–12 shaped) exists |
+| Admissions CRM | **Partial (G)** | Enquiry pipeline + Autom8 lead upsert stub; waitlist unchanged |
+| Chain dashboards | **Partial (G)** | Org dashboard + fee due / check-ins / open enquiries per campus |
+| Parent WhatsApp bot + Autom8 | **Phase 0 plan** | `docs/autom8-integration-plan.md`; contract file not in repo — approval gate |
+| Parent PWA + `/api/v1` | **MVP (H)** | OTP + Sanctum `/api/v1`; PWA at `/v1/app`; legacy portal still present |
 | Consent / opt-in / DPDP | **Not started** | |
 | Birthday reminders | **Shipped (E)** | Daily staff notice per campus via `skuul:send-birthday-reminders` |
 | No daily activity/photo feed | **Aligned** | Correctly absent — keep it that way (older fork “v2 daily reports” is **out of scope** for this brief) |

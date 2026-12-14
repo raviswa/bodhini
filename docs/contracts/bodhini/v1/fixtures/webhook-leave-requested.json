@@ -1,0 +1,20 @@
+{
+  "body": {
+    "schema_version": "1.0",
+    "event": "leave.requested",
+    "event_id": "01ARZ3NDEKTSV4RRFFQ69G5FB6",
+    "occurred_at": "2026-12-14T10:20:00+05:30",
+    "workspace_id": "01ARZ3NDEKTSV4RRFFQ69G5FB5",
+    "channel_id": "01ARZ3NDEKTSV4RRFFQ69G5FB3",
+    "campus_key": "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+    "correlation_id": "01ARZ3NDEKTSV4RRFFQ69G5FB7",
+    "data": {
+      "guardian_phone": "+919876543210",
+      "child_id": "01ARZ3NDEKTSV4RRFFQ69G5FB8",
+      "leave_date": "2026-12-16",
+      "note": "Fever",
+      "status": "pending"
+    }
+  },
+  "bodhini_effect": "Create one PENDING leave request for staff to confirm. Do not write attendance."
+}

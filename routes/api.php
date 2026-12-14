@@ -3,6 +3,14 @@
 use App\Http\Controllers\Api\Scanner\ScannerDeviceController;
 use App\Http\Controllers\Api\Scanner\ScannerScanController;
 use App\Http\Controllers\Api\Scanner\ScannerSyncController;
+use App\Http\Controllers\Api\V1\Parent\ParentAuthController;
+use App\Http\Controllers\Api\V1\Parent\ParentChildAttendanceController;
+use App\Http\Controllers\Api\V1\Parent\ParentChildCalendarController;
+use App\Http\Controllers\Api\V1\Parent\ParentChildFeesController;
+use App\Http\Controllers\Api\V1\Parent\ParentChildReceiptsController;
+use App\Http\Controllers\Api\V1\Parent\ParentFaqController;
+use App\Http\Controllers\Api\V1\Parent\ParentProfileController;
+use App\Http\Controllers\Api\V1\Parent\ParentReceiptPdfController;
 use App\Http\Middleware\AuthenticateScannerDevice;
 use Illuminate\Support\Facades\Route;
 
@@ -16,5 +24,24 @@ Route::prefix('scanner/v1')->group(function (): void {
     Route::middleware([AuthenticateScannerDevice::class, 'throttle:120,1'])->group(function (): void {
         Route::post('scans', [ScannerScanController::class, 'store']);
         Route::post('sync', [ScannerSyncController::class, 'store']);
+    });
+});
+
+Route::prefix('v1')->group(function (): void {
+    Route::middleware('throttle:10,1')->group(function (): void {
+        Route::post('auth/otp/request', [ParentAuthController::class, 'requestOtp']);
+        Route::post('auth/otp/verify', [ParentAuthController::class, 'verifyOtp']);
+    });
+
+    Route::middleware(['auth:sanctum', 'parent.api', 'throttle:60,1'])->group(function (): void {
+        Route::get('me', [ParentProfileController::class, 'me']);
+        Route::get('children', [ParentProfileController::class, 'children']);
+        Route::get('children/{studentRecord}/attendance', ParentChildAttendanceController::class);
+        Route::get('children/{studentRecord}/fees', ParentChildFeesController::class);
+        Route::get('children/{studentRecord}/calendar', ParentChildCalendarController::class);
+        Route::get('children/{studentRecord}/receipts', ParentChildReceiptsController::class);
+        Route::get('faq', ParentFaqController::class);
+        Route::get('receipts/{receipt}/pdf', ParentReceiptPdfController::class)
+            ->name('api.v1.parent.receipts.pdf');
     });
 });

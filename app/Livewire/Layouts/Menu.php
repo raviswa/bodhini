@@ -144,6 +144,13 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
+                'text' => 'Admission enquiries',
+                'icon' => 'user-plus',
+                'route' => 'admissions.enquiries.index',
+                'can' => 'read admission enquiries',
+            ],
+            [
+                'type' => 'menu-item',
                 'text' => 'Admissions waitlist',
                 'icon' => 'list-ordered',
                 'route' => 'admissions.waitlist.index',
