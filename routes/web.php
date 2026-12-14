@@ -176,6 +176,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
             Route::get('attendance/staff-qr', fn () => view('pages.attendance.staff-qr'))->name('attendance.staff-qr');
             Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
+            Route::get('scanner/app', \App\Http\Controllers\ScannerPwaController::class)->name('scanner.app');
         });
 
         Route::get('student-fee-receipts/{receipt}/pdf', [\App\Http\Controllers\StudentFeeReceiptController::class, 'pdf'])

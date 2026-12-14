@@ -1,0 +1,25 @@
+@import 'tailwindcss';
+
+body.scanner-pwa {
+    @apply min-h-dvh bg-slate-950 text-slate-100 antialiased;
+}
+
+.scanner-pwa main {
+    @apply mx-auto flex max-w-md flex-col gap-4 p-4;
+}
+
+.scanner-pwa video {
+    @apply aspect-square w-full rounded-xl border border-slate-700 bg-black object-cover;
+}
+
+.scanner-pwa .alert-banner {
+    @apply rounded-lg border border-amber-500/40 bg-amber-950/60 px-3 py-2 text-sm text-amber-100;
+}
+
+.scanner-pwa .success-banner {
+    @apply rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-3 py-2 text-sm text-emerald-100;
+}
+
+.scanner-pwa .error-banner {
+    @apply rounded-lg border border-red-500/40 bg-red-950/60 px-3 py-2 text-sm text-red-100;
+}

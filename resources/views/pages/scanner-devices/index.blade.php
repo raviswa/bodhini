@@ -8,6 +8,13 @@
 
 @section('content')
     <div class="flex flex-col gap-6">
+        @can('scan attendance')
+            <p class="text-sm text-muted-foreground">
+                Open the mobile scanner PWA:
+                <a href="{{ route('scanner.app') }}" class="font-medium text-primary underline" target="_blank" rel="noopener">Scanner app</a>
+                (add to home screen after opening).
+            </p>
+        @endcan
         @can('manage attendance settings')
             @livewire('attendance-settings-form')
         @endcan

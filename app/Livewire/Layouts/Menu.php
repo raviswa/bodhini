@@ -264,6 +264,15 @@ class Menu extends Component
                     && !$user->isParentPortalOnly()
                     && ($user->can('scan attendance') || $user->can('manage attendance settings')),
             ],
+            [
+                'type' => 'menu-item',
+                'text' => 'Scanner app',
+                'icon' => 'scan-line',
+                'route' => 'scanner.app',
+                'visible' => feature_enabled(Feature::Attendance)
+                    && !$user->isParentPortalOnly()
+                    && $user->can('scan attendance'),
+            ],
             ['header' => 'Assessment'],
             [
                 'type' => 'menu-item',

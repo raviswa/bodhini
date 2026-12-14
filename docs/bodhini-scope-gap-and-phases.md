@@ -23,7 +23,8 @@
 | ID cards + QR + print | **Done (MVP)** | Credentials, templates, Dompdf CR80, `/c/{token}` |
 | Attendance events In/Out + programme scope | **Done (MVP)** | `attendance_events` / `attendance_days`; preschool vs programmes UI; legacy `AttendanceRecord` still parallel |
 | Attendance settings + pickup + birthday | **Shipped (E core)** | `attendance_settings`, scanner resolver, pickup warn/block, campus form on scanner page, `skuul:send-birthday-reminders` |
-| Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1`; **no** staff PWA/Expo client yet |
+| Scanner API + device tokens + offline sync | **Done (API)** | `/api/scanner/v1` |
+| Staff scanner PWA | **Shipped (F)** | `/scanner/app` — camera/manual QR, offline queue, sync, allergy alerts |
 | Fee templates / ledger / receipts (academy) | **Shipped (D core)** | Overrides, discount rules, schedules, session packs, term billing (`programme-fees:post-term`), receipt PDF; legacy invoices still parallel |
 | Admissions CRM | **Stub** | Waitlist only — no enquiry → visit → admission funnel / sources |
 | Chain dashboards | **Not started** | Org dashboard slice only |
@@ -101,6 +102,8 @@ Phases below are **new numbering for remaining work** after what is already in t
 ---
 
 ### Phase F — Staff scanner PWA
+
+**Status (2026-12-14):** Standalone PWA at `scanner/app` (Vite bundle, web manifest, service worker shell). Device token setup, `BarcodeDetector` camera loop, manual paste, offline queue + `/api/scanner/v1/sync`, pickup staging, allergy/medical/pickup banners on results. Menu + scanner devices link.
 
 **Ship:** Lightweight staff PWA (camera + offline queue) against existing `/api/scanner/v1`; device registration UX polish; allergy alerts on scan UI.
 

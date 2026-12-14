@@ -7,6 +7,8 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/css/scanner-pwa.css',
+                'resources/js/scanner-pwa.js',
             ],
             refresh: true,
         }),
