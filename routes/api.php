@@ -1,6 +1,12 @@
 <?php
 
+use App\Http\Controllers\Api\Autom8\Autom8ChannelWebhookController;
 use App\Http\Controllers\Api\Autom8\Autom8ConnectCallbackController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildAttendanceLookupController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildFeesLookupController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildReceiptsLookupController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8GuardianLookupController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8VerificationController;
 use App\Http\Controllers\Api\Scanner\ScannerDeviceController;
 use App\Http\Controllers\Api\Scanner\ScannerScanController;
 use App\Http\Controllers\Api\Scanner\ScannerSyncController;
@@ -12,6 +18,7 @@ use App\Http\Controllers\Api\V1\Parent\ParentChildReceiptsController;
 use App\Http\Controllers\Api\V1\Parent\ParentFaqController;
 use App\Http\Controllers\Api\V1\Parent\ParentProfileController;
 use App\Http\Controllers\Api\V1\Parent\ParentReceiptPdfController;
+use App\Http\Middleware\AuthenticateAutom8PartnerLookup;
 use App\Http\Middleware\AuthenticateScannerDevice;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +37,19 @@ Route::prefix('scanner/v1')->group(function (): void {
 
 Route::post('v1/autom8/partner/connect-completed', Autom8ConnectCallbackController::class)
     ->name('api.autom8.partner.connect-completed');
+
+Route::post('v1/autom8/channels/{webhookChannelUuid}/events', Autom8ChannelWebhookController::class)
+    ->name('api.autom8.channels.events');
+
+Route::prefix('v1/autom8')
+    ->middleware([AuthenticateAutom8PartnerLookup::class, 'throttle:autom8-lookup'])
+    ->group(function (): void {
+        Route::get('guardians', Autom8GuardianLookupController::class);
+        Route::post('verification', Autom8VerificationController::class);
+        Route::get('children/{childId}/attendance', Autom8ChildAttendanceLookupController::class);
+        Route::get('children/{childId}/fees', Autom8ChildFeesLookupController::class);
+        Route::get('children/{childId}/receipts', Autom8ChildReceiptsLookupController::class);
+    });
 
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:10,1')->group(function (): void {

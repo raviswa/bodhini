@@ -33,6 +33,10 @@ return [
 
     'outbox_max_attempts' => 5,
 
+    'verification_ttl_minutes' => 10,
+
+    'testing_lookup_code' => env('AUTOM8_TESTING_LOOKUP_CODE', env('PARENT_API_TESTING_OTP', '123456')),
+
     /**
      * Per-channel workflow toggles default when a channel is first provisioned.
      *

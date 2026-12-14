@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 /**
  * One student enrollment in a school.
@@ -33,6 +34,12 @@ class StudentRecord extends Model
 
     protected static function booted(): void
     {
+        static::creating(static function (StudentRecord $enrollment): void {
+            if ($enrollment->public_id === null) {
+                $enrollment->public_id = (string) Str::ulid();
+            }
+        });
+
         static::saving(function (StudentRecord $enrollment): void {
             if (!$enrollment->is_primary || $enrollment->user_id === null) {
                 return;

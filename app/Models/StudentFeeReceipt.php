@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Traits\InSchool;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -12,6 +13,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class StudentFeeReceipt extends Model
 {
     use InSchool;
+
+    protected static function booted(): void
+    {
+        static::creating(static function (self $receipt): void {
+            if ($receipt->public_id === null) {
+                $receipt->public_id = (string) Str::ulid();
+            }
+        });
+    }
 
     protected $fillable = [
         'organization_id',
