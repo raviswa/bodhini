@@ -6,6 +6,7 @@ use App\Http\Controllers\AcademicPeriodController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AcademicYearSetupController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdmissionEnquiryController;
 use App\Http\Controllers\AdmissionWaitlistController;
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CalendarTemplateController;
@@ -13,7 +14,6 @@ use App\Http\Controllers\CashDepositController;
 use App\Http\Controllers\CourseOfferingController;
 use App\Http\Controllers\CredentialLandingController;
 use App\Http\Controllers\CustomTimetableItemController;
-use App\Http\Controllers\IdCardController;
 use App\Http\Controllers\ExamController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FacilityController;
@@ -23,6 +23,7 @@ use App\Http\Controllers\FeeInvoiceController;
 use App\Http\Controllers\GradebookController;
 use App\Http\Controllers\GradingScaleController;
 use App\Http\Controllers\HealthController;
+use App\Http\Controllers\IdCardController;
 use App\Http\Controllers\InstallationController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\NoticeAttachmentController;
@@ -30,17 +31,21 @@ use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\NoticeNotificationPreferenceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationDashboardController;
+use App\Http\Controllers\OrganizationWhatsappController;
 use App\Http\Controllers\ParentController;
-use App\Http\Controllers\ProgramAttendanceController;
-use App\Http\Controllers\ScannerDeviceController;
+use App\Http\Controllers\ParentPwaController;
 use App\Http\Controllers\PortalInvoicesController;
 use App\Http\Controllers\PortalProgramController;
 use App\Http\Controllers\PortalResultController;
 use App\Http\Controllers\PortalTimetableController;
+use App\Http\Controllers\ProgramAttendanceController;
+use App\Http\Controllers\ScannerDeviceController;
+use App\Http\Controllers\ScannerPwaController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\SchoolSetupController;
 use App\Http\Controllers\StudentAccountController;
 use App\Http\Controllers\StudentController;
+use App\Http\Controllers\StudentFeeReceiptController;
 use App\Http\Controllers\StudentPaymentController;
 use App\Http\Controllers\SubjectController;
 use App\Http\Controllers\TeacherController;
@@ -82,7 +87,7 @@ Route::get('/c/{token}', [CredentialLandingController::class, 'show'])
     ->where('token', '[A-Za-z0-9_-]+')
     ->name('credentials.landing');
 
-Route::get('/v1/app', \App\Http\Controllers\ParentPwaController::class)->name('parent.app');
+Route::get('/v1/app', ParentPwaController::class)->name('parent.app');
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
@@ -123,6 +128,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
     Route::get('organizations/{organization}/billing-groups', ['App\Http\Controllers\OrganizationBillingGroupController', 'index'])->name('organizations.billing-groups.index');
     Route::resource('organizations', OrganizationController::class)->only(['index', 'create', 'show', 'edit']);
     Route::get('organizations/{organization}/dashboard', OrganizationDashboardController::class)->name('organizations.dashboard');
+    Route::get('organizations/{organization}/whatsapp', OrganizationWhatsappController::class)->name('organizations.whatsapp');
     Route::resource('organizations.calendar-templates', CalendarTemplateController::class)
         ->parameters(['calendar-templates' => 'calendarTemplate'])
         ->only(['index', 'create', 'edit']);
@@ -162,7 +168,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             ->parameters(['academic-cycle-sections' => 'academicCycleSection'])
             ->only(['index', 'create', 'show', 'edit']);
 
-        Route::get('admissions/enquiries', [\App\Http\Controllers\AdmissionEnquiryController::class, 'index'])->name('admissions.enquiries.index');
+        Route::get('admissions/enquiries', [AdmissionEnquiryController::class, 'index'])->name('admissions.enquiries.index');
         Route::get('admissions/waitlist', [AdmissionWaitlistController::class, 'index'])->name('admissions.waitlist.index');
         Route::post('admissions/waitlist', [AdmissionWaitlistController::class, 'store'])->name('admissions.waitlist.store');
         Route::post('admissions/waitlist/{admissionWaitlistEntry}/offer', [AdmissionWaitlistController::class, 'offer'])->name('admissions.waitlist.offer');
@@ -179,10 +185,10 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
             Route::get('attendance/staff-qr', fn () => view('pages.attendance.staff-qr'))->name('attendance.staff-qr');
             Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
-            Route::get('scanner/app', \App\Http\Controllers\ScannerPwaController::class)->name('scanner.app');
+            Route::get('scanner/app', ScannerPwaController::class)->name('scanner.app');
         });
 
-        Route::get('student-fee-receipts/{receipt}/pdf', [\App\Http\Controllers\StudentFeeReceiptController::class, 'pdf'])
+        Route::get('student-fee-receipts/{receipt}/pdf', [StudentFeeReceiptController::class, 'pdf'])
             ->name('student-fee-receipts.pdf');
         Route::get('reports/{reportRun}/download', ['App\Http\Controllers\ReportController', 'download'])->name('reports.download');
 
@@ -288,7 +294,6 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::middleware(['App\Http\Middleware\EnsureAcademicPeriodIsSet'])->group(function () {
 
                 Route::get('facilities', [FacilityController::class, 'index'])->name('facilities.index');
-
 
                 Route::get('timetables/week', [TimetableController::class, 'week'])->name('timetables.week');
                 Route::resource('timetables', TimetableController::class)->except(['store', 'update']);

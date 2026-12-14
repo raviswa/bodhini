@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Jetstream\DeleteUser;
+use App\Contracts\Autom8\Autom8PartnerClient;
 use App\Contracts\HoursStayedReader;
 use App\Contracts\RazorpayPaymentGateway;
 use App\Contracts\SubscriptionGateway;
@@ -25,6 +26,8 @@ use App\Services\Academic\AcademicPeriodContext;
 use App\Services\Attendance\ProgramHoursStayedReader;
 use App\Services\Authorization\OrganizationPermissionScope;
 use App\Services\Authorization\SystemPermissionScope;
+use App\Services\Autom8\FakeAutom8PartnerClient;
+use App\Services\Autom8\HttpAutom8PartnerClient;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
 use App\Services\Finance\StubRazorpayPaymentGateway;
@@ -87,6 +90,14 @@ class AppServiceProvider extends ServiceProvider
             RazorpayPaymentGateway::class,
             StubRazorpayPaymentGateway::class,
         );
+
+        $this->app->singleton(Autom8PartnerClient::class, function (): Autom8PartnerClient {
+            if (config('autom8.use_fake_client') || app()->environment('testing')) {
+                return new FakeAutom8PartnerClient;
+            }
+
+            return app(HttpAutom8PartnerClient::class);
+        });
 
         // One school context per request, shared by every query and policy.
         $this->app->scoped(SchoolContext::class);

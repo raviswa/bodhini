@@ -32,6 +32,7 @@ class TenantWhatsappChannel extends Model
         'webhook_secret_secondary',
         'webhook_secret_primary_version',
         'webhook_secret_secondary_version',
+        'webhook_secret_id',
         'waba_id',
         'phone_number_id',
         'display_phone_number',

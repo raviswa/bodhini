@@ -5,6 +5,28 @@ return [
 
     'api_base_url' => rtrim((string) env('AUTOM8_API_BASE_URL', 'https://api.autom8.works'), '/'),
 
+    'partner_key_id' => env('AUTOM8_PARTNER_KEY_ID', 'bodhini-contract-fixture-1'),
+
+    'partner_private_key_seed_hex' => env('AUTOM8_PARTNER_PRIVATE_KEY_SEED_HEX', ''),
+
+    /**
+     * Autom8 public keys by kid for verifying inbound partner requests.
+     *
+     * @var array<string, string>
+     */
+    'verify_public_keys' => [
+        env('AUTOM8_VERIFY_KEY_ID', 'autom8-contract-fixture-1') => env(
+            'AUTOM8_VERIFY_PUBLIC_KEY_HEX',
+            'a4c0c6f1b0cf5551fa3be106f8fde28bd4179361ddb10744f76cf77ef66f1ee9',
+        ),
+    ],
+
+    'signature_max_skew_seconds' => 300,
+
+    'connect_session_ttl_minutes' => 10,
+
+    'use_fake_client' => (bool) env('AUTOM8_FAKE', false),
+
     /**
      * Per-channel workflow toggles default when a channel is first provisioned.
      *

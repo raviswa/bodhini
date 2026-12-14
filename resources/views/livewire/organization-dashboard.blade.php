@@ -6,11 +6,14 @@
                 <h2 class="mt-1 text-2xl font-semibold tracking-tight">Campus health at a glance</h2>
                 <p class="mt-2 max-w-3xl text-sm text-muted-foreground">Aggregate operational signals across {{ $organization->name }}. Individual people and school records remain in their campus context.</p>
             </div>
+            <div class="flex flex-wrap items-center gap-2">
+            <april:button-link href="{{ route('organizations.whatsapp', $organization) }}" variant="outline" class="w-fit">School WhatsApp</april:button-link>
             <april:button wire:click="loadDashboard" wire:loading.attr="disabled" wire:target="loadDashboard" variant="outline" class="w-fit">
                 <x-lucide-refresh-cw wire:loading.remove wire:target="loadDashboard" class="mr-2 size-4" />
                 <x-lucide-loader-circle wire:loading wire:target="loadDashboard" class="mr-2 size-4 animate-spin" />
                 Refresh
             </april:button>
+            </div>
         </section>
 
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

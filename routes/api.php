@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Autom8\Autom8ConnectCallbackController;
 use App\Http\Controllers\Api\Scanner\ScannerDeviceController;
 use App\Http\Controllers\Api\Scanner\ScannerScanController;
 use App\Http\Controllers\Api\Scanner\ScannerSyncController;
@@ -26,6 +27,9 @@ Route::prefix('scanner/v1')->group(function (): void {
         Route::post('sync', [ScannerSyncController::class, 'store']);
     });
 });
+
+Route::post('v1/autom8/partner/connect-completed', Autom8ConnectCallbackController::class)
+    ->name('api.autom8.partner.connect-completed');
 
 Route::prefix('v1')->group(function (): void {
     Route::middleware('throttle:10,1')->group(function (): void {
