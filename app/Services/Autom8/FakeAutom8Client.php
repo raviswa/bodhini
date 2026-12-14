@@ -13,6 +13,15 @@ class FakeAutom8Client implements Autom8Client
     /** @var array<string, array{body_hash: string, result: Autom8QueuedPartnerEventResult}> */
     public array $eventsByIdempotencyKey = [];
 
+    /** @var array<string, list<array<string, mixed>>> */
+    public array $audiencesById = [];
+
+    /** @var list<array<string, mixed>> */
+    public array $marketingSessions = [];
+
+    /** @var array<string, mixed> */
+    public array $lastUsageReport = [];
+
     public function postPartnerEvent(
         string $apiKey,
         string $bodyJson,
@@ -49,5 +58,71 @@ class FakeAutom8Client implements Autom8Client
         ];
 
         return $result;
+    }
+
+    public function replaceAudience(
+        string $apiKey,
+        string $audienceId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): Autom8AudienceReplaceResult {
+        /** @var array{channel_id: string, contacts: list<array<string, mixed>>} $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->audiencesById[$audienceId] = $payload['contacts'];
+
+        return new Autom8AudienceReplaceResult(
+            audienceId: $audienceId,
+            contactCount: count($payload['contacts']),
+            correlationId: $correlationId,
+        );
+    }
+
+    public function createMarketingSession(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): Autom8MarketingSessionResult {
+        /** @var array{channel_id: string, audience_id: string} $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->marketingSessions[] = $payload;
+
+        return new Autom8MarketingSessionResult(
+            marketingUrl: 'https://app.autom8.works/m/'.bin2hex(random_bytes(16)),
+            expiresAt: now()->addMinutes(10)->toIso8601String(),
+            correlationId: $correlationId,
+        );
+    }
+
+    public function fetchUsage(
+        string $apiKey,
+        string $fromDate,
+        string $toDate,
+        ?string $campusKey,
+        string $correlationId,
+    ): array {
+        if ($this->lastUsageReport !== []) {
+            return $this->lastUsageReport;
+        }
+
+        return [
+            'from' => $fromDate,
+            'to' => $toDate,
+            'rows' => [
+                [
+                    'channel_id' => (string) Str::ulid(),
+                    'campus_key' => $campusKey ?? 'org',
+                    'marketing' => 3,
+                    'utility' => 12,
+                    'authentication' => 0,
+                    'service' => 1,
+                    'failed' => 0,
+                    'free_service' => 1,
+                ],
+            ],
+        ];
     }
 }

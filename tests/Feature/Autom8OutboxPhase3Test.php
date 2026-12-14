@@ -137,9 +137,10 @@ class Autom8OutboxPhase3Test extends TestCase
         $this->assertSame(['template_recategorized_to_marketing'], $outbox->resolution_warnings);
     }
 
-    public function test_marketing_intent_blocked_without_consent_table(): void
+    public function test_marketing_intent_blocked_without_consent(): void
     {
-        $channel = TenantWhatsappChannel::factory()->connected()->create();
+        $organization = Organization::factory()->create();
+        $channel = TenantWhatsappChannel::factory()->forOrganization($organization)->connected()->create();
 
         $this->expectException(Autom8SendBlockedException::class);
 

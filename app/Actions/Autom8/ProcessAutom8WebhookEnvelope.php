@@ -21,6 +21,7 @@ class ProcessAutom8WebhookEnvelope
         private Autom8CampusKeyResolver $campusResolver,
         private RecordAutom8AdmissionLead $recordLead,
         private RecordAutom8StudentLeaveRequest $recordLeave,
+        private RecordGuardianMarketingConsent $recordConsent,
     ) {}
 
     public function process(Autom8WebhookEvent $webhook): void
@@ -55,7 +56,8 @@ class ProcessAutom8WebhookEnvelope
             'lead.captured' => $this->handleLead($organization, $channel, $campusKey, $webhook, $data),
             'leave.requested' => $this->handleLeave($organization, $channel, $campusKey, $webhook, $data),
             'message.status' => $this->handleMessageStatus($channel, $data),
-            'consent.opt_in', 'consent.opt_out' => null,
+            'consent.opt_in' => $this->handleConsentOptIn($organization, $data),
+            'consent.opt_out' => $this->handleConsentOptOut($organization, $data),
             'handoff.requested' => null,
             default => null,
         };
@@ -164,6 +166,45 @@ class ProcessAutom8WebhookEnvelope
             (string) ($data['guardian_phone'] ?? ''),
             (string) ($data['leave_date'] ?? ''),
             isset($data['note']) ? (string) $data['note'] : null,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function handleConsentOptIn(Organization $organization, array $data): void
+    {
+        $phone = (string) ($data['phone'] ?? '');
+
+        if ($phone === '') {
+            return;
+        }
+
+        $this->recordConsent->recordOptIn(
+            $organization,
+            $phone,
+            (string) ($data['source'] ?? 'whatsapp'),
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function handleConsentOptOut(Organization $organization, array $data): void
+    {
+        $phone = (string) ($data['phone'] ?? '');
+
+        if ($phone === '') {
+            return;
+        }
+
+        $this->recordConsent->recordOptOut(
+            $organization,
+            $phone,
+            (string) ($data['scope'] ?? 'marketing'),
         );
     }
 

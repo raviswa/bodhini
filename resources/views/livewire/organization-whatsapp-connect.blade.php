@@ -45,6 +45,23 @@
         </slot:content>
     </april:card>
 
+    @php($channel = $selectedChannel)
+    @if ($channel->canSendMessages() && $channel->marketing_module_enabled)
+        <april:card>
+            <slot:title>Marketing module</slot:title>
+            <slot:content class="space-y-3 text-sm">
+                <p class="text-muted-foreground">Sync opted-in guardians (marketing consent only), then open Autom8’s desktop marketing console in a new tab.</p>
+                <x-display-validation-errors errorBag="marketing" />
+                @can('sendBroadcasts', $channel)
+                    <div class="flex flex-wrap gap-2">
+                        <april:button type="button" variant="outline" wire:click="syncMarketingAudience" wire:loading.attr="disabled">Sync audience</april:button>
+                        <april:button type="button" wire:click="launchMarketing" wire:loading.attr="disabled">Open marketing console</april:button>
+                    </div>
+                @endcan
+            </slot:content>
+        </april:card>
+    @endif
+
     @if ($activeSession)
         <april:card>
             <slot:title>Finish setup</slot:title>
@@ -65,6 +82,11 @@
     <script>
         document.addEventListener('livewire:init', () => {
             Livewire.on('open-autom8-connect', ({ url }) => {
+                if (url) {
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                }
+            });
+            Livewire.on('open-autom8-marketing', ({ url }) => {
                 if (url) {
                     window.open(url, '_blank', 'noopener,noreferrer');
                 }

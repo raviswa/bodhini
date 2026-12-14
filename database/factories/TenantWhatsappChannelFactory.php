@@ -41,6 +41,7 @@ class TenantWhatsappChannelFactory extends Factory
             'webhook_secret_primary' => Str::random(40),
             'display_phone_number' => '+919876543210',
             'connected_at' => now(),
+            'marketing_module_enabled' => true,
         ]);
     }
 

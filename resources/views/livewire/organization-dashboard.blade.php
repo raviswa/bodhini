@@ -47,6 +47,23 @@
             </april:card>
         </section>
 
+        @can('read whatsapp usage')
+            <april:card>
+                <slot:title class="flex flex-wrap items-center justify-between gap-2">
+                    WhatsApp usage (30 days)
+                    <april:button wire:click="syncWhatsappUsage" wire:loading.attr="disabled" variant="outline" size="sm">Sync from Autom8</april:button>
+                </slot:title>
+                <slot:content class="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                    @foreach (['marketing', 'utility', 'service', 'authentication', 'failed', 'free_service'] as $usageKey)
+                        <div>
+                            <p class="text-xs font-medium uppercase text-muted-foreground">{{ str_replace('_', ' ', $usageKey) }}</p>
+                            <p class="mt-1 text-2xl font-semibold">{{ number_format($this->whatsappUsageTotal($usageKey)) }}</p>
+                        </div>
+                    @endforeach
+                </slot:content>
+            </april:card>
+        @endcan
+
         <april:card>
             <slot:title>Campus health</slot:title>
             <slot:description>Totals only. No student, staff, or campus record is read from here.</slot:description>

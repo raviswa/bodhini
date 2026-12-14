@@ -2,11 +2,13 @@
 
 namespace App\Livewire;
 
+use App\Actions\Autom8\SyncAutom8ChannelUsage;
 use App\Enums\AcademicPeriodStatus;
 use App\Models\Organization;
 use App\Models\School;
 use App\Models\SchoolMembership;
 use App\Models\StudentRecord;
+use App\Services\Organizations\OrganizationAutom8UsageOverview;
 use App\Services\Organizations\OrganizationCampusOperationsSnapshot;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -35,6 +37,14 @@ class OrganizationDashboard extends Component
      */
     public array $campusOperations = [];
 
+    /**
+     * @var array{totals: array<string, int>, campuses: array<string, array<string, int>>}
+     */
+    public array $whatsappUsage = [
+        'totals' => [],
+        'campuses' => [],
+    ];
+
     public function mount(Organization $organization): void
     {
         $this->organization = $organization;
@@ -46,8 +56,10 @@ class OrganizationDashboard extends Component
     /**
      * Load aggregate campus health data without exposing school operational records.
      */
-    public function loadDashboard(OrganizationCampusOperationsSnapshot $operations): void
-    {
+    public function loadDashboard(
+        OrganizationCampusOperationsSnapshot $operations,
+        OrganizationAutom8UsageOverview $usageOverview,
+    ): void {
         $this->authorizeOrganization();
 
         $studentRecords = new StudentRecord;
@@ -91,7 +103,26 @@ class OrganizationDashboard extends Component
             ->filter(fn (School $campus): bool => !$this->hasRequiredAcademicSetup($campus))
             ->count();
         $this->campusOperations = $operations->forCampuses($this->campuses);
+        $this->whatsappUsage = $usageOverview->forOrganization($this->organization);
         $this->loaded = true;
+    }
+
+    public function syncWhatsappUsage(SyncAutom8ChannelUsage $sync): void
+    {
+        $this->authorizeOrganization();
+
+        if (!auth()->user()?->can('read whatsapp usage')) {
+            return;
+        }
+
+        $sync->syncOrganization($this->organization);
+        $this->whatsappUsage = app(OrganizationAutom8UsageOverview::class)->forOrganization($this->organization);
+        $this->loaded = true;
+    }
+
+    public function whatsappUsageTotal(string $key): int
+    {
+        return (int) ($this->whatsappUsage['totals'][$key] ?? 0);
     }
 
     public function campusMetric(School $campus, string $key): int

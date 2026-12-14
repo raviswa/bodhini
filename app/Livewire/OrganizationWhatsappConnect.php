@@ -5,6 +5,8 @@ namespace App\Livewire;
 use App\Actions\Autom8\BeginAutom8WhatsappConnect;
 use App\Actions\Autom8\ClaimAutom8WhatsappConnect;
 use App\Actions\Autom8\EnsureTenantWhatsappChannel;
+use App\Actions\Autom8\LaunchAutom8MarketingSession;
+use App\Actions\Autom8\SyncAutom8MarketingAudience;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\Autom8ConnectSession;
 use App\Models\Organization;
@@ -105,6 +107,63 @@ class OrganizationWhatsappConnect extends Component
 
         $this->active_connect_session_id = null;
         $this->notify('School WhatsApp is connected.');
+    }
+
+    public function syncMarketingAudience(SyncAutom8MarketingAudience $sync): void
+    {
+        [$channel, $school] = $this->marketingContext();
+
+        Gate::authorize('sendBroadcasts', $channel);
+
+        try {
+            $audience = $sync->sync($this->organization, $channel, $school);
+        } catch (InvalidArgumentException $exception) {
+            $this->addError('marketing', $exception->getMessage());
+
+            return;
+        }
+
+        $this->notify("Synced {$audience->last_contact_count} marketing-opted-in guardians.");
+    }
+
+    public function launchMarketing(LaunchAutom8MarketingSession $launch): void
+    {
+        [$channel, $school] = $this->marketingContext();
+
+        Gate::authorize('sendBroadcasts', $channel);
+
+        try {
+            $session = $launch->launch($this->organization, $channel, $school, auth()->user());
+        } catch (InvalidArgumentException $exception) {
+            $this->addError('marketing', $exception->getMessage());
+
+            return;
+        }
+
+        $this->dispatch('open-autom8-marketing', url: $session->marketingUrl);
+        $this->notify('Marketing console opened in a new tab (desktop only).');
+    }
+
+    /**
+     * @return array{0: TenantWhatsappChannel, 1: School}
+     */
+    private function marketingContext(): array
+    {
+        $channel = $this->selectedChannel(app(EnsureTenantWhatsappChannel::class));
+        $school = $this->resolveSchoolForMarketing();
+
+        return [$channel, $school];
+    }
+
+    private function resolveSchoolForMarketing(): School
+    {
+        if ($this->sender_scope !== 'org') {
+            return School::query()
+                ->where('organization_id', $this->organization->id)
+                ->findOrFail((int) $this->sender_scope);
+        }
+
+        return $this->organization->schools()->orderBy('name')->firstOrFail();
     }
 
     private function activeConnectSession(): ?Autom8ConnectSession
