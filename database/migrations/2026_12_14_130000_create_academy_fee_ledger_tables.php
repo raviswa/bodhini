@@ -40,7 +40,7 @@ return new class extends Migration
             $table->date('effective_on');
             $table->string('source_type')->nullable();
             $table->unsignedBigInteger('source_id')->nullable();
-            $table->foreignId('reversal_of_id')->nullable()->constrained('student_fee_ledger_entries')->nullOnDelete();
+            $table->unsignedBigInteger('reversal_of_id')->nullable();
             $table->json('gst_meta')->nullable();
             $table->json('context')->nullable();
             $table->foreignId('posted_by')->nullable()->constrained('users')->nullOnDelete();
@@ -57,7 +57,7 @@ return new class extends Migration
             $table->unsignedInteger('next_number')->default(1);
             $table->timestamps();
 
-            $table->unique(['school_id', 'financial_year_start']);
+            $table->unique(['school_id', 'financial_year_start'], 'fee_receipt_seq_campus_fy_unique');
         });
 
         Schema::create('student_fee_receipts', static function (Blueprint $table): void {
@@ -78,12 +78,20 @@ return new class extends Migration
             $table->foreignId('issued_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
 
-            $table->unique(['school_id', 'receipt_number']);
+            $table->unique(['school_id', 'receipt_number'], 'fee_receipt_campus_number_unique');
+        });
+
+        Schema::table('student_fee_ledger_entries', static function (Blueprint $table): void {
+            $table->foreign('reversal_of_id')->references('id')->on('student_fee_ledger_entries')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
+        Schema::table('student_fee_ledger_entries', static function (Blueprint $table): void {
+            $table->dropForeign(['reversal_of_id']);
+        });
+
         Schema::dropIfExists('student_fee_receipts');
         Schema::dropIfExists('student_fee_receipt_sequences');
         Schema::dropIfExists('student_fee_ledger_entries');

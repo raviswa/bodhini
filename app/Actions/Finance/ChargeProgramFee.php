@@ -11,6 +11,7 @@ use App\Models\StudentFeeLedgerEntry;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Attendance\ProgramHoursStayedReader;
+use App\Services\Finance\HourlyExtendedFeeCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
