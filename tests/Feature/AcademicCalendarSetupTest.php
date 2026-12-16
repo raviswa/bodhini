@@ -108,8 +108,9 @@ class AcademicCalendarSetupTest extends TestCase
         $draft->refresh();
         $this->assertSame('2026-06-01', $draft->starts_on->toDateString());
         $this->assertSame('2027-03-31', $draft->ends_on->toDateString());
-        $this->assertSame('2026-09-30', $draft->topLevelPeriods()->orderBy('position')->first()->ends_on->toDateString());
-        $this->assertSame('2027-03-31', $draft->topLevelPeriods()->orderByDesc('position')->first()->ends_on->toDateString());
+        // hasMany already orders by position asc; reorder before asking for last.
+        $this->assertSame('2026-09-30', $draft->topLevelPeriods()->reorder()->orderBy('position')->first()->ends_on->toDateString());
+        $this->assertSame('2027-03-31', $draft->topLevelPeriods()->reorder()->orderByDesc('position')->first()->ends_on->toDateString());
     }
 
     public function test_a_published_year_still_blocks_a_second_calendar_on_the_same_days(): void
@@ -140,6 +141,36 @@ class AcademicCalendarSetupTest extends TestCase
             ->assertSee('11 Jun 2027');
 
         $this->assertSame(1, AcademicYear::query()->where('school_id', $school->id)->whereNotNull('starts_on')->count());
+    }
+
+    public function test_create_screen_opens_the_overlapping_draft_instead_of_starting_blank(): void
+    {
+        Carbon::setTestNow('2026-12-16');
+
+        try {
+            $school = $this->workingSchool();
+            $this->authorized_user(['create academic year', 'update academic year'], $school);
+            $draft = AcademicYear::factory()->create([
+                'school_id' => $school->id,
+                'status' => AcademicPeriodStatus::Draft,
+                'start_year' => 2026,
+                'stop_year' => 2027,
+                'starts_on' => '2026-06-01',
+                'ends_on' => '2027-03-31',
+            ]);
+
+            Livewire::test(AcademicCalendarForm::class)
+                ->assertSet('academicYear.id', $draft->id)
+                ->assertSet('startsOn', '2026-06-01')
+                ->assertSet('endsOn', '2027-03-31')
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertRedirect();
+
+            $this->assertSame(1, AcademicYear::query()->where('school_id', $school->id)->whereNotNull('starts_on')->count());
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_calendar_creation_rejects_overlapping_reporting_periods(): void

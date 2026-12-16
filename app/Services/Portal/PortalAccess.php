@@ -9,6 +9,7 @@ use App\Models\ParentRecord;
 use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\User;
+use App\Services\Modules\ModuleRegistry;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as SupportCollection;
 
@@ -27,6 +28,16 @@ class PortalAccess
         'attendance' => Feature::Attendance,
         'calendar' => Feature::Events,
         'programmes' => Feature::Programmes,
+    ];
+
+    /**
+     * Portal areas that also need a registry module on the campus.
+     *
+     * @var array<string, string>
+     */
+    public const AREA_MODULES = [
+        'results' => 'portal_results',
+        'timetable' => 'timetables',
     ];
 
     /**
@@ -108,7 +119,25 @@ class PortalAccess
             return false;
         }
 
-        return (bool) features()->config(Feature::Portal, $area->value, true, $schoolId);
+        if (!features()->config(Feature::Portal, $area->value, true, $schoolId)) {
+            return false;
+        }
+
+        $moduleKey = self::AREA_MODULES[$area->value] ?? null;
+
+        if ($moduleKey === null) {
+            return true;
+        }
+
+        $school = $schoolId !== null
+            ? School::query()->find($schoolId)
+            : current_school();
+
+        if ($school === null || !app(ModuleRegistry::class)->has($moduleKey)) {
+            return false;
+        }
+
+        return app(ModuleRegistry::class)->enabled($moduleKey, $school);
     }
 
     /**

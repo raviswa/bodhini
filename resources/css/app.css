@@ -26,8 +26,9 @@
 /* Warm Sunrise, painted over April's palette. The package stylesheet is left
    as it shipped. --primary is the teal button fill and --primary-foreground
    is the white label on that fill. --brand-ink is the teal that has to be
-   read on the page, because the white label would disappear there. */
-:root {
+   read on the page, because the white label would disappear there.
+   Use html:root so these win after April's :root in the Vite/Tailwind build. */
+html:root {
     --background: 36 100% 98%;
     --foreground: 210 24% 16%;
     --card: 0 0% 100%;
@@ -63,7 +64,7 @@
     --chart-5: hsl(210 24% 16%);
 }
 
-.dark {
+html.dark {
     --background: 30 12% 8%;
     --foreground: 36 40% 94%;
     --card: 30 10% 11%;

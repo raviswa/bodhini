@@ -174,6 +174,31 @@ class InstructionalModelTest extends TestCase
         $this->assertFalse(app(SetInstructionalModel::class)->isFutureCycle($academicYear));
     }
 
+    public function test_a_draft_cycle_can_still_be_answered_after_its_first_day(): void
+    {
+        $this->authorized_user(['manage school settings']);
+        $academicYear = $this->futureCycle();
+        $academicYear->forceFill([
+            'status' => AcademicPeriodStatus::Draft,
+            'starts_on' => now()->subMonths(6)->toDateString(),
+            'ends_on' => now()->addMonths(3)->toDateString(),
+        ])->save();
+
+        $this->assertTrue(app(SetInstructionalModel::class)->isFutureCycle($academicYear));
+
+        $this->teachingSetup($academicYear)
+            ->assertSee('Save teaching setup', false)
+            ->set('model', 'hybrid')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('instructional_model_settings', [
+            'academic_year_id' => $academicYear->id,
+            'model' => InstructionalModel::Hybrid->value,
+        ]);
+    }
+
     public function test_a_change_is_written_to_the_audit_log(): void
     {
         $actor = $this->authorized_user(['manage school settings']);

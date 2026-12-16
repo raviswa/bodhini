@@ -64,6 +64,16 @@ class School extends Model
     }
 
     /**
+     * Get campus-specific offering overrides (empty means inherit the organization).
+     *
+     * @return HasMany<CampusOfferingOverride, $this>
+     */
+    public function offeringOverrides(): HasMany
+    {
+        return $this->hasMany(CampusOfferingOverride::class);
+    }
+
+    /**
      * Get the legal operating entity this campus belongs to.
      *
      * @return BelongsTo<OperatingEntity, $this>

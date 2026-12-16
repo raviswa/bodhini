@@ -29,6 +29,7 @@ class PortalRequest extends Model
         'status',
         'subject',
         'message',
+        'proposed_changes',
         'response',
         'answered_by',
         'answered_at',
@@ -50,6 +51,7 @@ class PortalRequest extends Model
     protected $casts = [
         'type' => PortalRequestType::class,
         'status' => PortalRequestStatus::class,
+        'proposed_changes' => 'array',
         'answered_at' => 'datetime',
     ];
 

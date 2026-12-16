@@ -22,6 +22,7 @@ class ProcessAutom8WebhookEnvelope
         private RecordAutom8AdmissionLead $recordLead,
         private RecordAutom8StudentLeaveRequest $recordLeave,
         private RecordGuardianMarketingConsent $recordConsent,
+        private RecordAutom8HandoffRequest $recordHandoff,
     ) {}
 
     public function process(Autom8WebhookEvent $webhook): void
@@ -58,7 +59,7 @@ class ProcessAutom8WebhookEnvelope
             'message.status' => $this->handleMessageStatus($channel, $data),
             'consent.opt_in' => $this->handleConsentOptIn($organization, $data),
             'consent.opt_out' => $this->handleConsentOptOut($organization, $data),
-            'handoff.requested' => null,
+            'handoff.requested' => $this->handleHandoff($organization, $campusKey, $webhook, $data),
             default => null,
         };
 
@@ -129,6 +130,8 @@ class ProcessAutom8WebhookEnvelope
             'contact_phone' => (string) ($data['phone'] ?? ''),
             'contact_name' => (string) ($data['name'] ?? 'Prospect'),
             'notes' => $data['note'] ?? null,
+            'intent' => $data['intent'] ?? null,
+            'visit_at' => $data['visit_at'] ?? null,
         ]);
     }
 
@@ -172,6 +175,43 @@ class ProcessAutom8WebhookEnvelope
     /**
      * @param  array<string, mixed>  $data
      */
+    private function handleHandoff(
+        Organization $organization,
+        string $campusKey,
+        Autom8WebhookEvent $webhook,
+        array $data,
+    ): void {
+        $school = $this->campusResolver->schoolForCampusKey($organization, $campusKey);
+
+        if ($school === null) {
+            throw new InvalidArgumentException('campus_not_found');
+        }
+
+        $phone = (string) ($data['phone'] ?? $data['guardian_phone'] ?? '');
+
+        if ($phone === '') {
+            throw new InvalidArgumentException('handoff_phone_missing');
+        }
+
+        $childId = (string) ($data['child_id'] ?? '');
+        $enrollment = $childId === ''
+            ? null
+            : StudentRecord::query()
+                ->where('public_id', $childId)
+                ->where('school_id', $school->id)
+                ->first();
+
+        $this->recordHandoff->record(
+            $school,
+            $organization,
+            $webhook->autom8_event_id,
+            $phone,
+            isset($data['reason']) ? (string) $data['reason'] : null,
+            isset($data['session_id']) ? (string) $data['session_id'] : null,
+            $enrollment,
+        );
+    }
+
     /**
      * @param  array<string, mixed>  $data
      */

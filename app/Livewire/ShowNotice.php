@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\Notice\BroadcastNoticeToWhatsapp;
 use App\Actions\Notice\PublishNotice;
 use App\Enums\NoticeAudienceScope;
 use App\Exceptions\InvalidValueException;
@@ -11,6 +12,7 @@ use App\Models\AcademicLevel;
 use App\Models\CourseOffering;
 use App\Models\Notice;
 use App\Services\Notice\NoticeContentSanitizer;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -32,11 +34,29 @@ class ShowNotice extends Component
         }
     }
 
+    public function broadcastToWhatsapp(BroadcastNoticeToWhatsapp $broadcast): void
+    {
+        $this->authorize('update', $this->notice);
+        abort_unless(auth()->user()?->can('send whatsapp broadcasts'), 403);
+
+        try {
+            $result = $broadcast->broadcast($this->notice, auth()->user());
+            $this->notify("Notice queued on WhatsApp for {$result['queued']} ".Str::plural('guardian', $result['queued']).'.');
+        } catch (InvalidValueException $exception) {
+            $this->addError('notice', $exception->getMessage());
+        }
+    }
+
     public function render(NoticeContentSanitizer $contentSanitizer): View
     {
+        $user = auth()->user();
+
         return view('livewire.show-notice', [
             'content' => $contentSanitizer->sanitize((string) $this->notice->content),
-            'audience' => auth()->user()?->can('update', $this->notice) ? $this->audienceSummary() : null,
+            'audience' => $user?->can('update', $this->notice) ? $this->audienceSummary() : null,
+            'canBroadcastToWhatsapp' => $this->notice->isPublished()
+                && $user?->can('update', $this->notice)
+                && $user->can('send whatsapp broadcasts'),
         ]);
     }
 

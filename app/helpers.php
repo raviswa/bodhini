@@ -10,6 +10,8 @@ use App\Models\School;
 use App\Services\Academic\AcademicPeriodContext;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
+use App\Services\Modules\EffectiveOfferings;
+use App\Services\Modules\ModuleRegistry;
 use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
 use Brick\Math\RoundingMode;
@@ -133,6 +135,26 @@ if (!function_exists('features')) {
     function features(): FeatureManager
     {
         return app(FeatureManager::class);
+    }
+}
+
+if (!function_exists('effective_offerings')) {
+    /**
+     * Get the service that resolves organization and campus offerings.
+     */
+    function effective_offerings(): EffectiveOfferings
+    {
+        return app(EffectiveOfferings::class);
+    }
+}
+
+if (!function_exists('modules')) {
+    /**
+     * Get the offerings-driven module registry.
+     */
+    function modules(): ModuleRegistry
+    {
+        return app(ModuleRegistry::class);
     }
 }
 

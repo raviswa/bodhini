@@ -56,7 +56,54 @@ class AcademicCalendarForm extends Component
         }
 
         [$this->startsOn, $this->endsOn] = $this->defaultAcademicYearDates();
+
+        // Creating again while a draft already covers these days should open
+        // that draft, not fight it with an overlap error on save.
+        $draft = $this->overlappingDraft(
+            Carbon::parse($this->startsOn),
+            Carbon::parse($this->endsOn),
+        );
+
+        if ($draft !== null) {
+            $this->academicYear = $draft;
+            $this->startsOn = $draft->starts_on?->toDateString() ?? $this->startsOn;
+            $this->endsOn = $draft->ends_on?->toDateString() ?? $this->endsOn;
+            $this->periods = $draft->topLevelPeriods()->reorder()->orderBy('position')->orderBy('id')->get()
+                ->map(fn ($period): array => [
+                    'id' => $period->id,
+                    'name' => $period->displayName,
+                    'type' => $period->type->value,
+                    'starts_on' => $period->starts_on?->toDateString() ?? '',
+                    'ends_on' => $period->ends_on?->toDateString() ?? '',
+                ])->all();
+            $this->structure = $this->periods === [] ? 'three_terms' : 'custom';
+
+            if ($this->periods === []) {
+                $this->generatePeriods();
+            }
+
+            return;
+        }
+
         $this->generatePeriods();
+    }
+
+    private function overlappingDraft(Carbon $startsOn, Carbon $endsOn): ?AcademicYear
+    {
+        $school = school_context()->school();
+
+        if ($school === null) {
+            return null;
+        }
+
+        return $school->academicYears()
+            ->where('status', AcademicPeriodStatus::Draft)
+            ->whereNotNull('starts_on')
+            ->whereNotNull('ends_on')
+            ->whereDate('starts_on', '<=', $endsOn->toDateString())
+            ->whereDate('ends_on', '>=', $startsOn->toDateString())
+            ->orderBy('starts_on')
+            ->first();
     }
 
     /**

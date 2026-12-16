@@ -29,6 +29,10 @@
 
         <x-school-setup-checklist :checklist="$setupChecklist" />
 
+        @can('manage platform')
+            <livewire:toggle-module-support-override />
+        @endcan
+
         <section aria-labelledby="day-to-day-heading" class="flex flex-col gap-3">
             <h2 id="day-to-day-heading" class="text-lg font-semibold">Day to day</h2>
             <ul class="grid gap-x-6 sm:grid-cols-2">

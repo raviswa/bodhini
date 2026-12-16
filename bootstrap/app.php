@@ -4,6 +4,8 @@ use App\Exceptions\ApplicationException;
 use App\Http\Middleware\EnforceTenantHost;
 use App\Http\Middleware\EnsureApplicationInstalled;
 use App\Http\Middleware\EnsureFeatureIsEnabled;
+use App\Http\Middleware\EnsureModuleIsEnabled;
+use App\Http\Middleware\EnsureParentApiToken;
 use App\Http\Middleware\EnsureTenantIsOperable;
 use App\Http\Middleware\ResolveDomainContext;
 use App\Http\Middleware\SendSecurityHeaders;
@@ -51,8 +53,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 EnsureApplicationInstalled::class,
             ])
             ->alias([
-                'parent.api' => \App\Http\Middleware\EnsureParentApiToken::class,
+                'parent.api' => EnsureParentApiToken::class,
                 'feature' => EnsureFeatureIsEnabled::class,
+                'module' => EnsureModuleIsEnabled::class,
                 'role' => RoleMiddleware::class,
                 'permission' => PermissionMiddleware::class,
                 'role_or_permission' => RoleOrPermissionMiddleware::class,

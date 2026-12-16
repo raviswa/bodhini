@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Campus or programme attendance behaviour for scans and registers.
+ *
+ * @property PickupVerificationMode $pickup_verification
  */
 class AttendanceSetting extends Model
 {

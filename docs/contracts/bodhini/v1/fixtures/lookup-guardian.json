@@ -17,7 +17,21 @@
       {
         "child_id": "01ARZ3NDEKTSV4RRFFQ69G5FB8",
         "first_name": "Ira",
-        "programme_types": ["preschool", "enrichment"]
+        "programme_types": ["preschool", "enrichment"],
+        "menu_capabilities": [
+          "dues",
+          "receipts",
+          "report_absence",
+          "faq",
+          "talk_to_school",
+          "tour_booking",
+          "announcements",
+          "edit_child_details",
+          "pay_dues",
+          "update_health",
+          "manage_pickups",
+          "refer_friend"
+        ]
       }
     ]
   }

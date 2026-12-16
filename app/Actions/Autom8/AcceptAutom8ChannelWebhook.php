@@ -19,6 +19,7 @@ class AcceptAutom8ChannelWebhook
 
         return DB::transaction(function () use ($channel, $envelope, $eventId, $eventType): Autom8WebhookEvent {
             $existing = Autom8WebhookEvent::query()
+                ->where('tenant_whatsapp_channel_id', $channel->id)
                 ->where('autom8_event_id', $eventId)
                 ->first();
 

@@ -11,7 +11,7 @@
         @can('scan attendance')
             <p class="text-sm text-muted-foreground">
                 Open the mobile scanner PWA:
-                <a href="{{ route('scanner.app') }}" class="font-medium text-primary underline" target="_blank" rel="noopener">Scanner app</a>
+                <a href="{{ route('scanner.app') }}" class="font-medium text-primary-foreground underline" target="_blank" rel="noopener">Scanner app</a>
                 (add to home screen after opening).
             </p>
         @endcan

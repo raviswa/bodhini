@@ -89,6 +89,15 @@ Route::get('/c/{token}', [CredentialLandingController::class, 'show'])
 
 Route::get('/v1/app', ParentPwaController::class)->name('parent.app');
 
+Route::middleware(['signed', 'throttle:30,1'])->prefix('v1/links')->group(function (): void {
+    Route::get('receipts/{receipt}/pdf', ['App\Http\Controllers\ParentDeepLinkController', 'receiptPdf'])
+        ->name('parent.links.receipt-pdf');
+    Route::get('children/{studentRecord}/edit', ['App\Http\Controllers\ParentDeepLinkController', 'childEditForm'])
+        ->name('parent.links.child-edit');
+    Route::post('children/{studentRecord}/edit', ['App\Http\Controllers\ParentChildEditLinkController', 'store'])
+        ->name('parent.links.child-edit.store');
+});
+
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
@@ -149,24 +158,30 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
     // Operational routes require a working school, including for platform administrators.
     Route::middleware(['App\Http\Middleware\RequireActiveSchool'])->group(function () {
-        Route::resource('grading-scales', GradingScaleController::class)
-            ->parameters(['grading-scales' => 'gradingScale'])
-            ->only(['index']);
+        Route::middleware(['module:grading_scales'])->group(function (): void {
+            Route::resource('grading-scales', GradingScaleController::class)
+                ->parameters(['grading-scales' => 'gradingScale'])
+                ->only(['index']);
+        });
 
         Route::get('/', function () {
             return view('dashboard');
         })->name('dashboard')->withoutMiddleware(['App\Http\Middleware\PreventGraduatedStudent']);
 
-        Route::resource('academic-levels', AcademicLevelController::class)
-            ->parameters(['academic-levels' => 'academicLevel'])
-            ->only(['index', 'create', 'show', 'edit']);
+        Route::middleware(['module:classes'])->group(function (): void {
+            Route::resource('academic-levels', AcademicLevelController::class)
+                ->parameters(['academic-levels' => 'academicLevel'])
+                ->only(['index', 'create', 'show', 'edit']);
+        });
 
         // Register the literal path before the resource wildcard.
-        Route::get('academic-cycle-sections/roll-forward', [AcademicCycleSectionController::class, 'rollForwardForm'])
-            ->name('academic-cycle-sections.roll-forward.show');
-        Route::resource('academic-cycle-sections', AcademicCycleSectionController::class)
-            ->parameters(['academic-cycle-sections' => 'academicCycleSection'])
-            ->only(['index', 'create', 'show', 'edit']);
+        Route::middleware(['module:sections'])->group(function (): void {
+            Route::get('academic-cycle-sections/roll-forward', [AcademicCycleSectionController::class, 'rollForwardForm'])
+                ->name('academic-cycle-sections.roll-forward.show');
+            Route::resource('academic-cycle-sections', AcademicCycleSectionController::class)
+                ->parameters(['academic-cycle-sections' => 'academicCycleSection'])
+                ->only(['index', 'create', 'show', 'edit']);
+        });
 
         Route::get('admissions/enquiries', [AdmissionEnquiryController::class, 'index'])->name('admissions.enquiries.index');
         Route::get('admissions/waitlist', [AdmissionWaitlistController::class, 'index'])->name('admissions.waitlist.index');
@@ -179,13 +194,21 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         Route::get('reports', ['App\Http\Controllers\ReportController', 'index'])->name('reports.index');
 
         Route::middleware(['feature:attendance'])->group(function () {
-            Route::get('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'index'])->name('attendance.register');
-            Route::post('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'store'])->name('attendance.register.store');
-            Route::get('attendance/preschool', [ProgramAttendanceController::class, 'preschool'])->name('attendance.preschool');
-            Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
+            Route::middleware(['module:attendance_legacy_register'])->group(function (): void {
+                Route::get('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'index'])->name('attendance.register');
+                Route::post('attendance/register', ['App\Http\Controllers\AttendanceRegisterController', 'store'])->name('attendance.register.store');
+            });
+            Route::middleware(['module:attendance_day'])->group(function (): void {
+                Route::get('attendance/preschool', [ProgramAttendanceController::class, 'preschool'])->name('attendance.preschool');
+            });
+            Route::middleware(['module:attendance_enrichment'])->group(function (): void {
+                Route::get('attendance/programmes', [ProgramAttendanceController::class, 'programmes'])->name('attendance.programmes');
+            });
             Route::get('attendance/staff-qr', fn () => view('pages.attendance.staff-qr'))->name('attendance.staff-qr');
-            Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
-            Route::get('scanner/app', ScannerPwaController::class)->name('scanner.app');
+            Route::middleware(['module:scanner'])->group(function (): void {
+                Route::get('scanner-devices', [ScannerDeviceController::class, 'index'])->name('scanner-devices.index');
+                Route::get('scanner/app', ScannerPwaController::class)->name('scanner.app');
+            });
         });
 
         Route::get('student-fee-receipts/{receipt}/pdf', [StudentFeeReceiptController::class, 'pdf'])
@@ -201,9 +224,11 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
         // Support plans span periods. Health records require separate access from student profiles.
         Route::middleware(['feature:wellbeing'])->group(function () {
-            Route::get('support-plans', ['App\Http\Controllers\SupportPlanController', 'index'])->name('support-plans.index');
-            Route::get('support-plans/create', ['App\Http\Controllers\SupportPlanController', 'create'])->name('support-plans.create');
-            Route::get('support-plans/{supportPlan}', ['App\Http\Controllers\SupportPlanController', 'show'])->name('support-plans.show');
+            Route::middleware(['module:support_plans'])->group(function (): void {
+                Route::get('support-plans', ['App\Http\Controllers\SupportPlanController', 'index'])->name('support-plans.index');
+                Route::get('support-plans/create', ['App\Http\Controllers\SupportPlanController', 'create'])->name('support-plans.create');
+                Route::get('support-plans/{supportPlan}', ['App\Http\Controllers\SupportPlanController', 'show'])->name('support-plans.show');
+            });
 
             Route::get('health-records', ['App\Http\Controllers\StudentHealthRecordController', 'index'])->name('health-records.index');
             Route::get('health-records/{studentRecord}', ['App\Http\Controllers\StudentHealthRecordController', 'edit'])->name('health-records.edit');
@@ -218,10 +243,17 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::get('staff-leave', ['App\Http\Controllers\StaffLeaveRequestController', 'index'])->name('staff-leave.index');
         });
 
+        // Parent WhatsApp menu staff tools: each page checks its own permission.
+        Route::get('guardian-leave', ['App\Http\Controllers\GuardianLeaveController', 'index'])->name('guardian-leave.index');
+        Route::get('whatsapp-handoffs', ['App\Http\Controllers\WhatsappHandoffController', 'index'])->name('whatsapp-handoffs.index');
+        Route::get('whatsapp-knowledge-base', ['App\Http\Controllers\CampusKnowledgeBaseController', 'edit'])->name('whatsapp-knowledge-base.edit');
+
         // Both participating schools can read sharing requests; policies scope access.
-        Route::get('data-sharing-requests', ['App\Http\Controllers\DataSharingRequestController', 'index'])->name('data-sharing-requests.index');
-        Route::get('data-sharing-requests/create', ['App\Http\Controllers\DataSharingRequestController', 'create'])->name('data-sharing-requests.create');
-        Route::get('data-sharing-requests/{dataSharingRequest}', ['App\Http\Controllers\DataSharingRequestController', 'show'])->name('data-sharing-requests.show');
+        Route::middleware(['module:record_sharing'])->group(function (): void {
+            Route::get('data-sharing-requests', ['App\Http\Controllers\DataSharingRequestController', 'index'])->name('data-sharing-requests.index');
+            Route::get('data-sharing-requests/create', ['App\Http\Controllers\DataSharingRequestController', 'create'])->name('data-sharing-requests.create');
+            Route::get('data-sharing-requests/{dataSharingRequest}', ['App\Http\Controllers\DataSharingRequestController', 'show'])->name('data-sharing-requests.show');
+        });
 
         // Keep the staff inbox available after the family portal closes.
         Route::get('portal-requests', ['App\Http\Controllers\PortalRequestController', 'inbox'])->name('portal-requests.index');
@@ -234,11 +266,13 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         });
 
         // Cohorts and programmes can span academic periods.
-        Route::get('cohorts', ['App\Http\Controllers\CohortController', 'index'])->name('cohorts.index');
-        Route::get('cohorts/create', ['App\Http\Controllers\CohortController', 'create'])->name('cohorts.create');
-        Route::get('cohorts/{cohort}', ['App\Http\Controllers\CohortController', 'show'])->name('cohorts.show');
+        Route::middleware(['module:groups'])->group(function (): void {
+            Route::get('cohorts', ['App\Http\Controllers\CohortController', 'index'])->name('cohorts.index');
+            Route::get('cohorts/create', ['App\Http\Controllers\CohortController', 'create'])->name('cohorts.create');
+            Route::get('cohorts/{cohort}', ['App\Http\Controllers\CohortController', 'show'])->name('cohorts.show');
+        });
 
-        Route::middleware(['feature:programmes'])->group(function (): void {
+        Route::middleware(['feature:programmes', 'module:programmes'])->group(function (): void {
             Route::get('programs', ['App\Http\Controllers\ProgramController', 'index'])->name('programs.index');
             Route::get('programs/create', ['App\Http\Controllers\ProgramController', 'create'])->name('programs.create');
             Route::get('programs/{program}', ['App\Http\Controllers\ProgramController', 'show'])->name('programs.show');
@@ -256,22 +290,30 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         Route::post('id-cards/issue-and-print', [IdCardController::class, 'issueAndPrint'])->name('id-cards.issue-and-print');
 
         // Exam planning selects its own calendar, including draft years.
-        Route::post('exams/{exam}/set--active-status', ['App\Http\Controllers\ExamController', 'setExamActiveStatus'])->name('exams.set-active-status');
-        Route::resource('exams', ExamController::class)->except(['show', 'store', 'update', 'destroy']);
+        Route::middleware(['module:exams'])->group(function (): void {
+            Route::post('exams/{exam}/set--active-status', ['App\Http\Controllers\ExamController', 'setExamActiveStatus'])->name('exams.set-active-status');
+            Route::resource('exams', ExamController::class)->except(['show', 'store', 'update', 'destroy']);
+        });
 
         Route::middleware(['App\Http\Middleware\EnsureAcademicYearIsSet', 'App\Http\Middleware\CreateCurrentAcademicYearRecord'])->group(function () {
-            Route::get('gradebooks', [GradebookController::class, 'index'])
-                ->middleware('App\Http\Middleware\EnsureAcademicPeriodIsSet')
-                ->name('gradebooks.index');
-            Route::get('course-offerings/bulk-create', [CourseOfferingController::class, 'bulkCreate'])->name('course-offerings.bulk-create');
-            Route::get('course-offerings/bulk-create/form', [CourseOfferingController::class, 'bulkCreateForm'])->name('course-offerings.bulk-create.form');
-            Route::get('course-offerings/roll-forward', [CourseOfferingController::class, 'rollForwardForm'])->name('course-offerings.roll-forward.show');
-            Route::resource('course-offerings', CourseOfferingController::class)
-                ->only(['index', 'create', 'edit'])
-                ->parameters(['course-offerings' => 'courseOffering']);
-            Route::get('course-offerings/{courseOffering}/gradebook', [GradebookController::class, 'show'])->name('course-offerings.gradebook.show');
+            Route::middleware(['module:gradebooks'])->group(function (): void {
+                Route::get('gradebooks', [GradebookController::class, 'index'])
+                    ->middleware('App\Http\Middleware\EnsureAcademicPeriodIsSet')
+                    ->name('gradebooks.index');
+                Route::get('course-offerings/{courseOffering}/gradebook', [GradebookController::class, 'show'])->name('course-offerings.gradebook.show');
+            });
+            Route::middleware(['module:subjects'])->group(function (): void {
+                Route::get('course-offerings/bulk-create', [CourseOfferingController::class, 'bulkCreate'])->name('course-offerings.bulk-create');
+                Route::get('course-offerings/bulk-create/form', [CourseOfferingController::class, 'bulkCreateForm'])->name('course-offerings.bulk-create.form');
+                Route::get('course-offerings/roll-forward', [CourseOfferingController::class, 'rollForwardForm'])->name('course-offerings.roll-forward.show');
+                Route::resource('course-offerings', CourseOfferingController::class)
+                    ->only(['index', 'create', 'edit'])
+                    ->parameters(['course-offerings' => 'courseOffering']);
+            });
 
-            Route::get('students/campus-moves', ['App\Http\Controllers\CampusMoveRequestController', 'index'])->name('campus-moves.index');
+            Route::middleware(['module:campus_moves'])->group(function (): void {
+                Route::get('students/campus-moves', ['App\Http\Controllers\CampusMoveRequestController', 'index'])->name('campus-moves.index');
+            });
 
             Route::get('academic-periods', [AcademicPeriodController::class, 'index'])->name('academic-periods.index');
             Route::get('academic-periods/create', [AcademicPeriodController::class, 'create'])->name('academic-periods.create');
@@ -295,12 +337,14 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
                 Route::get('facilities', [FacilityController::class, 'index'])->name('facilities.index');
 
-                Route::get('timetables/week', [TimetableController::class, 'week'])->name('timetables.week');
-                Route::resource('timetables', TimetableController::class)->except(['store', 'update']);
-                Route::resource('custom-timetable-items', CustomTimetableItemController::class)->except(['store', 'update', 'destroy']);
+                Route::middleware(['module:timetables'])->group(function (): void {
+                    Route::get('timetables/week', [TimetableController::class, 'week'])->name('timetables.week');
+                    Route::resource('timetables', TimetableController::class)->except(['store', 'update']);
+                    Route::resource('custom-timetable-items', CustomTimetableItemController::class)->except(['store', 'update', 'destroy']);
 
-                Route::get('timetables/{timetable}/manage', ['App\Http\Controllers\TimetableController', 'manage'])->name('timetables.manage');
-                Route::get('timetables/{timetable}/print', ['App\Http\Controllers\TimetableController', 'print'])->name('timetables.print');
+                    Route::get('timetables/{timetable}/manage', ['App\Http\Controllers\TimetableController', 'manage'])->name('timetables.manage');
+                    Route::get('timetables/{timetable}/print', ['App\Http\Controllers\TimetableController', 'print'])->name('timetables.print');
+                });
 
             });
         });
@@ -321,7 +365,9 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         Route::resource('academic-years', AcademicYearController::class)->except(['store', 'update']);
         Route::get('academic-years/{academic_year}/instructional-model', ['App\Http\Controllers\InstructionalModelController', 'edit'])->name('academic-years.instructional-model.edit');
 
-        Route::resource('subjects', SubjectController::class)->except(['store', 'update', 'destroy']);
+        Route::middleware(['module:subjects'])->group(function (): void {
+            Route::resource('subjects', SubjectController::class)->except(['store', 'update', 'destroy']);
+        });
 
         Route::resource('notices', NoticeController::class)->only(['index', 'create', 'show']);
     });

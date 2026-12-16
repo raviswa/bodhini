@@ -28,6 +28,7 @@ class ProgramParticipation extends Model
         'program_batch_id',
         'student_record_id',
         'status',
+        'is_primary',
         'starts_on',
         'ends_on',
         'schedule',
@@ -43,6 +44,7 @@ class ProgramParticipation extends Model
      */
     protected $attributes = [
         'status' => ParticipationStatus::Requested->value,
+        'is_primary' => false,
     ];
 
     /**
@@ -50,6 +52,7 @@ class ProgramParticipation extends Model
      */
     protected $casts = [
         'status' => ParticipationStatus::class,
+        'is_primary' => 'boolean',
         'starts_on' => 'date',
         'ends_on' => 'date',
     ];

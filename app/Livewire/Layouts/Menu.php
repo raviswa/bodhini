@@ -126,6 +126,7 @@ class Menu extends Component
                 'text' => school_terms('class_level', 'Class'),
                 'route' => 'academic-levels.index',
                 'can' => 'read class',
+                'module' => 'classes',
             ],
             [
                 'type' => 'menu-item',
@@ -133,6 +134,7 @@ class Menu extends Component
                 'text' => school_terms('section', 'Section'),
                 'route' => 'academic-cycle-sections.index',
                 'can' => 'read section',
+                'module' => 'sections',
             ],
             ['header' => 'People'],
             [
@@ -141,6 +143,7 @@ class Menu extends Component
                 'icon' => 'user',
                 'route' => 'students.index',
                 'visible' => !$user->isPortalOnly() && $user->can('read student'),
+                'module' => 'learners',
             ],
             [
                 'type' => 'menu-item',
@@ -158,10 +161,32 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
+                'text' => 'Guardian leave',
+                'icon' => 'calendar-x',
+                'route' => 'guardian-leave.index',
+                'can' => 'manage guardian leave',
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'WhatsApp handoffs',
+                'icon' => 'message-circle',
+                'route' => 'whatsapp-handoffs.index',
+                'can' => 'manage whatsapp handoffs',
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'WhatsApp FAQ',
+                'icon' => 'book-open',
+                'route' => 'whatsapp-knowledge-base.edit',
+                'can' => 'manage whatsapp knowledge base',
+            ],
+            [
+                'type' => 'menu-item',
                 'text' => 'Record sharing',
                 'icon' => 'share-2',
                 'route' => 'data-sharing-requests.index',
                 'visible' => $user->can('viewAny', DataSharingRequest::class),
+                'module' => 'record_sharing',
             ],
             [
                 'type' => 'menu-item',
@@ -169,6 +194,7 @@ class Menu extends Component
                 'icon' => 'building-2',
                 'route' => 'campus-moves.index',
                 'visible' => $user->can('viewAny', CampusMoveRequest::class),
+                'module' => 'campus_moves',
             ],
             [
                 'type' => 'menu-item',
@@ -190,6 +216,7 @@ class Menu extends Component
                 'icon' => 'users-round',
                 'route' => 'cohorts.index',
                 'can' => 'read cohort',
+                'module' => 'groups',
             ],
             [
                 'type' => 'menu-item',
@@ -198,6 +225,7 @@ class Menu extends Component
                 'route' => 'programs.index',
                 'can' => 'read program',
                 'visible' => feature_enabled(Feature::Programmes) && $user->can('read program'),
+                'module' => 'programmes',
             ],
             [
                 'type' => 'menu-item',
@@ -220,6 +248,7 @@ class Menu extends Component
                 'icon' => 'lightbulb',
                 'route' => 'subjects.index',
                 'can' => 'read subject',
+                'module' => 'subjects',
             ],
             [
                 'type' => 'menu-item',
@@ -227,6 +256,7 @@ class Menu extends Component
                 'icon' => 'book-marked',
                 'route' => 'course-offerings.index',
                 'can' => 'read subject',
+                'module' => 'subjects',
             ],
             [
                 'type' => 'menu-item',
@@ -234,6 +264,7 @@ class Menu extends Component
                 'icon' => 'list-checks',
                 'route' => 'timetables.index',
                 'visible' => !$user->isParentPortalOnly() && $user->can('read timetable'),
+                'module' => 'timetables',
             ],
             [
                 'type' => 'menu-item',
@@ -241,6 +272,7 @@ class Menu extends Component
                 'icon' => 'clipboard-check',
                 'route' => 'attendance.register',
                 'visible' => feature_enabled(Feature::Attendance) && !$user->isParentPortalOnly() && $user->can('read attendance'),
+                'module' => 'attendance_legacy_register',
             ],
             [
                 'type' => 'menu-item',
@@ -251,6 +283,7 @@ class Menu extends Component
                     && app(ProgrammeTypeAvailability::class)->dayProgrammesVisible()
                     && !$user->isParentPortalOnly()
                     && $user->can('read attendance'),
+                'module' => 'attendance_day',
             ],
             [
                 'type' => 'menu-item',
@@ -261,6 +294,7 @@ class Menu extends Component
                     && app(ProgrammeTypeAvailability::class)->enrichmentProgrammesVisible()
                     && !$user->isParentPortalOnly()
                     && $user->can('read attendance'),
+                'module' => 'attendance_enrichment',
             ],
             [
                 'type' => 'menu-item',
@@ -270,6 +304,7 @@ class Menu extends Component
                 'visible' => feature_enabled(Feature::Attendance)
                     && !$user->isParentPortalOnly()
                     && ($user->can('scan attendance') || $user->can('manage attendance settings')),
+                'module' => 'scanner',
             ],
             [
                 'type' => 'menu-item',
@@ -279,6 +314,7 @@ class Menu extends Component
                 'visible' => feature_enabled(Feature::Attendance)
                     && !$user->isParentPortalOnly()
                     && $user->can('scan attendance'),
+                'module' => 'scanner',
             ],
             ['header' => 'Assessment'],
             [
@@ -287,6 +323,7 @@ class Menu extends Component
                 'icon' => 'clipboard-pen-line',
                 'route' => 'gradebooks.index',
                 'visible' => $user->can('menu-gradebook') && $user->can('read gradebook'),
+                'module' => 'gradebooks',
             ],
             [
                 'type' => 'menu-item',
@@ -294,6 +331,7 @@ class Menu extends Component
                 'icon' => 'calendar-days',
                 'route' => 'exams.index',
                 'can' => 'read exam',
+                'module' => 'exams',
             ],
             [
                 'type' => 'menu-item',
@@ -301,6 +339,7 @@ class Menu extends Component
                 'icon' => 'graduation-cap',
                 'route' => 'grading-scales.index',
                 'can' => 'manage grading scale',
+                'module' => 'grading_scales',
             ],
             ['header' => 'Operations'],
             [
@@ -350,6 +389,7 @@ class Menu extends Component
                         'icon' => 'heart-handshake',
                         'route' => 'support-plans.index',
                         'visible' => feature_enabled(Feature::Wellbeing) && $user->can('viewAny', SupportPlan::class),
+                        'module' => 'support_plans',
                     ],
                     [
                         'text' => 'Health records',
@@ -607,11 +647,26 @@ class Menu extends Component
                     fn (array $submenu): bool => $submenu['visible'] ?? true,
                 );
 
+            $moduleEnabled = !isset($menuItem['module'])
+                || $this->moduleIsEnabled((string) $menuItem['module']);
+
             $menuItem['visible'] = ($menuItem['visible'] ?? true)
                 && (!isset($menuItem['can']) || auth()->user()->can($menuItem['can']))
+                && $moduleEnabled
                 && $hasVisibleSubmenu;
 
             return $menuItem;
         }, $menu);
+    }
+
+    private function moduleIsEnabled(string $module): bool
+    {
+        $school = current_school();
+
+        if ($school === null || !modules()->has($module)) {
+            return false;
+        }
+
+        return modules()->enabled($module, $school);
     }
 }

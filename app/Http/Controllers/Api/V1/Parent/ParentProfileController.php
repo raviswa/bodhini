@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Parent;
 use App\Http\Controllers\Controller;
 use App\Models\ProgramParticipation;
 use App\Services\ParentApi\GuardianChildAccess;
+use App\Services\ParentApi\ParentMenuCapabilities;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -20,9 +21,12 @@ class ParentProfileController extends Controller
         ]);
     }
 
-    public function children(Request $request, GuardianChildAccess $access): JsonResponse
-    {
-        $children = $access->enrollments($request->user())->map(function ($enrollment): array {
+    public function children(
+        Request $request,
+        GuardianChildAccess $access,
+        ParentMenuCapabilities $menuCapabilities,
+    ): JsonResponse {
+        $children = $access->enrollments($request->user())->map(function ($enrollment) use ($menuCapabilities): array {
             $types = ProgramParticipation::query()
                 ->where('student_record_id', $enrollment->id)
                 ->with('program:id,type')
@@ -35,9 +39,11 @@ class ParentProfileController extends Controller
 
             return [
                 'enrollment_id' => $enrollment->id,
+                'child_public_id' => $enrollment->public_id,
                 'child_name' => $enrollment->user->name,
                 'campus_name' => $enrollment->school->name,
                 'programme_types' => $types,
+                'menu_capabilities' => $menuCapabilities->forEnrollment($enrollment, $types),
             ];
         });
 

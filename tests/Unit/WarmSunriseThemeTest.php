@@ -22,7 +22,7 @@ class WarmSunriseThemeTest extends TestCase
 
     public function test_the_light_portal_uses_cream_surfaces_and_a_teal_fill(): void
     {
-        $light = $this->themeBlock(':root');
+        $light = $this->themeBlock('html:root');
 
         $this->assertStringContainsString('--background: 36 100% 98%;', $light);
         $this->assertStringContainsString('--foreground: 210 24% 16%;', $light);
@@ -37,7 +37,7 @@ class WarmSunriseThemeTest extends TestCase
 
     public function test_the_dark_portal_keeps_white_labels_on_the_teal_fill(): void
     {
-        $dark = $this->themeBlock('.dark');
+        $dark = $this->themeBlock('html.dark');
 
         $this->assertStringContainsString('--background: 30 12% 8%;', $dark);
         $this->assertStringContainsString('--primary: 181 84% 26%;', $dark);

@@ -6,6 +6,8 @@ use App\Enums\AcademicStructureStatus;
 use App\Exceptions\ApplicationException;
 use App\Livewire\Concerns\EditsPersonDetails;
 use App\Models\AcademicCycleSection;
+use App\Models\Program;
+use App\Models\ProgramBatch;
 use App\Models\User;
 use App\Services\Student\StudentService;
 use Illuminate\Support\Facades\Gate;
@@ -17,18 +19,34 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * Admit a learner into an active section of the current year.
+ * Admit a learner into a section (when classes/sections are on) or a
+ * programme batch (enrichment-only campuses).
  */
 class CreateStudentForm extends Component
 {
     use EditsPersonDetails;
     use WithFileUploads;
 
+    #[Locked]
+    public bool $sectionsEnabled = true;
+
     /** @var array<int, array{id: int, label: string}> */
     #[Locked]
     public array $cycleSections = [];
 
+    /** @var array<int, array{id: int, label: string}> */
+    #[Locked]
+    public array $programs = [];
+
+    /** @var array<int, array{id: int, program_id: int, label: string}> */
+    #[Locked]
+    public array $batches = [];
+
     public string $academicCycleSectionId = '';
+
+    public string $programId = '';
+
+    public string $programBatchId = '';
 
     public string $admissionNumber = '';
 
@@ -39,18 +57,51 @@ class CreateStudentForm extends Component
         Gate::authorize('create', [User::class, 'student']);
 
         $this->admissionDate = school_today()->toDateString();
-        $this->cycleSections = AcademicCycleSection::inSchool()
-            ->with('academicLevel')
-            ->where('academic_year_id', current_academic_year_id())
-            ->where('status', AcademicStructureStatus::Active)
-            ->orderBy('position')
+        $school = current_school();
+        $this->sectionsEnabled = $school !== null && modules()->enabled('sections', $school);
+
+        if ($this->sectionsEnabled) {
+            $this->cycleSections = AcademicCycleSection::inSchool()
+                ->with('academicLevel')
+                ->where('academic_year_id', current_academic_year_id())
+                ->where('status', AcademicStructureStatus::Active)
+                ->orderBy('position')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (AcademicCycleSection $cycleSection): array => [
+                    'id' => $cycleSection->id,
+                    'label' => $cycleSection->academicLevel->name.' · '.($cycleSection->label ?? $cycleSection->name),
+                ])
+                ->all();
+
+            return;
+        }
+
+        $this->programs = Program::inSchool()
+            ->active()
             ->orderBy('name')
             ->get()
-            ->map(fn (AcademicCycleSection $cycleSection): array => [
-                'id' => $cycleSection->id,
-                'label' => $cycleSection->academicLevel->name.' · '.($cycleSection->label ?? $cycleSection->name),
+            ->map(fn (Program $program): array => [
+                'id' => $program->id,
+                'label' => $program->name,
             ])
             ->all();
+
+        $this->batches = ProgramBatch::inSchool()
+            ->active()
+            ->orderBy('name')
+            ->get()
+            ->map(fn (ProgramBatch $batch): array => [
+                'id' => $batch->id,
+                'program_id' => $batch->program_id,
+                'label' => $batch->name,
+            ])
+            ->all();
+    }
+
+    public function updatedProgramId(): void
+    {
+        $this->programBatchId = '';
     }
 
     public function save(StudentService $studentService): void
@@ -59,8 +110,40 @@ class CreateStudentForm extends Component
 
         $this->trimPersonDetails();
         $this->admissionNumber = trim($this->admissionNumber);
-        $this->validate($this->personDetailRules() + [
-            'academicCycleSectionId' => ['required', 'integer', Rule::in(array_column($this->cycleSections, 'id'))],
+
+        $placementRules = $this->sectionsEnabled
+            ? [
+                'academicCycleSectionId' => ['required', 'integer', Rule::in(array_column($this->cycleSections, 'id'))],
+            ]
+            : [
+                'programId' => ['required', 'integer', Rule::in(array_column($this->programs, 'id'))],
+                'programBatchId' => [
+                    'required',
+                    'integer',
+                    Rule::in(collect($this->batches)
+                        ->where('program_id', (int) $this->programId)
+                        ->pluck('id')
+                        ->all()),
+                ],
+            ];
+
+        $placementMessages = $this->sectionsEnabled
+            ? [
+                'academicCycleSectionId.required' => $this->cycleSections === []
+                    ? 'No '.strtolower(school_term('section', 'section')).' is active this year, so there is nowhere to admit the learner yet.'
+                    : 'Choose the section the learner joins.',
+                'academicCycleSectionId.in' => 'Choose an active section of the current year.',
+            ]
+            : [
+                'programId.required' => $this->programs === []
+                    ? 'No programme is open yet, so there is nowhere to admit the learner.'
+                    : 'Choose the programme the learner joins.',
+                'programId.in' => 'Choose an open programme.',
+                'programBatchId.required' => 'Choose the batch the learner joins.',
+                'programBatchId.in' => 'Choose an open batch of that programme.',
+            ];
+
+        $this->validate($this->personDetailRules() + $placementRules + [
             'admissionNumber' => [
                 'nullable',
                 'string',
@@ -68,28 +151,36 @@ class CreateStudentForm extends Component
                 Rule::unique('student_records', 'admission_number')->where('school_id', current_school_id()),
             ],
             'admissionDate' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.school_today()->toDateString()],
-        ], [
-            'academicCycleSectionId.required' => $this->cycleSections === []
-                ? 'No '.strtolower(school_term('section', 'section')).' is active this year, so there is nowhere to admit the learner yet.'
-                : 'Choose the section the learner joins.',
-            'academicCycleSectionId.in' => 'Choose an active section of the current year.',
-        ], $this->personDetailAttributes() + [
+        ], $placementMessages, $this->personDetailAttributes() + [
             'admissionNumber' => 'admission number',
             'admissionDate' => 'date of admission',
+            'programId' => 'programme',
+            'programBatchId' => 'batch',
         ]);
 
+        $payload = $this->personDetails() + [
+            'admission_number' => $this->admissionNumber === '' ? null : $this->admissionNumber,
+            'admission_date' => $this->admissionDate,
+        ];
+
+        if ($this->sectionsEnabled) {
+            $payload['academic_cycle_section_id'] = (int) $this->academicCycleSectionId;
+        } else {
+            $payload['program_id'] = (int) $this->programId;
+            $payload['program_batch_id'] = (int) $this->programBatchId;
+        }
+
         try {
-            $student = $studentService->createStudent($this->personDetails() + [
-                'academic_cycle_section_id' => (int) $this->academicCycleSectionId,
-                'admission_number' => $this->admissionNumber === '' ? null : $this->admissionNumber,
-                'admission_date' => $this->admissionDate,
-            ]);
+            $student = $studentService->createStudent($payload);
         } catch (ValidationException $exception) {
             $this->showPersonDetailErrors($exception);
 
             return;
         } catch (ApplicationException $exception) {
-            $this->addError('academicCycleSectionId', $exception->getMessage());
+            $this->addError(
+                $this->sectionsEnabled ? 'academicCycleSectionId' : 'programBatchId',
+                $exception->getMessage(),
+            );
 
             return;
         }

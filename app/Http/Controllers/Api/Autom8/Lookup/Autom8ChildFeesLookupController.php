@@ -43,11 +43,18 @@ class Autom8ChildFeesLookupController extends Controller
 
         $audit->record($channel, $request, 'children.fees', childPublicId: $childId, verificationLevel: 'pin');
 
-        return response()->json([
+        $payload = [
             'child_id' => $childId,
             'currency' => 'INR',
             'balance' => (string) round($owedPaise / 100, 2),
             'as_of' => now()->toIso8601String(),
-        ]);
+        ];
+
+        if ($owedPaise > 0) {
+            $payload['pay_instructions'] = 'Open the Bodhini parent app and choose Pay dues to pay this balance online.';
+            $payload['pwa_pay_path'] = '/v1/app#pay='.$childId;
+        }
+
+        return response()->json($payload);
     }
 }

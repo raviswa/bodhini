@@ -49,6 +49,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'country',
         'nationality',
         'phone',
+        'alternate_phone',
         'postal_code',
         'state',
         'city',

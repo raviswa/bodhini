@@ -2,6 +2,7 @@
 
 namespace App\Services\Student;
 
+use App\Actions\Cohort\ChangeProgramParticipation;
 use App\Actions\Enrollment\ChangeEnrollmentPlacement;
 use App\Actions\Enrollment\ChangeEnrollmentStatus;
 use App\Enums\AcademicStructureStatus;
@@ -10,6 +11,8 @@ use App\Enums\Role;
 use App\Exceptions\EmptyRecordsException;
 use App\Exceptions\InvalidValueException;
 use App\Models\AcademicCycleSection;
+use App\Models\Program;
+use App\Models\ProgramBatch;
 use App\Models\School;
 use App\Models\StudentRecord;
 use App\Models\User;
@@ -43,6 +46,7 @@ class StudentService
         UserService $userService,
         ChangeEnrollmentStatus $changeEnrollmentStatusAction,
         ChangeEnrollmentPlacement $changeEnrollmentPlacementAction,
+        private ChangeProgramParticipation $changeProgramParticipation,
     ) {
         $this->userService = $userService;
         $this->changeEnrollmentStatusAction = $changeEnrollmentStatusAction;
@@ -134,6 +138,9 @@ class StudentService
     /**
      * Create record for student.
      *
+     * Section placement stays when the sections module is on. Enrichment-only
+     * campuses skip section and require an active programme batch place instead.
+     *
      * @param  array<string, mixed>  $record
      *
      * @throws InvalidValueException
@@ -141,16 +148,8 @@ class StudentService
     public function createStudentRecord(User $student, array $record): void
     {
         $record['admission_number'] ??= $this->generateAdmissionNumber();
-
-        if (current_academic_year_id() == null) {
-            throw new EmptyRecordsException('Academic Year not set');
-        }
-
-        $academicCycleSection = AcademicCycleSection::inSchool()
-            ->whereKey($record['academic_cycle_section_id'])
-            ->where('academic_year_id', current_academic_year_id())
-            ->where('status', AcademicStructureStatus::Active)
-            ->firstOrFail();
+        $school = current_school();
+        $sectionsEnabled = $school !== null && modules()->enabled('sections', $school);
 
         $enrollment = StudentRecord::firstOrCreate([
             'user_id' => $student->id,
@@ -158,14 +157,48 @@ class StudentService
         ], [
             'admission_number' => $record['admission_number'],
             'admission_date' => $record['admission_date'],
+            'academic_cycle_section_id' => null,
         ]);
 
-        // The first placement starts the student's placement history.
-        $this->changeEnrollmentPlacementAction->place(
+        if ($sectionsEnabled) {
+            if (current_academic_year_id() == null) {
+                throw new EmptyRecordsException('Academic Year not set');
+            }
+
+            $academicCycleSection = AcademicCycleSection::inSchool()
+                ->whereKey($record['academic_cycle_section_id'])
+                ->where('academic_year_id', current_academic_year_id())
+                ->where('status', AcademicStructureStatus::Active)
+                ->firstOrFail();
+
+            $this->changeEnrollmentPlacementAction->place(
+                enrollment: $enrollment,
+                academicCycleSection: $academicCycleSection,
+                actor: auth()->user(),
+                reason: 'Admission',
+            );
+
+            return;
+        }
+
+        $program = Program::inSchool()
+            ->active()
+            ->whereKey($record['program_id'] ?? null)
+            ->firstOrFail();
+
+        $batch = ProgramBatch::inSchool()
+            ->active()
+            ->where('program_id', $program->id)
+            ->whereKey($record['program_batch_id'] ?? null)
+            ->firstOrFail();
+
+        $this->changeProgramParticipation->join(
+            program: $program,
             enrollment: $enrollment,
-            academicCycleSection: $academicCycleSection,
+            startsOn: $record['admission_date'] ?? school_today(),
             actor: auth()->user(),
-            reason: 'Admission',
+            batch: $batch,
+            activate: true,
         );
     }
 

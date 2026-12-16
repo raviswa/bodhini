@@ -34,6 +34,9 @@ use App\Services\Autom8\HttpAutom8PartnerClient;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
 use App\Services\Finance\StubRazorpayPaymentGateway;
+use App\Services\Modules\EffectiveOfferings;
+use App\Services\Modules\ModuleRegistry;
+use App\Services\Modules\ModuleSupportOverride;
 use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
 use App\Services\Subscription\ManualSubscriptionGateway;
@@ -109,6 +112,10 @@ class AppServiceProvider extends ServiceProvider
 
             return app(HttpAutom8Client::class);
         });
+
+        $this->app->scoped(EffectiveOfferings::class);
+        $this->app->scoped(ModuleRegistry::class);
+        $this->app->scoped(ModuleSupportOverride::class);
 
         // One school context per request, shared by every query and policy.
         $this->app->scoped(SchoolContext::class);

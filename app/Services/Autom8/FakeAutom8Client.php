@@ -19,6 +19,12 @@ class FakeAutom8Client implements Autom8Client
     /** @var list<array<string, mixed>> */
     public array $marketingSessions = [];
 
+    /** @var list<array<string, mixed>> */
+    public array $sessionMessages = [];
+
+    /** @var array{campus_key: string, body: array<string, mixed>}|null */
+    public ?array $lastKnowledgeBasePush = null;
+
     /** @var array<string, mixed> */
     public array $lastUsageReport = [];
 
@@ -95,6 +101,44 @@ class FakeAutom8Client implements Autom8Client
             expiresAt: now()->addMinutes(10)->toIso8601String(),
             correlationId: $correlationId,
         );
+    }
+
+    public function postSessionMessage(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->sessionMessages[] = $payload;
+
+        return [
+            'message_id' => (string) Str::ulid(),
+            'correlation_id' => $correlationId,
+        ];
+    }
+
+    public function putKnowledgeBase(
+        string $apiKey,
+        string $campusKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->lastKnowledgeBasePush = [
+            'campus_key' => $campusKey,
+            'body' => $payload,
+        ];
+
+        return [
+            'campus_key' => $campusKey,
+            'correlation_id' => $correlationId,
+        ];
     }
 
     public function fetchUsage(

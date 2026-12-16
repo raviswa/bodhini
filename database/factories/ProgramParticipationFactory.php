@@ -29,6 +29,7 @@ class ProgramParticipationFactory extends Factory
             'program_batch_id' => null,
             'student_record_id' => StudentRecord::factory()->create(['school_id' => $program->school_id])->id,
             'status' => ParticipationStatus::Active,
+            'is_primary' => false,
             'starts_on' => now()->toDateString(),
             'ends_on' => null,
             'schedule' => null,

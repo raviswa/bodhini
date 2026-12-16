@@ -148,6 +148,16 @@ class Organization extends Model
     }
 
     /**
+     * Get the offering rows for this organization.
+     *
+     * @return HasMany<OrganizationOffering, $this>
+     */
+    public function offerings(): HasMany
+    {
+        return $this->hasMany(OrganizationOffering::class);
+    }
+
+    /**
      * @return HasMany<TenantWhatsappChannel, $this>
      */
     public function whatsappChannels(): HasMany

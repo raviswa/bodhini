@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Actions\Portal\ApplyPortalCorrection;
 use App\Actions\Portal\SubmitPortalRequest;
 use App\Enums\PortalRequestStatus;
 use App\Enums\PortalRequestType;
@@ -110,6 +111,28 @@ class PortalRequestInbox extends Component
 
         unset($this->statusesByRequest[$requestId], $this->responsesByRequest[$requestId]);
         $this->feedback = 'Request status updated to '.strtolower($nextStatus->label()).'.';
+    }
+
+    public function applyCorrection(int $requestId, ApplyPortalCorrection $applyCorrection): void
+    {
+        $this->feedback = null;
+        $request = $this->inbox->request($requestId);
+        Gate::authorize('answer', $request);
+
+        try {
+            $applyCorrection->apply(
+                request: $request,
+                actor: auth()->user(),
+                response: $this->responsesByRequest[$requestId] ?? 'Correction applied to the learner record.',
+            );
+        } catch (InvalidValueException $exception) {
+            $this->addError('statusesByRequest.'.$requestId, $exception->getMessage());
+
+            return;
+        }
+
+        unset($this->statusesByRequest[$requestId], $this->responsesByRequest[$requestId]);
+        $this->feedback = 'Correction applied to the learner record.';
     }
 
     public function render(): View

@@ -96,7 +96,9 @@ class Autom8LookupPhase5Test extends TestCase
         $this->signedGet($path, $channel)
             ->assertOk()
             ->assertJsonPath('phone', $guardian->phone)
-            ->assertJsonPath('children.0.child_id', $enrollment->public_id);
+            ->assertJsonPath('children.0.child_id', $enrollment->public_id)
+            ->assertJsonPath('children.0.menu_capabilities.0', 'dues')
+            ->assertJsonFragment(['edit_child_details']);
     }
 
     public function test_fees_lookup_requires_verification_token(): void
@@ -114,27 +116,12 @@ class Autom8LookupPhase5Test extends TestCase
     {
         [$channel, $guardian, $enrollment] = $this->channelWithGuardianChild();
 
-        $verifyPath = '/api/v1/autom8/verification';
-        $verifyBody = json_encode([
+        $tokenResponse = $this->signedJsonPost('/api/v1/autom8/verification', [
             'phone' => $guardian->phone,
             'child_id' => $enrollment->public_id,
-            'method' => 'pin',
+            'method' => 'otp',
             'code' => config('autom8.testing_lookup_code'),
-        ], JSON_THROW_ON_ERROR);
-
-        $signed = app(Autom8PartnerRequestSigner::class)->sign('POST', $verifyPath, $verifyBody, (string) Str::ulid());
-
-        $tokenResponse = $this->call(
-            'POST',
-            $verifyPath,
-            [],
-            [],
-            [],
-            array_merge($this->partnerServerHeaders($signed['headers'], $channel), [
-                'CONTENT_TYPE' => 'application/json',
-            ]),
-            $verifyBody,
-        );
+        ], $channel);
 
         $tokenResponse->assertOk()->assertJsonStructure(['verification_token', 'expires_at', 'level']);
 
@@ -146,5 +133,56 @@ class Autom8LookupPhase5Test extends TestCase
             ->assertOk()
             ->assertJsonPath('child_id', $enrollment->public_id)
             ->assertJsonPath('currency', 'INR');
+    }
+
+    public function test_verification_rejects_phone_not_linked_to_child(): void
+    {
+        [$channel, , $enrollment] = $this->channelWithGuardianChild();
+
+        $stranger = User::factory()->create(['phone' => '+919900011122']);
+        $stranger->assignRole('parent');
+        $stranger->parentRecord()->create(['user_id' => $stranger->id]);
+
+        $this->signedJsonPost('/api/v1/autom8/verification', [
+            'phone' => $stranger->phone,
+            'child_id' => $enrollment->public_id,
+            'method' => 'otp',
+            'code' => config('autom8.testing_lookup_code'),
+        ], $channel)
+            ->assertUnauthorized()
+            ->assertJsonPath('error.code', 'verification_required');
+    }
+
+    public function test_verification_challenge_requires_guardian_link(): void
+    {
+        [$channel, $guardian, $enrollment] = $this->channelWithGuardianChild();
+
+        $this->signedJsonPost('/api/v1/autom8/verification/challenge', [
+            'phone' => $guardian->phone,
+            'child_id' => $enrollment->public_id,
+        ], $channel)
+            ->assertOk()
+            ->assertJsonStructure(['expires_in']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function signedJsonPost(string $path, array $payload, TenantWhatsappChannel $channel): TestResponse
+    {
+        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $signed = app(Autom8PartnerRequestSigner::class)->sign('POST', $path, $body, (string) Str::ulid());
+
+        return $this->call(
+            'POST',
+            $path,
+            [],
+            [],
+            [],
+            array_merge($this->partnerServerHeaders($signed['headers'], $channel), [
+                'CONTENT_TYPE' => 'application/json',
+            ]),
+            $body,
+        );
     }
 }

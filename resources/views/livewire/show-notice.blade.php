@@ -34,6 +34,18 @@
                 <span wire:loading wire:target="publishNotice">Publishing…</span>
             </button>
         @endif
+        @if ($canBroadcastToWhatsapp)
+            <button
+                type="button"
+                wire:click="broadcastToWhatsapp"
+                wire:loading.attr="disabled"
+                wire:confirm="Send this notice to guardians on WhatsApp?"
+                class="inline-flex h-10 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent disabled:opacity-50"
+            >
+                <span wire:loading.remove wire:target="broadcastToWhatsapp">Send on WhatsApp</span>
+                <span wire:loading wire:target="broadcastToWhatsapp">Sending…</span>
+            </button>
+        @endif
         <x-field-error name="notice" class="mt-3" />
     </div>
 </div>

@@ -203,6 +203,10 @@ class SaveAcademicCalendar
             ->whereNotNull('ends_on')
             ->whereDate('starts_on', '<=', $endsOn->toDateString())
             ->whereDate('ends_on', '>=', $startsOn->toDateString())
+            // Prefer a draft so create can continue that calendar instead of
+            // refusing against a published neighbour that also overlaps.
+            ->orderByRaw('case when status = ? then 0 else 1 end', [AcademicPeriodStatus::Draft->value])
+            ->orderBy('starts_on')
             ->first();
     }
 

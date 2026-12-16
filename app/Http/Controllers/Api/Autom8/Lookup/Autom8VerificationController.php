@@ -37,11 +37,11 @@ class Autom8VerificationController extends Controller
         $method = (string) ($body['method'] ?? 'pin');
         $code = (string) ($body['code'] ?? '');
 
-        if (!$verification->verifyCode($phone, $enrollment, $code)) {
+        if (!$verification->verifyCode($phone, $enrollment, $code, $method)) {
             return response()->json(['error' => ['code' => 'verification_required']], Response::HTTP_UNAUTHORIZED);
         }
 
-        $tokenPayload = $verification->issueToken($enrollment, $method);
+        $tokenPayload = $verification->issueToken($enrollment, $method, $phone);
 
         $audit->record(
             $channel,

@@ -28,7 +28,7 @@
                     @foreach ($recentReceipts as $receipt)
                         <li class="flex items-center justify-between py-2" wire:key="receipt-{{ $receipt['id'] }}">
                             <span>{{ $receipt['receipt_number'] }} · {{ $receipt['amount'] }}</span>
-                            <a href="{{ $receipt['url'] }}" class="text-primary underline" target="_blank" rel="noopener">PDF</a>
+                            <a href="{{ $receipt['url'] }}" class="text-primary-foreground underline" target="_blank" rel="noopener">PDF</a>
                         </li>
                     @endforeach
                 </ul>

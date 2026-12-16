@@ -68,9 +68,11 @@ Source of truth: `attendance_events` (append-only). Programme scope via `program
 | `announcement_broadcast` | New staff UI + outbox (chunked recipients) — not built |
 | `tour_confirmation` | `AdmissionEnquiry` status `visit_scheduled` / admissions actions — partial via Phase G |
 
-### 1.7 Parent channel (Phase H)
+### 1.7 Parent channel (Phase H + WhatsApp menu slice)
 
-`/api/v1` + parent PWA at `/v1/app`: OTP login, Sanctum token, children/fees/attendance/receipts/calendar. **Not** the Autom8 lookup API (that is server-to-server signed Autom8 → Bodhini). PWA links may appear in WhatsApp utility messages later (Phase 3).
+`/api/v1` + parent PWA at `/v1/app`: OTP login, Sanctum token, children/fees/attendance/receipts/calendar. **Not** the Autom8 lookup API (that is server-to-server signed Autom8 → Bodhini).
+
+**WhatsApp “Hi” menu (Autom8-owned UX):** Bodhini guardian lookup returns `programme_types` and `menu_capabilities` per child (shared with Parent PWA via `ParentMenuCapabilities`). Sensitive reads stay behind step-up verification. Receipt PDFs and child-edit forms use short-lived signed deep links under `/v1/links/...`. Parent `/api/v1` + `/v1/app` now cover dues/pay (Razorpay stub), receipts, leave, FAQ, talk-to-school, tour, announcements, health, pickups (when verification on), referrals, and edit-contact flows. Staff tools cover guardian leave inbox, WhatsApp handoffs, campus FAQ KB sync, tour confirmation outbox, notice WhatsApp broadcast, and admission-time parent provisioning.
 
 ---
 

@@ -16,6 +16,7 @@
         </header>
         <section data-login-panel class="rounded-xl border border-slate-700 bg-slate-900 p-4"></section>
         <section data-children-panel class="hidden rounded-xl border border-slate-700 bg-slate-900 p-4"></section>
+        <section data-detail-panel class="hidden rounded-xl border border-slate-700 bg-slate-900 p-4"></section>
     </main>
 </body>
 </html>

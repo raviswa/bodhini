@@ -93,7 +93,11 @@ class Autom8WebhookPhase4Test extends TestCase
 
     public function test_webhook_event_id_is_deduped(): void
     {
-        $channel = TenantWhatsappChannel::factory()->connected()->create();
+        $organization = Organization::factory()->create();
+        $school = School::factory()->create(['organization_id' => $organization->id]);
+        $channel = TenantWhatsappChannel::factory()->forOrganization($organization)->connected()->create([
+            'campus_key' => $school->public_id,
+        ]);
         $body = json_encode([
             'schema_version' => '1.0',
             'event' => 'handoff.requested',

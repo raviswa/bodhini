@@ -80,6 +80,11 @@
             </div>
             @if ($isFutureCycle)
                 <p class="text-sm text-muted-foreground">Only a campus administrator can change this.</p>
+            @elseif ($canSet && $setting === null)
+                <p class="text-sm text-muted-foreground">
+                    This {{ $yearLabel }} is already running, so the first answer must be recorded with
+                    <span class="font-medium text-foreground">Move this cycle mid-year</span> below after the calendar is published.
+                </p>
             @endif
         @endif
     </section>

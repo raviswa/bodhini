@@ -25,12 +25,6 @@ class Autom8PartnerSignatureVerifier
             throw new RuntimeException('expired_timestamp');
         }
 
-        $cacheKey = 'autom8:partner-nonce:'.$kid.':'.$nonce;
-
-        if (!Cache::add($cacheKey, true, now()->addMinutes(10))) {
-            throw new RuntimeException('replayed_nonce');
-        }
-
         $publicKeyHex = config('autom8.verify_public_keys.'.$kid);
 
         if (!is_string($publicKeyHex) || $publicKeyHex === '') {
@@ -53,6 +47,14 @@ class Autom8PartnerSignatureVerifier
 
         if (!$valid) {
             throw new RuntimeException('invalid_signature');
+        }
+
+        // Consume nonce only after the signature is valid so callers cannot burn
+        // a victim's nonce without a valid signature.
+        $cacheKey = 'autom8:partner-nonce:'.$kid.':'.$nonce;
+
+        if (!Cache::add($cacheKey, true, now()->addMinutes(10))) {
+            throw new RuntimeException('replayed_nonce');
         }
     }
 }

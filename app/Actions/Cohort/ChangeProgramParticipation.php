@@ -13,6 +13,7 @@ use App\Models\ProgramParticipation;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Programmes\BatchSeats;
+use App\Services\Programmes\ParticipationPrimary;
 use App\Services\Programmes\ProgramScheduleConflictChecker;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -31,6 +32,7 @@ class ChangeProgramParticipation
         private BatchSeats $seats,
         private ProgramScheduleConflictChecker $conflicts,
         private SaveProgramBatch $batches,
+        private ParticipationPrimary $primary,
     ) {}
 
     /**
@@ -49,6 +51,7 @@ class ChangeProgramParticipation
         ?User $actor = null,
         ?ProgramBatch $batch = null,
         bool $enqueueWhenFull = true,
+        bool $activate = false,
     ): ProgramParticipation {
         if ($program->school_id !== $enrollment->school_id) {
             throw new InvalidValueException('A student can only join a programme in their own school.');
@@ -57,7 +60,7 @@ class ChangeProgramParticipation
         $waitlist = null;
 
         try {
-            return DB::transaction(function () use ($program, $enrollment, $startsOn, $staff, $schedule, $actor, $batch, $enqueueWhenFull, &$waitlist): ProgramParticipation {
+            return DB::transaction(function () use ($program, $enrollment, $startsOn, $staff, $schedule, $actor, $batch, $enqueueWhenFull, $activate, &$waitlist): ProgramParticipation {
                 $program = Program::query()->lockForUpdate()->findOrFail($program->getKey());
                 $this->refuseAClosedDoor($program, $enrollment);
 
@@ -97,6 +100,7 @@ class ChangeProgramParticipation
                     'program_id' => $program->id,
                     'program_batch_id' => $batch->id,
                     'student_record_id' => $enrollment->id,
+                    'status' => $activate ? ParticipationStatus::Active : ParticipationStatus::Requested,
                     'starts_on' => Carbon::parse($startsOn ?? school_today()),
                     'schedule' => $schedule,
                     'staff_id' => $staff?->id,
@@ -110,7 +114,9 @@ class ChangeProgramParticipation
                     'status' => $participation->status->value,
                 ], $actor);
 
-                return $participation;
+                $this->primary->reconcile($enrollment);
+
+                return $participation->fresh();
             });
         } catch (InvalidValueException $exception) {
             if ($waitlist !== null) {
@@ -188,6 +194,10 @@ class ChangeProgramParticipation
                 $participation->ends_on = null;
             }
 
+            if (!$status->isRunning()) {
+                $participation->is_primary = false;
+            }
+
             $participation->save();
 
             $this->audit->record(AuditAction::ProgramParticipationChanged, $program, [
@@ -196,6 +206,12 @@ class ChangeProgramParticipation
                 'from' => $current->value,
                 'status' => $status->value,
             ], $actor);
+
+            $enrollment = StudentRecord::query()->find($participation->student_record_id);
+
+            if ($enrollment !== null) {
+                $this->primary->reconcile($enrollment);
+            }
 
             if ($freedSeat && $participation->program_batch_id !== null) {
                 $batch = ProgramBatch::query()->find($participation->program_batch_id);

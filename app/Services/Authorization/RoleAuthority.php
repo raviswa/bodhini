@@ -11,6 +11,7 @@ use App\Models\CampusRole;
 use App\Models\School;
 use App\Models\SchoolMembership;
 use App\Models\User;
+use App\Services\Modules\ModuleRegistry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,22 +24,29 @@ use Spatie\Permission\PermissionRegistrar;
  */
 class RoleAuthority
 {
-    public function __construct(private SystemPermissionScope $systemPermissionScope) {}
+    public function __construct(
+        private SystemPermissionScope $systemPermissionScope,
+        private ModuleRegistry $modules,
+    ) {}
 
     /**
      * Get the permissions this person may put in a role at this campus.
+     *
+     * Permissions for modules disabled by offerings are hidden (not deleted).
      *
      * @return Collection<int, string>
      */
     public function grantableBy(User $actor, School $school): Collection
     {
         $aboveTheCampus = $this->aboveTheCampus();
+        $blockedByModules = $this->modules->blockedPermissionsFor($school);
 
         /** @var Collection<int, string> $names */
         $names = Permission::query()
             ->orderBy('name')
             ->pluck('name')
             ->reject(fn (string $name): bool => in_array($name, $aboveTheCampus, true))
+            ->reject(fn (string $name): bool => in_array($name, $blockedByModules, true))
             ->values();
 
         if ($this->systemPermissionScope->allows($actor, PlatformPermission::ManagePlatform)) {

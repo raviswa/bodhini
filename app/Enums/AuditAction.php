@@ -131,6 +131,21 @@ enum AuditAction: string
     case AdmissionEnquiryAdvanced = 'admission_enquiry.advanced';
 
     /**
+     * A guardian account was created for an admitted enquiry.
+     */
+    case AdmissionEnquiryParentProvisioned = 'admission_enquiry.parent_provisioned';
+
+    /**
+     * An admitted enquiry got no guardian account because staff must decide.
+     */
+    case AdmissionEnquiryParentProvisionSkipped = 'admission_enquiry.parent_provision_skipped';
+
+    /**
+     * A published notice was queued to guardians on WhatsApp.
+     */
+    case NoticeBroadcastToWhatsapp = 'notice.broadcast_to_whatsapp';
+
+    /**
      * A teacher was given a subject to teach.
      */
     case TeachingAssignmentCreated = 'teaching_assignment.created';
@@ -707,6 +722,21 @@ enum AuditAction: string
     case OrganizationUpdated = 'organization.updated';
 
     /**
+     * The organization's enabled offerings were replaced.
+     */
+    case OrganizationOfferingsChanged = 'organization.offerings_changed';
+
+    /**
+     * A campus offering override was set or cleared back to inheritance.
+     */
+    case CampusOfferingsChanged = 'campus.offerings_changed';
+
+    /**
+     * Platform support toggled the session module visibility override.
+     */
+    case ModuleSupportOverrideChanged = 'modules.support_override_changed';
+
+    /**
      * A campus was assigned to an organization.
      */
     case SchoolOrganizationAssigned = 'school.organization_assigned';
@@ -792,6 +822,71 @@ enum AuditAction: string
     case ScannerDeviceRevoked = 'scanner_device.revoked';
 
     /**
+     * A guardian reported a planned absence (WhatsApp or parent app).
+     */
+    case GuardianLeaveRequested = 'guardian_leave.requested';
+
+    /**
+     * Staff confirmed or rejected a leave note a guardian sent on WhatsApp.
+     */
+    case GuardianLeaveDecided = 'guardian_leave.decided';
+
+    /**
+     * A guardian asked on WhatsApp to talk to a person.
+     */
+    case WhatsappHandoffRecorded = 'whatsapp_handoff.recorded';
+
+    /**
+     * Staff answered a WhatsApp handoff request.
+     */
+    case WhatsappHandoffReplied = 'whatsapp_handoff.replied';
+
+    /**
+     * A campus pushed its FAQ to the WhatsApp assistant.
+     */
+    case KnowledgeBaseSynced = 'knowledge_base.synced';
+
+    /**
+     * A short-lived parent deep link was issued for WhatsApp.
+     */
+    case ParentDeepLinkIssued = 'parent_deep_link.issued';
+
+    /**
+     * A parent opened a signed WhatsApp deep link.
+     */
+    case ParentDeepLinkOpened = 'parent_deep_link.opened';
+
+    /**
+     * Staff applied a guardian correction request to learner details.
+     */
+    case PortalCorrectionApplied = 'portal_correction.applied';
+
+    /**
+     * A guardian directly updated low-risk learner contact fields.
+     */
+    case ParentChildDetailsPatched = 'parent_child_details.patched';
+
+    /**
+     * A guardian started an online payment of a child's outstanding fees.
+     */
+    case ParentFeePaymentIntentCreated = 'parent_fee_payment_intent.created';
+
+    /**
+     * An online fee payment was confirmed and a receipt issued.
+     */
+    case ParentFeePaymentConfirmed = 'parent_fee_payment.confirmed';
+
+    /**
+     * A guardian directly updated a child's health details.
+     */
+    case ParentChildHealthPatched = 'parent_child_health.patched';
+
+    /**
+     * A guardian referred a friend to a campus.
+     */
+    case ParentReferralRecorded = 'parent_referral.recorded';
+
+    /**
      * A web address was claimed for an organization.
      */
     case SchoolDomainAdded = 'school_domain.added';
@@ -833,6 +928,9 @@ enum AuditAction: string
             self::AdmissionWaitlistDeclined => 'Admission waitlist declined',
             self::AdmissionEnquiryRecorded => 'Admission enquiry recorded',
             self::AdmissionEnquiryAdvanced => 'Admission enquiry updated',
+            self::AdmissionEnquiryParentProvisioned => 'Guardian account created from enquiry',
+            self::AdmissionEnquiryParentProvisionSkipped => 'Guardian account not created from enquiry',
+            self::NoticeBroadcastToWhatsapp => 'Notice sent to guardians on WhatsApp',
             self::TeachingAssignmentCreated => 'Teacher assigned to a subject',
             self::TeachingAssignmentEnded => 'Teaching assignment ended',
             self::CourseOfferingCreated => 'Course offering created',
@@ -957,6 +1055,9 @@ enum AuditAction: string
             self::SchoolDomainRemoved => 'Web address given up',
             self::OrganizationCreated => 'Organization created',
             self::OrganizationUpdated => 'Organization updated',
+            self::OrganizationOfferingsChanged => 'Organization offerings changed',
+            self::CampusOfferingsChanged => 'Campus offerings changed',
+            self::ModuleSupportOverrideChanged => 'Module support override changed',
             self::SchoolOrganizationAssigned => 'School assigned to organization',
             self::OrganizationMembershipGranted => 'Organization administrator granted',
             self::OrganizationMembershipRevoked => 'Organization administrator revoked',
@@ -974,6 +1075,19 @@ enum AuditAction: string
             self::ProgramAttendanceRecorded => 'Programme attendance recorded',
             self::ScannerDeviceRegistered => 'Scanner device registered',
             self::ScannerDeviceRevoked => 'Scanner device revoked',
+            self::GuardianLeaveRequested => 'Guardian leave requested',
+            self::GuardianLeaveDecided => 'Guardian leave answered',
+            self::WhatsappHandoffRecorded => 'WhatsApp handoff recorded',
+            self::WhatsappHandoffReplied => 'WhatsApp handoff answered',
+            self::KnowledgeBaseSynced => 'WhatsApp FAQ synced',
+            self::ParentDeepLinkIssued => 'Parent deep link issued',
+            self::ParentDeepLinkOpened => 'Parent deep link opened',
+            self::PortalCorrectionApplied => 'Guardian correction applied',
+            self::ParentChildDetailsPatched => 'Guardian updated child contact details',
+            self::ParentFeePaymentIntentCreated => 'Guardian started an online fee payment',
+            self::ParentFeePaymentConfirmed => 'Online fee payment confirmed',
+            self::ParentChildHealthPatched => 'Guardian updated child health details',
+            self::ParentReferralRecorded => 'Guardian referred a friend',
         };
     }
 }

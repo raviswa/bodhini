@@ -5,12 +5,18 @@ namespace App\Models;
 use App\Enums\AdmissionEnquirySource;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Traits\InSchool;
+use Carbon\CarbonInterface;
 use Database\Factories\AdmissionEnquiryFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property AdmissionEnquiryStatus $status
+ * @property AdmissionEnquirySource $source
+ * @property CarbonInterface|null $visit_at
+ */
 class AdmissionEnquiry extends Model
 {
     /** @use HasFactory<AdmissionEnquiryFactory> */
@@ -32,6 +38,7 @@ class AdmissionEnquiry extends Model
         'child_name',
         'notes',
         'follow_up_at',
+        'visit_at',
         'external_lead_id',
         'assigned_to',
         'created_by',
@@ -56,6 +63,7 @@ class AdmissionEnquiry extends Model
             'status' => AdmissionEnquiryStatus::class,
             'source' => AdmissionEnquirySource::class,
             'follow_up_at' => 'datetime',
+            'visit_at' => 'datetime',
         ];
     }
 

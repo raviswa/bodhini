@@ -100,6 +100,47 @@ class HttpAutom8Client implements Autom8Client
         );
     }
 
+    public function postSessionMessage(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $response = $this->channelRequest($apiKey, $idempotencyKey, $correlationId)
+            ->withBody($bodyJson, 'application/json')
+            ->post('/v1/partner/session-messages');
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 session message failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json() ?? [];
+
+        return $data;
+    }
+
+    public function putKnowledgeBase(
+        string $apiKey,
+        string $campusKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $response = $this->channelRequest($apiKey, $idempotencyKey, $correlationId)
+            ->withBody($bodyJson, 'application/json')
+            ->put('/v1/partner/knowledge-base/'.rawurlencode($campusKey));
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 knowledge base sync failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json() ?? [];
+
+        return $data;
+    }
+
     public function fetchUsage(
         string $apiKey,
         string $fromDate,

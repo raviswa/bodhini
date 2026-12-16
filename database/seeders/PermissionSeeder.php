@@ -183,6 +183,15 @@ class PermissionSeeder extends Seeder
         Permission::firstOrCreate([
             'name' => 'read whatsapp usage',
         ]);
+        Permission::firstOrCreate([
+            'name' => 'manage guardian leave',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage whatsapp handoffs',
+        ]);
+        Permission::firstOrCreate([
+            'name' => 'manage whatsapp knowledge base',
+        ]);
 
         // Permission for admins
         Permission::firstOrCreate([
@@ -864,6 +873,9 @@ class PermissionSeeder extends Seeder
             'manage whatsapp templates',
             'send whatsapp broadcasts',
             'read whatsapp usage',
+            'manage guardian leave',
+            'manage whatsapp handoffs',
+            'manage whatsapp knowledge base',
             'create academic year',
             'read academic year',
             'update academic year',

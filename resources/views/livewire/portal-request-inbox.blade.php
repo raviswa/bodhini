@@ -72,6 +72,20 @@
                             <p class="whitespace-pre-line break-words text-sm leading-6 text-foreground">{{ $request->message }}</p>
                         @endif
 
+                        @if (!empty($request->proposed_changes) && is_array($request->proposed_changes))
+                            <div class="rounded-md border border-dashed px-3 py-2.5 text-sm">
+                                <p class="font-medium">Proposed changes</p>
+                                <dl class="mt-2 grid gap-1 sm:grid-cols-2">
+                                    @foreach ($request->proposed_changes as $field => $value)
+                                        <div wire:key="proposed-{{ $request->id }}-{{ $field }}">
+                                            <dt class="text-xs text-muted-foreground">{{ str_replace('_', ' ', $field) }}</dt>
+                                            <dd class="break-words">{{ is_scalar($value) ? $value : json_encode($value) }}</dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            </div>
+                        @endif
+
                         @if ($request->response)
                             <div class="rounded-md bg-muted/50 px-3 py-2.5 text-sm">
                                 <p class="font-medium">School response</p>
@@ -108,6 +122,11 @@
                                     <span wire:loading.remove wire:target="changeStatus({{ $request->id }})">Update request</span>
                                     <span wire:loading wire:target="changeStatus({{ $request->id }})">Saving…</span>
                                 </april:button>
+                                @if ($request->type === \App\Enums\PortalRequestType::Correction && !empty($request->proposed_changes))
+                                    <april:button type="button" variant="outline" wire:click="applyCorrection({{ $request->id }})" wire:loading.attr="disabled" wire:target="applyCorrection({{ $request->id }})">
+                                        Apply correction
+                                    </april:button>
+                                @endif
                             </div>
                         </form>
                     @else
