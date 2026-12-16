@@ -7,7 +7,7 @@ if [ -z "$APP_KEY" ]; then
 fi
 
 if [ -z "$DATABASE_URL" ] && [ -z "$DB_HOST" ]; then
-    echo "Railway is missing the Supabase database. Set DATABASE_URL to the Postgres connection string."
+    echo "Railway is missing database credentials. Set DB_HOST (and related DB_*) or DATABASE_URL."
     exit 1
 fi
 
