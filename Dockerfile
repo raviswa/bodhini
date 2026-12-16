@@ -27,6 +27,7 @@ RUN apt-get update \
         libpng-dev \
         libpq-dev \
         default-libmysqlclient-dev \
+        default-mysql-client \
         libzip-dev \
         unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
