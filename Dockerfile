@@ -26,10 +26,11 @@ RUN apt-get update \
         libjpeg62-turbo-dev \
         libpng-dev \
         libpq-dev \
+        default-libmysqlclient-dev \
         libzip-dev \
         unzip \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install bcmath gd intl opcache pdo_pgsql zip \
+    && docker-php-ext-install bcmath gd intl opcache pdo_mysql pdo_pgsql zip \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
