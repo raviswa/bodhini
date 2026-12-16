@@ -78,6 +78,35 @@ class SetupWizardTest extends TestCase
             ->assertSee('Set up '.$academicYear->getAttribute('name'));
     }
 
+    public function test_teaching_step_shows_answers_and_save_on_the_setup_page(): void
+    {
+        $school = $this->workingSchool();
+        $academicYear = app(SaveAcademicCalendar::class)->save(
+            $school,
+            Carbon::parse('2030-04-01'),
+            Carbon::parse('2031-03-31'),
+            [[
+                'name' => 'Year',
+                'type' => AcademicPeriodType::Term->value,
+                'starts_on' => '2030-04-01',
+                'ends_on' => '2031-03-31',
+            ]],
+        );
+        $academicYear->forceFill([
+            'status' => AcademicPeriodStatus::Scheduled,
+            'starts_on' => now()->subMonth()->toDateString(),
+        ])->save();
+
+        $this->authorized_user(['update academic year', 'manage school settings'], $school)
+            ->get(route('academic-years.setup', [$academicYear, 'teaching']))
+            ->assertSuccessful()
+            ->assertSee('Do learners normally remain with one class group through the day?', false)
+            ->assertSee('Yes. Learners stay together all day.', false)
+            ->assertSee('One class teacher can cover the day', false)
+            ->assertSee('Save teaching setup', false)
+            ->assertDontSee('Set teaching approach');
+    }
+
     public function test_completed_structure_step_points_to_subject_setup(): void
     {
         $school = $this->workingSchool();

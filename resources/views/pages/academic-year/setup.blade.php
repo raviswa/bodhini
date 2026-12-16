@@ -32,14 +32,13 @@
         @if ($currentStep === \App\Enums\AcademicYearSetupStep::Calendar)
             @livewire('academic-calendar-form', ['academicYear' => $academicYear, 'setupWizard' => true])
         @elseif ($currentStep === \App\Enums\AcademicYearSetupStep::Teaching)
-            <april:card>
-                <slot:title>Choose the teaching approach</slot:title>
-                <slot:description>Set the default grouping for subjects.</slot:description>
-                <slot:footer><x-help-tooltip label="Teaching approach help">This sets the default grouping for subjects in {{ $academicYear->name }}. A subject can still use an exception later.</x-help-tooltip></slot:footer>
-                <slot:content>
-                    <april:button-link href="{{ route('academic-years.instructional-model.edit', [$academicYear, 'setup' => 1]) }}">Set teaching approach</april:button-link>
-                </slot:content>
-            </april:card>
+            <div class="flex flex-col gap-2">
+                <p class="text-sm text-muted-foreground">
+                    Choose how learners are grouped for subjects in {{ $academicYear->name }}.
+                    Preschool usually keeps one class group all day with one class teacher.
+                </p>
+                @livewire('manage-instructional-model', ['academicYear' => $academicYear, 'setup' => true])
+            </div>
         @elseif ($currentStep === \App\Enums\AcademicYearSetupStep::Structure)
             @php
                 $sections = $academicYear->cycleSections;

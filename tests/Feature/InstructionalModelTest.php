@@ -165,13 +165,30 @@ class InstructionalModelTest extends TestCase
         app(SetInstructionalModel::class)->set($academicYear, InstructionalModel::Hybrid);
     }
 
-    public function test_a_dated_cycle_that_reached_its_first_day_is_no_longer_a_setting(): void
+    public function test_a_scheduled_cycle_can_still_be_answered_after_its_first_day(): void
     {
         $this->authorized_user(['manage school settings']);
         $academicYear = $this->futureCycle();
-        $academicYear->forceFill(['starts_on' => now()->toDateString()])->save();
+        $academicYear->forceFill([
+            'status' => AcademicPeriodStatus::Scheduled,
+            'starts_on' => now()->subMonths(6)->toDateString(),
+            'ends_on' => now()->addMonths(3)->toDateString(),
+        ])->save();
 
-        $this->assertFalse(app(SetInstructionalModel::class)->isFutureCycle($academicYear));
+        $this->assertTrue(app(SetInstructionalModel::class)->isFutureCycle($academicYear));
+
+        $this->teachingSetup($academicYear)
+            ->assertSee('Save teaching setup', false)
+            ->assertSee('One class teacher can cover the day', false)
+            ->set('model', 'fixed_home_sections')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('instructional_model_settings', [
+            'academic_year_id' => $academicYear->id,
+            'model' => InstructionalModel::FixedHomeSections->value,
+        ]);
     }
 
     public function test_a_draft_cycle_can_still_be_answered_after_its_first_day(): void

@@ -65,7 +65,7 @@ enum InstructionalModel: string
     public function description(string $sectionLabel = 'section', string $sectionsLabel = 'sections'): string
     {
         return match ($this) {
-            self::FixedHomeSections => 'Learners stay in one '.$sectionLabel.'. Every subject list comes from that '.$sectionLabel.', and teachers move between '.$sectionsLabel.'.',
+            self::FixedHomeSections => 'Learners stay in one '.$sectionLabel.' for every subject — the usual preschool and primary pattern. One class teacher can cover the day; specialists may visit without splitting the group.',
             self::Hybrid => ucfirst($sectionsLabel).' stay the default. A chosen subject may join '.$sectionsLabel.' together or name its own learners.',
             self::SubjectBasedSchedule => 'Each subject names the learners who attend. Learners can be in different rooms through the day.',
         };
@@ -77,7 +77,7 @@ enum InstructionalModel: string
     public function example(): string
     {
         return match ($this) {
-            self::FixedHomeSections => 'A primary school where one group of learners shares every lesson.',
+            self::FixedHomeSections => 'A preschool class where one teacher takes the group through every subject.',
             self::Hybrid => 'A secondary school where two sections take music together and a small group takes extra reading.',
             self::SubjectBasedSchedule => 'A senior school where each learner chooses subjects and follows a personal timetable.',
         };

@@ -89,7 +89,7 @@
         @endif
     </section>
 
-    @if ($canMigrate)
+    @if (!$setup && $canMigrate)
         <section aria-labelledby="move-heading" x-data="{ open: @js($errors->hasAny(['moveTo', 'moveReason', 'confirmMove'])) }" class="flex flex-col gap-4">
             <div class="flex items-center justify-between gap-4 border-t pt-6">
                 <h2 id="move-heading" class="text-base font-semibold text-foreground">Move this cycle mid-year</h2>
@@ -146,7 +146,7 @@
         </section>
     @endif
 
-    @if ($migrations->isNotEmpty())
+    @if (!$setup && $migrations->isNotEmpty())
         <section aria-labelledby="moves-heading" class="flex flex-col gap-3">
             <h2 id="moves-heading" class="text-base font-semibold text-foreground">Moves</h2>
             <ol class="divide-y border-y">
@@ -169,6 +169,7 @@
         </section>
     @endif
 
+    @if (!$setup)
     <section aria-labelledby="exceptions-heading" class="flex flex-col gap-3">
         <h2 id="exceptions-heading" class="text-base font-semibold text-foreground">Subjects taught differently</h2>
 
@@ -248,4 +249,5 @@
             </form>
         @endif
     </section>
+    @endif
 </div>
