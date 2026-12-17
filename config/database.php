@@ -10,7 +10,17 @@ if ($defaultConnection === null || $defaultConnection === '') {
     $defaultConnection = str_starts_with($databaseUrl, 'postgres') ? 'pgsql' : 'mysql';
 }
 
-$requiresSsl = str_contains($databaseUrl, 'supabase') || str_contains((string) env('DB_HOST', ''), 'supabase');
+$dbHost = (string) env('DB_HOST', '');
+$requiresSsl = str_contains($databaseUrl, 'supabase')
+    || str_contains($dbHost, 'supabase')
+    || str_contains($dbHost, 'aivencloud.com')
+    || str_contains($databaseUrl, 'aivencloud.com');
+
+$mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
+if (($mysqlSslCa === null || $mysqlSslCa === '') && str_contains($dbHost, 'aivencloud.com')) {
+    $candidate = base_path('storage/certs/aiven-ca.pem');
+    $mysqlSslCa = is_file($candidate) ? $candidate : null;
+}
 
 return [
 
@@ -71,7 +81,7 @@ return [
             // PHP 8.4 moved the MySQL driver constants to Pdo\Mysql and PHP 8.5
             // deprecates the old PDO constants. Read the one the runtime offers.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80400 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                (PHP_VERSION_ID >= 80400 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => $mysqlSslCa,
             ]) : [],
         ],
 
@@ -97,7 +107,7 @@ return [
             // PHP 8.4 moved the MySQL driver constants to Pdo\Mysql and PHP 8.5
             // deprecates the old PDO constants. Read the one the runtime offers.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (PHP_VERSION_ID >= 80400 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+                (PHP_VERSION_ID >= 80400 ? Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => $mysqlSslCa,
             ]) : [],
         ],
 

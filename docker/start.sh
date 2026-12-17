@@ -11,6 +11,14 @@ if [ -z "$DATABASE_URL" ] && [ -z "$DB_HOST" ]; then
     exit 1
 fi
 
+# Aiven (and similar) require TLS. Prefer a baked CA file; optionally materialize
+# one from AIVEN_CA_B64 so deploys can rotate the project CA without a rebuild.
+if [ -n "${AIVEN_CA_B64:-}" ]; then
+    mkdir -p /app/storage/certs
+    printf '%s' "$AIVEN_CA_B64" | base64 -d > /app/storage/certs/aiven-ca.pem
+    chmod 644 /app/storage/certs/aiven-ca.pem
+fi
+
 php artisan migrate --force --no-interaction
 php artisan db:seed --class=Database\\Seeders\\WorldSeeder --force --no-interaction
 # Fail the deploy when a known Postgres chain break still lives in the queries.
