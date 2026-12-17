@@ -114,6 +114,13 @@ class AcademicYearService
             ['academic_period_id' => $academicPeriod->id],
         );
 
+        // First working-year choice also becomes the campus default so setup
+        // and other staff resolve a current year without a second step.
+        $school = school_context()->schoolOrFail()->fresh();
+        if ($school !== null && $school->academic_year_id === null) {
+            $this->setSchoolDefaultAcademicYear($academicYear);
+        }
+
         academic_period_context()->setAcademicYear($academicYear);
         academic_period_context()->setAcademicPeriod($preference->academicPeriod);
 

@@ -2,9 +2,13 @@
 
 namespace App\Livewire;
 
+use App\Enums\AcademicPeriodStatus;
+use App\Exceptions\InvalidValueException;
 use App\Models\AcademicYear;
+use App\Services\AcademicYear\AcademicYearService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Yungifez\AprilUI\Livewire\Columns\Column;
 use Yungifez\AprilUI\Livewire\DataTableComponent;
@@ -52,11 +56,30 @@ class ListAcademicYearsTable extends DataTableComponent
             $row['status'] = $status->value;
             $row['status_label'] = $status->label();
             $row['working_label'] = current_academic_year_id() === $academicYear->id ? 'Working '.strtolower(school_term('academic_year', 'school year')) : '—';
+            $row['is_working'] = current_academic_year_id() === $academicYear->id;
+            $row['is_draft'] = $status === AcademicPeriodStatus::Draft;
             $row['view_url'] = route('academic-years.show', $academicYear);
             $row['delete_url'] = route('academic-years.destroy', $academicYear);
 
             return $row;
         })->values()->all();
+    }
+
+    public function useAsWorkingYear(int $academicYearId, AcademicYearService $academicYears): void
+    {
+        Gate::authorize('setAcademicYear', AcademicYear::class);
+
+        try {
+            $academicYears->setAcademicYear($academicYearId, auth()->user());
+        } catch (InvalidValueException $exception) {
+            session()->flash('danger', $exception->getMessage());
+
+            return;
+        }
+
+        session()->flash('success', 'Working '.strtolower(school_term('academic_year', 'school year')).' saved for you.');
+
+        $this->redirect(request()->header('Referer') ?? route('academic-years.index'));
     }
 
     public function render(): View
@@ -80,6 +103,7 @@ class ListAcademicYearsTable extends DataTableComponent
             'rowKey' => $this->primaryKey(),
             'searchable' => collect($columns)->contains(fn (Column $column): bool => $column->isSearchable()),
             'canDeleteYears' => auth()->user()->can('delete academic year'),
+            'canSetWorkingYear' => auth()->user()->can('set academic year'),
         ]);
     }
 }

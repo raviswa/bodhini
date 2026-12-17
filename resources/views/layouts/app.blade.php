@@ -28,7 +28,7 @@
             <livewire:layouts.menu />
             <april:sidebar-inset>
                 <livewire:layouts.header />
-                @if (current_school() !== null && current_academic_year() !== null)
+                @if (current_school() !== null)
                     <livewire:set-academic-period :compact="true" />
                 @endif
                 <div class="border-b bg-background/95 px-4 py-5 backdrop-blur md:px-8">

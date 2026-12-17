@@ -12,6 +12,7 @@ use App\Livewire\Concerns\InteractsWithAprilTable;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\Exam;
+use App\Services\AcademicYear\AcademicYearService;
 use App\Services\AcademicYear\AcademicYearSetupProgress;
 use App\Services\Exam\ExamService;
 use Illuminate\Database\Eloquent\Builder;
@@ -106,12 +107,14 @@ class ShowAcademicYear extends DataTableComponent
         $this->notify($message);
     }
 
-    public function publishCalendar(PublishAcademicCalendar $publishAcademicCalendar): void
+    public function publishCalendar(PublishAcademicCalendar $publishAcademicCalendar, AcademicYearService $academicYears): void
     {
         abort_unless(auth()->user()?->can('update', $this->academicYear), 403);
 
         try {
             $this->academicYear = $publishAcademicCalendar->publish($this->academicYear, auth()->user());
+            $academicYears->setSchoolDefaultAcademicYear($this->academicYear);
+            $academicYears->setAcademicYear($this->academicYear->id, auth()->user());
         } catch (InvalidValueException $exception) {
             $this->addError('calendar', $exception->getMessage());
         }

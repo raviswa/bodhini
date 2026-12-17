@@ -1,15 +1,22 @@
 @php
     $periodLabel = strtolower(school_term('period', 'term'));
+    $yearLabel = strtolower(school_term('academic_year', 'school year'));
     $workingPeriodDiffers = $currentPeriod?->id !== null && $workingPeriod?->id !== $currentPeriod->id;
     $canPick = $this->canChange() && $academicPeriods->isNotEmpty() && !$calendarError;
+    $canChooseYear = $this->canChangeYear() && $academicYears->isNotEmpty();
+    $showBar = $academicYear !== null || $canChooseYear;
+    $yearOptions = $academicYear === null
+        ? $academicYears
+        : ($academicYears->contains('id', $academicYear->id) ? $academicYears : $academicYears->prepend($academicYear));
+    $showYearSelect = $canChooseYear && ($academicYear === null || $yearOptions->count() > 1);
 @endphp
 
 {{-- Keep the root unconditional; leading directive markers break Livewire's root-tag detection. --}}
 <div @class([
-    'border-b px-4 py-1.5 md:px-6' => $academicYear !== null && $compact,
-    'min-w-0' => $academicYear !== null && !$compact,
+    'border-b px-4 py-1.5 md:px-6' => $showBar && $compact,
+    'min-w-0' => $showBar && !$compact,
 ])>
-    @if ($academicYear !== null)
+    @if ($showBar)
         <div @class([
             'flex flex-wrap items-center gap-x-4 gap-y-1',
             'mx-auto max-w-screen-2xl text-xs' => $compact,
@@ -21,18 +28,20 @@
                     'h-11 text-xs sm:h-8' => $compact,
                     'h-11 text-sm' => !$compact,
                 ];
-                $yearOptions = $academicYears->contains('id', $academicYear->id) ? $academicYears : $academicYears->prepend($academicYear);
             @endphp
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-muted-foreground">Working</span>
-                @if ($compact && $this->canChangeYear() && $yearOptions->count() > 1)
-                    <label for="working-year" class="sr-only">Working {{ strtolower(school_term('academic_year', 'school year')) }}</label>
+                @if ($showYearSelect)
+                    <label for="working-year" class="sr-only">Working {{ $yearLabel }}</label>
                     <select id="working-year" wire:model.live="workingYearId" wire:loading.attr="disabled" @class($selectClasses) {{ field_error_bindings('workingYearId') }}>
+                        @if ($academicYear === null)
+                            <option value="">Choose {{ $yearLabel }}</option>
+                        @endif
                         @foreach ($yearOptions as $yearOption)
                             <option value="{{ $yearOption->id }}">{{ $yearOption->name }}</option>
                         @endforeach
                     </select>
-                @elseif ($compact)
+                @elseif ($academicYear !== null)
                     <span class="font-medium">{{ $academicYear->name }}</span>
                 @endif
                 @if ($canPick)
@@ -42,7 +51,7 @@
                             <option value="{{ $academicPeriod->id }}">{{ $academicPeriod->displayName }}</option>
                         @endforeach
                     </select>
-                @else
+                @elseif ($academicYear !== null)
                     <span class="font-medium">{{ $workingPeriod?->displayName ?? 'No '.$periodLabel }}</span>
                 @endif
             </div>
@@ -57,7 +66,7 @@
                     <span class="size-1.5 rounded-full bg-current"></span>
                     Today is {{ $currentPeriod->displayName }}
                 </span>
-            @elseif ($currentPeriod === null)
+            @elseif ($academicYear !== null && $currentPeriod === null)
                 <span class="text-muted-foreground">No {{ $periodLabel }} today</span>
             @endif
 

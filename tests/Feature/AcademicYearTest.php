@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\AcademicPeriodStatus;
 use App\Enums\Role;
+use App\Livewire\ListAcademicYearsTable;
 use App\Livewire\SetAcademicPeriod;
 use App\Livewire\ShowAcademicYear;
 use App\Models\AcademicPeriod;
@@ -238,13 +239,23 @@ class AcademicYearTest extends TestCase
 
     public function test_an_authorized_user_can_set_a_published_calendar_as_the_working_calendar(): void
     {
-        $academicYear = AcademicYear::factory()->create(['school_id' => current_school_id()]);
+        $school = current_school();
+        $existingDefault = AcademicYear::factory()->create(['school_id' => $school->id]);
         AcademicPeriod::factory()->create([
-            'school_id' => current_school_id(),
+            'school_id' => $school->id,
+            'academic_year_id' => $existingDefault->id,
+            'parent_id' => null,
+        ]);
+        $school->academic_year_id = $existingDefault->id;
+        $school->academic_period_id = $existingDefault->topLevelPeriods()->value('id');
+        $school->save();
+
+        $academicYear = AcademicYear::factory()->create(['school_id' => $school->id]);
+        AcademicPeriod::factory()->create([
+            'school_id' => $school->id,
             'academic_year_id' => $academicYear->id,
             'parent_id' => null,
         ]);
-        $schoolBefore = current_school()->academic_year_id;
 
         $this->authorized_user(['set academic year']);
 
@@ -255,7 +266,39 @@ class AcademicYearTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame($academicYear->id, session(AcademicPeriodContext::YEAR_SESSION_KEY));
-        $this->assertSame($schoolBefore, current_school()->fresh()->academic_year_id);
+        $this->assertSame($existingDefault->id, $school->fresh()->academic_year_id);
+    }
+
+    public function test_choosing_a_working_year_sets_the_school_default_when_none_exists(): void
+    {
+        $school = current_school();
+        $school->academic_year_id = null;
+        $school->academic_period_id = null;
+        $school->save();
+        academic_period_context()->forget();
+        session()->forget([
+            AcademicPeriodContext::YEAR_SESSION_KEY,
+            AcademicPeriodContext::ACADEMIC_PERIOD_SESSION_KEY,
+        ]);
+
+        $academicYear = AcademicYear::factory()->create(['school_id' => $school->id]);
+        AcademicPeriod::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $academicYear->id,
+            'parent_id' => null,
+        ]);
+
+        $this->authorized_user(['set academic year']);
+
+        Livewire::test(SetAcademicPeriod::class, ['compact' => true])
+            ->assertSeeHtml('id="working-year"')
+            ->assertSeeHtml('Choose '.strtolower(school_term('academic_year', 'school year')))
+            ->set('workingYearId', $academicYear->id)
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame($academicYear->id, session(AcademicPeriodContext::YEAR_SESSION_KEY));
+        $this->assertSame($academicYear->id, $school->fresh()->academic_year_id);
     }
 
     public function test_a_school_calendar_of_another_school_cannot_be_set(): void
@@ -324,5 +367,34 @@ class AcademicYearTest extends TestCase
         $this->authorized_user(['read academic year'], $school);
 
         Livewire::test(ShowAcademicYear::class, ['academicYear' => $otherYear])->assertForbidden();
+    }
+
+    public function test_an_authorized_user_can_use_a_year_as_working_from_the_list(): void
+    {
+        $school = current_school();
+        $school->academic_year_id = null;
+        $school->academic_period_id = null;
+        $school->save();
+        academic_period_context()->forget();
+        session()->forget([
+            AcademicPeriodContext::YEAR_SESSION_KEY,
+            AcademicPeriodContext::ACADEMIC_PERIOD_SESSION_KEY,
+        ]);
+
+        $academicYear = AcademicYear::factory()->create(['school_id' => $school->id]);
+        AcademicPeriod::factory()->create([
+            'school_id' => $school->id,
+            'academic_year_id' => $academicYear->id,
+            'parent_id' => null,
+        ]);
+
+        $this->authorized_user(['read academic year', 'set academic year']);
+
+        Livewire::test(ListAcademicYearsTable::class)
+            ->call('useAsWorkingYear', $academicYear->id)
+            ->assertRedirect();
+
+        $this->assertSame($academicYear->id, session(AcademicPeriodContext::YEAR_SESSION_KEY));
+        $this->assertSame($academicYear->id, $school->fresh()->academic_year_id);
     }
 }

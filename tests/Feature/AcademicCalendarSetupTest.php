@@ -364,6 +364,8 @@ class AcademicCalendarSetupTest extends TestCase
         $this->assertSame(AcademicPeriodStatus::Scheduled, $calendar->status);
         $this->assertCount(3, $calendar->topLevelPeriods()->where('status', AcademicPeriodStatus::Scheduled)->get());
         $this->assertSame($actor?->id, $calendar->statusChanges()->firstOrFail()->changed_by);
+        $this->assertSame($calendar->id, $this->workingSchool()->fresh()->academic_year_id);
+        $this->assertSame($calendar->id, current_academic_year_id());
     }
 
     public function test_setup_rollover_shows_a_preview_before_creating_new_year_setup(): void
