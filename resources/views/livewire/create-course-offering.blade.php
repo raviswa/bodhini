@@ -1,28 +1,16 @@
-<div class="mx-auto flex w-full max-w-3xl flex-col gap-8">
+<div class="mx-auto flex w-full max-w-5xl flex-col gap-8">
     @php
         $controlClasses = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
         $sectionTerm = strtolower(school_term('section', 'section'));
         $sectionsTerm = strtolower(school_terms('section', 'sections'));
+        $subjectTerm = strtolower(school_term('course', 'subject'));
+        $subjectsTerm = strtolower(school_terms('course', 'subjects'));
         $isGroup = $selectedLevel?->is_group ?? false;
         $choosesSections = !$isGroup && in_array($rosterMode, [\App\Enums\RosterMode::HomeSection->value, \App\Enums\RosterMode::CombinedHomeSections->value], true);
     @endphp
 
-    <form wire:submit="save" class="flex flex-col gap-6" aria-label="Add a subject to this year">
+    <form wire:submit="save" class="flex flex-col gap-6" aria-label="Add {{ $subjectsTerm }} to this year">
         <div class="grid gap-4 sm:grid-cols-2">
-            <div class="flex flex-col gap-2">
-                <label for="subject" class="text-sm font-medium">{{ school_term('course', 'Subject') }}</label>
-                <select id="subject" wire:model="subjectId" class="{{ $controlClasses }}" {{ field_error_bindings('subjectId') }}>
-                    <option value="">Choose</option>
-                    @foreach ($subjects as $subject)
-                        <option value="{{ $subject->id }}">{{ $subject->name }}</option>
-                    @endforeach
-                </select>
-                @if ($subjects->isEmpty())
-                    <a href="{{ route('subjects.create', array_filter(['setup' => $setup ? 1 : null, 'academic_year_id' => $academicYearId])) }}" class="text-sm font-medium underline underline-offset-4">Create a subject first</a>
-                @endif
-                <x-field-error name="subjectId" />
-            </div>
-
             <div class="flex flex-col gap-2">
                 <label for="academic-year" class="text-sm font-medium">{{ school_term('academic_year', 'School year') }}</label>
                 <select id="academic-year" wire:model.live="academicYearId" class="{{ $controlClasses }}" {{ field_error_bindings('academicYearId') }}>
@@ -60,7 +48,9 @@
                     <option value="">Choose</option>
                     <option value="all">All {{ strtolower(school_terms('period', 'periods')) }} in the {{ strtolower(school_term('academic_year', 'school year')) }}</option>
                     @foreach ($selectedYear?->topLevelPeriods ?? [] as $academicPeriod)
-                        <option value="{{ $academicPeriod->id }}">{{ $academicPeriod->display_name }}</option>
+                        <option value="{{ $academicPeriod->id }}">
+                            {{ $academicPeriod->display_name }}@if ($academicPeriod->isClosed()) ({{ $academicPeriod->status->label() }})@endif
+                        </option>
                     @endforeach
                 </select>
                 <x-field-error name="academicPeriodId" />
@@ -119,29 +109,84 @@
             @endif
         </fieldset>
 
-        <div class="flex flex-col gap-2 sm:w-96">
-            <label for="offering-name" class="text-sm font-medium">Name</label>
-            <input type="text" id="offering-name" wire:model="name" maxlength="100" placeholder="Optional, such as Algebra B" class="{{ $controlClasses }}" {{ field_error_bindings('name') }}>
-            <p class="text-xs text-muted-foreground">Name it when the same subject runs more than once for this {{ strtolower(school_term('class_level', 'class')) }}.</p>
-            <x-field-error name="name" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 sm:w-96">
-            <div class="flex flex-col gap-2">
-                <label for="planned-periods-per-week" class="text-sm font-medium">Periods a week</label>
-                <input type="number" id="planned-periods-per-week" wire:model="plannedPeriodsPerWeek" min="1" max="80" class="{{ $controlClasses }}" {{ field_error_bindings('plannedPeriodsPerWeek') }}>
-                <x-field-error name="plannedPeriodsPerWeek" />
+        <div class="flex flex-col gap-3">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-semibold">{{ ucfirst($subjectsTerm) }}</h2>
+                    <p class="text-sm text-muted-foreground">Add each {{ $subjectTerm }} for this class and term. Closed terms stay draft until the term is open again.</p>
+                </div>
+                @if ($subjects->isEmpty())
+                    <a href="{{ route('subjects.create', array_filter(['setup' => $setup ? 1 : null, 'academic_year_id' => $academicYearId])) }}" class="text-sm font-medium underline underline-offset-4">Create a {{ $subjectTerm }} first</a>
+                @endif
             </div>
-            <div class="flex flex-col gap-2">
-                <label for="capacity" class="text-sm font-medium">Capacity</label>
-                <input type="number" id="capacity" wire:model="capacity" min="1" max="5000" placeholder="No limit" class="{{ $controlClasses }}" {{ field_error_bindings('capacity') }}>
-                <x-field-error name="capacity" />
+
+            <div class="overflow-x-auto rounded-md border">
+                <table class="w-full min-w-[40rem] text-sm" aria-label="{{ ucfirst($subjectsTerm) }} to add">
+                    <thead class="border-b bg-muted/40 text-left">
+                        <tr>
+                            <th scope="col" class="px-3 py-2 font-medium">{{ school_term('course', 'Subject') }}</th>
+                            <th scope="col" class="px-3 py-2 font-medium">Name</th>
+                            <th scope="col" class="px-3 py-2 font-medium">Periods a week</th>
+                            <th scope="col" class="px-3 py-2 font-medium">Capacity</th>
+                            <th scope="col" class="px-3 py-2 font-medium"><span class="sr-only">Remove row</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($rows as $index => $row)
+                            <tr wire:key="offering-row-{{ $index }}" class="border-b last:border-b-0">
+                                <td class="px-3 py-2 align-top">
+                                    <label for="row-subject-{{ $index }}" class="sr-only">{{ school_term('course', 'Subject') }} for row {{ $index + 1 }}</label>
+                                    <select id="row-subject-{{ $index }}" wire:model="rows.{{ $index }}.subject_id" class="{{ $controlClasses }}" {{ field_error_bindings('rows.'.$index.'.subject_id') }}>
+                                        <option value="">Choose</option>
+                                        @foreach ($subjects as $subject)
+                                            <option value="{{ $subject->id }}">{{ $subject->name }}</option>
+                                        @endforeach
+                                    </select>
+                                    <x-field-error name="rows.{{ $index }}.subject_id" class="mt-1" />
+                                </td>
+                                <td class="px-3 py-2 align-top">
+                                    <label for="row-name-{{ $index }}" class="sr-only">Name for row {{ $index + 1 }}</label>
+                                    <input type="text" id="row-name-{{ $index }}" wire:model="rows.{{ $index }}.name" maxlength="100" placeholder="Optional" class="{{ $controlClasses }}" {{ field_error_bindings('rows.'.$index.'.name') }}>
+                                    <x-field-error name="rows.{{ $index }}.name" class="mt-1" />
+                                </td>
+                                <td class="px-3 py-2 align-top">
+                                    <label for="row-periods-{{ $index }}" class="sr-only">Periods a week for row {{ $index + 1 }}</label>
+                                    <input type="number" id="row-periods-{{ $index }}" wire:model="rows.{{ $index }}.planned_periods_per_week" min="1" max="80" class="{{ $controlClasses }}" {{ field_error_bindings('rows.'.$index.'.planned_periods_per_week') }}>
+                                    <x-field-error name="rows.{{ $index }}.planned_periods_per_week" class="mt-1" />
+                                </td>
+                                <td class="px-3 py-2 align-top">
+                                    <label for="row-capacity-{{ $index }}" class="sr-only">Capacity for row {{ $index + 1 }}</label>
+                                    <input type="number" id="row-capacity-{{ $index }}" wire:model="rows.{{ $index }}.capacity" min="1" max="5000" placeholder="No limit" class="{{ $controlClasses }}" {{ field_error_bindings('rows.'.$index.'.capacity') }}>
+                                    <x-field-error name="rows.{{ $index }}.capacity" class="mt-1" />
+                                </td>
+                                <td class="px-3 py-2 align-top">
+                                    <button
+                                        type="button"
+                                        class="h-11 select-none rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                                        wire:click="removeRow({{ $index }})"
+                                        wire:loading.attr="disabled"
+                                        @disabled(count($rows) <= 1)
+                                        aria-label="Remove row {{ $index + 1 }}"
+                                    >
+                                        Remove
+                                    </button>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            <div>
+                <april:button type="button" variant="outline" class="h-11 select-none" wire:click="addRow" wire:loading.attr="disabled">
+                    Add another {{ $subjectTerm }}
+                </april:button>
             </div>
         </div>
 
         <div class="flex flex-col-reverse gap-3 border-t pt-6 sm:flex-row sm:justify-end">
             <april:button-link href="{{ $setup && $academicYearId ? route('academic-years.setup', [$academicYearId, 'subjects']) : route('course-offerings.index') }}" variant="ghost" class="h-11 select-none">Cancel</april:button-link>
-            <april:button type="submit" class="h-11 select-none" wire:loading.attr="disabled" wire:target="save">Add subject</april:button>
+            <april:button type="submit" class="h-11 select-none" wire:loading.attr="disabled" wire:target="save">Add {{ $subjectsTerm }}</april:button>
         </div>
     </form>
 </div>

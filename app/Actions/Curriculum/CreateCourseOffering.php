@@ -216,10 +216,6 @@ class CreateCourseOffering
             RosterMode::AcademicLevel => $this->requireEmptyRoster($academicCycleSectionIds, $studentRecordIds, 'A whole-level offering does not select sections or individual learners.'),
             RosterMode::IndividualRoster => $this->requireIndividualRoster($academicCycleSectionIds, $studentRecordIds, $sectionsLabel),
         };
-
-        if ($academicYear->isClosed() || $academicPeriod->isClosed()) {
-            throw new InvalidValueException('Reopen the academic cycle before creating a course offering.');
-        }
     }
 
     /**

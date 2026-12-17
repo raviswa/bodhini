@@ -119,7 +119,11 @@ class SetUpSubjectAcrossLevels extends Component
         try {
             $created = $createCourseOfferingsForLevels->create($subject, $this->academicYear, $this->academicPeriodId, $plan, auth()->user());
         } catch (InvalidValueException $exception) {
-            $this->addError('levelIds', $exception->getMessage());
+            $message = $exception->getMessage();
+            $field = str_contains(strtolower($message), 'period') || str_contains(strtolower($message), 'cycle')
+                ? 'academicPeriodId'
+                : 'levelIds';
+            $this->addError($field, $message);
 
             return;
         }

@@ -23,7 +23,9 @@
                     <option value="">Choose {{ with_indefinite_article(strtolower(school_term('period', 'period'))) }}</option>
                     <option value="all">All {{ strtolower(school_terms('period', 'periods')) }} in {{ $academicYear->name }}</option>
                     @foreach ($academicYear->topLevelPeriods as $academicPeriod)
-                        <option value="{{ $academicPeriod->id }}">{{ $academicPeriod->display_name }}</option>
+                        <option value="{{ $academicPeriod->id }}">
+                            {{ $academicPeriod->display_name }}@if ($academicPeriod->isClosed()) ({{ $academicPeriod->status->label() }})@endif
+                        </option>
                     @endforeach
                 </select>
                 <x-field-error name="academicPeriodId" class="mt-1" />

@@ -227,7 +227,7 @@ class CourseOfferingTest extends TestCase
             ->assertViewHas('rosterModes', [RosterMode::AcademicLevel, RosterMode::IndividualRoster])
             ->set('rosterMode', RosterMode::IndividualRoster->value)
             ->assertSee($gradeTen->qualifiedName())
-            ->set('subjectId', $subject->id)
+            ->set('rows.0.subject_id', $subject->id)
             ->set('academicPeriodId', (string) $academicPeriod->id)
             ->set('studentRecordIds', [(string) $tenth->id, (string) $eleventh->id])
             ->call('save')
@@ -363,13 +363,13 @@ class CourseOfferingTest extends TestCase
             ->assertSee('Combined streams')
             ->assertSee('All '.strtolower(school_terms('period', 'periods')).' in the '.strtolower(school_term('academic_year', 'school year')))
             ->assertDontSee('home section')
-            ->set('subjectId', $subject->id)
+            ->set('rows.0.subject_id', $subject->id)
+            ->set('rows.0.planned_periods_per_week', 5)
             ->set('academicLevelId', $academicLevel->id)
             ->assertSee($cycleSection->label ?? $cycleSection->name)
             ->set('rosterMode', RosterMode::HomeSection->value)
             ->set('academicCycleSectionIds', [$cycleSection->id])
             ->set('academicPeriodId', 'all')
-            ->set('plannedPeriodsPerWeek', 5)
             ->call('save')
             ->assertHasNoErrors()
             ->assertRedirect(route('course-offerings.index'));
@@ -837,7 +837,7 @@ class CourseOfferingTest extends TestCase
         $before = CourseOffering::query()->where('subject_id', $subject->id)->count();
 
         Livewire::test(CreateCourseOfferingForm::class, ['academicYearId' => $academicYear->id])
-            ->set('subjectId', $subject->id)
+            ->set('rows.0.subject_id', $subject->id)
             ->set('academicLevelId', $academicLevel->id)
             ->set('rosterMode', RosterMode::HomeSection->value)
             ->set('academicPeriodId', (string) $otherPeriod->id)
@@ -845,6 +845,102 @@ class CourseOfferingTest extends TestCase
             ->assertHasErrors(['academicCycleSectionIds' => 'required', 'academicPeriodId']);
 
         $this->assertSame($before, CourseOffering::query()->where('subject_id', $subject->id)->count());
+    }
+
+    public function test_a_draft_offering_can_be_created_for_a_closed_period(): void
+    {
+        $this->authorized_user([]);
+        [$subject, $academicYear, $academicPeriod, $academicLevel] = $this->courseContext(AcademicPeriodStatus::Closed);
+
+        $courseOffering = app(CreateCourseOffering::class)->create(
+            $subject,
+            $academicYear,
+            $academicPeriod,
+            $academicLevel,
+            [],
+            RosterMode::AcademicLevel,
+        );
+
+        $this->assertSame(CourseOfferingStatus::Draft, $courseOffering->status);
+        $this->assertTrue($academicPeriod->fresh()->isClosed());
+    }
+
+    public function test_a_closed_period_offering_still_cannot_activate(): void
+    {
+        $this->authorized_user([]);
+        [$subject, $academicYear, $academicPeriod, $academicLevel] = $this->courseContext(AcademicPeriodStatus::Closed);
+        $courseOffering = app(CreateCourseOffering::class)->create(
+            $subject,
+            $academicYear,
+            $academicPeriod,
+            $academicLevel,
+            [],
+            RosterMode::AcademicLevel,
+        );
+
+        $this->expectException(InvalidValueException::class);
+
+        app(ChangeCourseOfferingStatus::class)->change($courseOffering, CourseOfferingStatus::Active);
+    }
+
+    public function test_the_add_subject_form_saves_multiple_rows_in_one_submit(): void
+    {
+        $this->authorized_user(['create subject', 'read subject']);
+        [$firstSubject, $academicYear, $academicPeriod, $academicLevel, $cycleSection] = $this->courseContext();
+        $secondSubject = Subject::factory()->create(['school_id' => $this->workingSchool()->id]);
+
+        Livewire::test(CreateCourseOfferingForm::class, ['academicYearId' => $academicYear->id])
+            ->set('academicLevelId', $academicLevel->id)
+            ->set('rosterMode', RosterMode::HomeSection->value)
+            ->set('academicCycleSectionIds', [$cycleSection->id])
+            ->set('academicPeriodId', (string) $academicPeriod->id)
+            ->set('rows.0.subject_id', $firstSubject->id)
+            ->call('addRow')
+            ->set('rows.1.subject_id', $secondSubject->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('course-offerings.index'));
+
+        $this->assertDatabaseHas('course_offerings', [
+            'school_id' => $this->workingSchool()->id,
+            'subject_id' => $firstSubject->id,
+            'academic_period_id' => $academicPeriod->id,
+        ]);
+        $this->assertDatabaseHas('course_offerings', [
+            'school_id' => $this->workingSchool()->id,
+            'subject_id' => $secondSubject->id,
+            'academic_period_id' => $academicPeriod->id,
+        ]);
+    }
+
+    public function test_all_periods_creates_drafts_when_one_term_is_closed(): void
+    {
+        $this->authorized_user(['create subject', 'read subject']);
+        [$subject, $academicYear, $openPeriod, $academicLevel, $cycleSection] = $this->courseContext();
+        $closedPeriod = AcademicPeriod::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'academic_year_id' => $academicYear->id,
+            'status' => AcademicPeriodStatus::Closed,
+            'position' => 2,
+        ]);
+
+        Livewire::test(CreateCourseOfferingForm::class, ['academicYearId' => $academicYear->id])
+            ->assertSee($closedPeriod->name)
+            ->assertSee('(Closed)')
+            ->set('academicLevelId', $academicLevel->id)
+            ->set('rosterMode', RosterMode::HomeSection->value)
+            ->set('academicCycleSectionIds', [$cycleSection->id])
+            ->set('academicPeriodId', 'all')
+            ->set('rows.0.subject_id', $subject->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('course-offerings.index'));
+
+        $this->assertSame(2, CourseOffering::query()
+            ->where('subject_id', $subject->id)
+            ->whereIn('academic_period_id', [$openPeriod->id, $closedPeriod->id])
+            ->where('status', CourseOfferingStatus::Draft)
+            ->count());
     }
 
     public function test_choosing_a_group_switches_the_form_to_everyone_in_the_group(): void
