@@ -179,10 +179,15 @@ class ShowAcademicYear extends DataTableComponent
             ->values();
         $nextSetupStep = app(AcademicYearSetupProgress::class)->for($this->academicYear)['current'];
 
+        $school = current_school();
+        $examsEnabled = $school !== null && modules()->enabled('exams', $school);
+
         return view('livewire.show-academic-year', array_merge($this->aprilTablePayload(), [
-            'canEditExams' => auth()->user()->can('update exam'),
-            'canDeleteExams' => auth()->user()->can('delete exam'),
-            'canCreateExams' => auth()->user()->can('create exam') && $this->academicYear->status->acceptsExamPlanning(),
+            'canEditExams' => $examsEnabled && auth()->user()->can('update exam'),
+            'canDeleteExams' => $examsEnabled && auth()->user()->can('delete exam'),
+            'canCreateExams' => $examsEnabled
+                && auth()->user()->can('create exam')
+                && $this->academicYear->status->acceptsExamPlanning(),
             'canEditCalendar' => auth()->user()->can('update', $this->academicYear),
             'canCreatePeriods' => auth()->user()->can('create', AcademicPeriod::class)
                 && !$this->academicYear->status->isFrozen(),

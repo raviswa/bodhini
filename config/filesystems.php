@@ -38,7 +38,8 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => env('APP_URL').'/storage',
+            // Relative so logos work when APP_URL lags behind the public hostname.
+            'url' => '/storage',
             'visibility' => 'public',
         ],
 

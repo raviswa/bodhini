@@ -164,10 +164,10 @@ return [
             'order' => 310,
             'routes' => ['exams.'],
             'permissions' => ['read exam', 'create exam', 'update exam', 'delete exam', 'menu-exam'],
-            'requires_any_of' => [],
+            'requires_any_of' => ['tuition'],
             'requires_all_of' => [],
             'conditions' => [],
-            'status' => 'deprecated_hidden',
+            'status' => 'core',
         ],
 
         [

@@ -30,7 +30,7 @@ class ModuleRegistryTest extends TestCase
         $this->assertFalse($registry->enabled('subjects', $campus));
     }
 
-    public function test_tuition_enables_subjects_but_not_gradebooks_or_syllabi(): void
+    public function test_tuition_enables_subjects_and_exams_but_not_gradebooks_or_syllabi(): void
     {
         $organization = Organization::factory()->create();
         $campus = School::factory()->create(['organization_id' => $organization->id]);
@@ -39,10 +39,23 @@ class ModuleRegistryTest extends TestCase
         app(SetOrganizationOfferings::class)->set($organization, [Offering::Tuition]);
 
         $this->assertTrue($registry->enabled('subjects', $campus));
+        $this->assertTrue($registry->enabled('exams', $campus));
         $this->assertFalse($registry->enabled('gradebooks', $campus));
-        $this->assertFalse($registry->enabled('exams', $campus));
         $this->assertFalse($registry->enabled('syllabi', $campus));
         $this->assertSame(ModuleStatus::Optional, $registry->get('syllabi')->status);
+        $this->assertSame(ModuleStatus::Core, $registry->get('exams')->status);
+    }
+
+    public function test_preschool_does_not_enable_exams(): void
+    {
+        $organization = Organization::factory()->create();
+        $campus = School::factory()->create(['organization_id' => $organization->id]);
+        $registry = app(ModuleRegistry::class);
+
+        app(SetOrganizationOfferings::class)->set($organization, [Offering::Preschool]);
+
+        $this->assertFalse($registry->enabled('exams', $campus));
+        $this->assertFalse($registry->enabled('subjects', $campus));
     }
 
     public function test_deprecated_hidden_modules_stay_off_unless_support_override(): void
