@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Actions\Organization\GrantOrganizationMembership;
+use App\Enums\StaffDesignation;
 use App\Livewire\CreateTeacherForm;
 use App\Livewire\EditTeacherForm;
 use App\Livewire\ListTeachersTable;
 use App\Models\School;
+use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Traits\FeatureTestTrait;
@@ -63,7 +65,11 @@ class TeacherTest extends TestCase
 
     public function test_create_teacher_can_be_accessed_by_authorised_users()
     {
-        $this->authorized_user(['create teacher'])->get('dashboard/teachers/create')->assertOk();
+        $this->authorized_user(['create teacher'])
+            ->get('dashboard/teachers/create')
+            ->assertOk()
+            ->assertSee('Designation')
+            ->assertSee('Caretaker');
     }
 
     public function test_unauthorised_users_cannot_create_teachers(): void
@@ -95,6 +101,7 @@ class TeacherTest extends TestCase
 
         $component->assertRedirect(route('teachers.show', $person));
         $this->assertTrue($person->hasRole('teacher'));
+        $this->assertSame('Teacher', $person->staffProfiles()->first()?->job_title);
         $this->assertSame('Flat 3', $person->address_line_2);
         $this->assertSame('Nigerian', $person->nationality);
         $this->assertSame('100001', $person->postal_code);
@@ -117,6 +124,46 @@ class TeacherTest extends TestCase
             ->assertHasErrors(['email' => "{$enrollment->user->name} is a learner. A learner cannot be made staff."]);
 
         $this->assertFalse($enrollment->user->refresh()->hasRole('teacher'));
+    }
+
+    public function test_a_caretaker_is_staff_and_is_not_given_the_teacher_role(): void
+    {
+        $email = $this->faker()->unique()->freeEmail();
+        $this->authorized_user(['create teacher', 'read teacher']);
+
+        Livewire::test(CreateTeacherForm::class)
+            ->set('name', 'Meena Caretaker')
+            ->set('email', $email)
+            ->set('gender', 'Female')
+            ->set('designation', StaffDesignation::Caretaker->value)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertRedirect();
+
+        $person = User::query()->where('email', $email)->sole();
+
+        $this->assertFalse($person->hasRole('teacher'));
+        $this->assertSame('Caretaker', $person->staffProfiles()->first()?->job_title);
+
+        Livewire::test(ListTeachersTable::class)
+            ->assertSee('Meena Caretaker')
+            ->assertSee('Caretaker');
+    }
+
+    public function test_a_teacher_can_be_recorded_as_a_caretaker(): void
+    {
+        $person = User::factory()->create();
+        $person->assignRole('teacher');
+        $this->authorized_user(['update teacher']);
+        auth()->user()->assignRole('teacher');
+
+        Livewire::test(EditTeacherForm::class, ['teacher' => $person])
+            ->set('designation', StaffDesignation::Caretaker->value)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($person->fresh()->hasRole('teacher'));
+        $this->assertSame('Caretaker', StaffProfile::query()->where('user_id', $person->id)->first()?->job_title);
     }
 
     public function test_edit_teacher_cannot_be_accessed_to_unauthorised_users()

@@ -42,6 +42,7 @@ class ImportTest extends TestCase
 
         $this->assertArrayHasKey('students', $imports);
         $this->assertArrayHasKey('staff', $imports);
+        $this->assertArrayHasKey('parents', $imports);
     }
 
     public function test_an_unknown_import_is_refused(): void
@@ -58,12 +59,24 @@ class ImportTest extends TestCase
         $reader = app(CsvReader::class);
 
         foreach (array_keys($registry->all()) as $key) {
+            if ($registry->isWorkbook($key)) {
+                continue;
+            }
+
             $importer = $registry->get($key);
             $rows = $reader->parse($templates->csv($importer));
 
             $this->assertCount(1, $rows);
             $this->assertSame($importer->exampleRow(), $rows[0]);
         }
+    }
+
+    public function test_the_registry_lists_school_onboarding(): void
+    {
+        $imports = app(ImportRegistry::class)->all();
+
+        $this->assertArrayHasKey('school_onboarding', $imports);
+        $this->assertSame('School onboarding', $imports['school_onboarding']);
     }
 
     public function test_a_csv_is_read_by_its_column_names(): void
@@ -195,6 +208,53 @@ class ImportTest extends TestCase
         $this->assertSame(4, $batch->invalid_count);
         $this->assertSame(['There is no level called Level nine.'], $batch->rows()->where('line_number', 3)->sole()->errors);
         $this->assertSame(["The level {$academicLevel->name} has no section called Z in this cycle."], $batch->rows()->where('line_number', 4)->sole()->errors);
+    }
+
+    public function test_a_parent_import_creates_the_account_and_links_the_child(): void
+    {
+        $this->authorized_user(['create import', 'apply import']);
+        $enrollment = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'admission_number' => 'VS-2026-001',
+        ]);
+        $runner = app(ImportRunner::class);
+
+        $runner->apply($runner->stage('parents', [[
+            'name' => 'Ananya Rao',
+            'email' => 'ananya.rao@example.test',
+            'phone' => '9884341413',
+            'admission_number' => 'VS-2026-001',
+            'relationship' => 'Mother',
+            'is_fee_payer' => '1',
+        ]]));
+
+        $parent = User::query()->where('email', 'ananya.rao@example.test')->firstOrFail();
+        $linked = $parent->parentRecord?->students()->whereKey($enrollment->user_id)->first();
+
+        $this->assertTrue($parent->hasRole(Role::Parent));
+        $this->assertSame('9884341413', $parent->phone);
+        $this->assertNotNull($linked);
+        $this->assertSame('Mother', $linked->pivot->relationship);
+        $this->assertTrue((bool) $linked->pivot->is_fee_payer);
+    }
+
+    public function test_a_parent_import_refuses_a_learner(): void
+    {
+        $this->authorized_user(['create import', 'apply import']);
+        $enrollment = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+        ]);
+        $enrollment->user->forceFill(['email' => 'learner@example.test'])->save();
+        $runner = app(ImportRunner::class);
+
+        $batch = $runner->apply($runner->stage('parents', [[
+            'name' => 'Learner Child',
+            'email' => 'learner@example.test',
+        ]]));
+
+        $this->assertSame(0, $batch->applied_count);
+        $this->assertSame(1, $batch->invalid_count);
+        $this->assertFalse($enrollment->user->refresh()->hasRole(Role::Parent));
     }
 
     public function test_a_staff_import_reads_birthday_and_gender(): void

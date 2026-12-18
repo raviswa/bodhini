@@ -38,10 +38,22 @@ class ImportScreenTest extends TestCase
             ->assertSee('No imports yet')
             ->assertSee('Students')
             ->assertSee('Staff')
+            ->assertSee('School onboarding')
             ->assertSee('admission_number')
             ->assertSee('source_id')
             ->assertSee('Download Students template')
-            ->assertSee('Download Staff template');
+            ->assertSee('Download Staff template')
+            ->assertSee('Download Parents template')
+            ->assertSee('Download School onboarding template');
+    }
+
+    public function test_the_school_onboarding_template_downloads_as_xlsx(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $this->get(route('imports.template', 'school_onboarding'))
+            ->assertOk()
+            ->assertDownload('bodhini-school-onboarding-template.xlsx');
     }
 
     public function test_a_student_template_lists_every_column_the_import_accepts(): void
@@ -70,6 +82,18 @@ class ImportScreenTest extends TestCase
         $this->assertStringContainsString('employment_type', $csv);
         $this->assertStringContainsString('full_time', $csv);
         $this->assertStringContainsString('Priya Nair', $csv);
+    }
+
+    public function test_a_parent_template_lists_every_column_the_import_accepts(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $csv = $this->get(route('imports.template', 'parents'))->streamedContent();
+
+        $this->assertStringContainsString('name,email', $csv);
+        $this->assertStringContainsString('admission_number', $csv);
+        $this->assertStringContainsString('relationship', $csv);
+        $this->assertStringContainsString('Ananya Rao', $csv);
     }
 
     public function test_an_unknown_template_is_refused(): void

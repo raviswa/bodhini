@@ -5,7 +5,9 @@
 
     @can('apply', $batch)
         @if ($batch->status->canBeApplied())
-            @if ($batch->valid_count > 0)
+            @if ($batch->isWorkbook() && $batch->invalid_count > 0)
+                <span class="text-sm text-muted-foreground">Fix every sheet error before writing this onboarding workbook.</span>
+            @elseif ($batch->valid_count > 0)
                 <april:button type="button" wire:click="apply" class="h-11 select-none" wire:loading.attr="disabled" wire:target="apply,cancel">
                     <x-lucide-database-backup class="mr-2 size-4" />
                     Write {{ $batch->valid_count }} {{ Str::plural('row', $batch->valid_count) }}

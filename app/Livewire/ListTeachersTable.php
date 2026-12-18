@@ -31,8 +31,12 @@ class ListTeachersTable extends DataTableComponent
     protected function builder(): Builder
     {
         return User::query()
-            ->role(Role::Teacher)
-            ->ofSchool();
+            ->ofSchool()
+            ->with(['staffProfiles' => fn ($profiles) => $profiles->inSchool()])
+            ->where(function (Builder $query): void {
+                $query->where(fn (Builder $teachers) => $teachers->role(Role::Teacher))
+                    ->orWhereHas('staffProfiles', fn (Builder $profiles) => $profiles->inSchool());
+            });
     }
 
     /**
@@ -43,6 +47,7 @@ class ListTeachersTable extends DataTableComponent
         return [
             Column::make('Name', 'name')->searchable()->sortable(),
             Column::make('Email', 'email')->searchable()->sortable(),
+            Column::make('Designation', 'designation'),
             Column::make('Gender', 'gender')->searchable(),
             Column::make('Account', 'account_status'),
         ];
@@ -63,6 +68,8 @@ class ListTeachersTable extends DataTableComponent
     {
         return $rows->map(function (User $teacher): array {
             $row = $teacher->toArray();
+            $row['designation'] = $teacher->staffProfiles->first()?->job_title
+                ?? ($teacher->hasRole(Role::Teacher) ? 'Teacher' : '');
             $row['view_url'] = route('teachers.show', $teacher);
             $row['manage_url'] = route('teachers.edit', $teacher);
 

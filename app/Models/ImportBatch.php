@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ImportStatus;
 use App\Services\Import\ImportRegistry;
+use App\Services\Import\SchoolOnboardingSheets;
 use App\Traits\InSchool;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +23,7 @@ class ImportBatch extends Model
 
     protected $fillable = [
         'school_id',
+        'parent_batch_id',
         'type',
         'status',
         'source_name',
@@ -65,6 +67,26 @@ class ImportBatch extends Model
     }
 
     /**
+     * Get the workbook this sheet belongs to, when it is a child batch.
+     *
+     * @return BelongsTo<ImportBatch, $this>
+     */
+    public function parentBatch(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_batch_id');
+    }
+
+    /**
+     * Get the sheet batches staged under a workbook import.
+     *
+     * @return HasMany<ImportBatch, $this>
+     */
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_batch_id')->orderBy('id');
+    }
+
+    /**
      * Get the person who started the import.
      *
      * @return BelongsTo<User, $this>
@@ -79,6 +101,22 @@ class ImportBatch extends Model
      */
     public function typeTitle(): string
     {
-        return app(ImportRegistry::class)->all()[$this->type] ?? ucfirst($this->type);
+        $registry = app(ImportRegistry::class);
+        $titles = $registry->all();
+
+        if (isset($titles[$this->type])) {
+            return $titles[$this->type];
+        }
+
+        try {
+            return $registry->get($this->type)->title();
+        } catch (\Throwable) {
+            return ucfirst(str_replace('_', ' ', $this->type));
+        }
+    }
+
+    public function isWorkbook(): bool
+    {
+        return $this->type === SchoolOnboardingSheets::WORKBOOK_TYPE;
     }
 }

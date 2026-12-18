@@ -21,6 +21,7 @@
         ['label' => 'With errors', 'value' => $batch->invalid_count, 'hint' => 'Rows that will not be written'],
         ['label' => 'Written', 'value' => $batch->applied_count, 'hint' => 'Records this import saved'],
     ];
+    $isWorkbook = $batch->isWorkbook();
 @endphp
 
 @section('content')
@@ -29,8 +30,12 @@
             <april:alert>
                 <slot:title>Nothing is written yet</slot:title>
                 <slot:description>
-                    {{ $batch->valid_count }} {{ Str::plural('row', $batch->valid_count) }} passed the check. Read them
-                    below, then write the import. Rows with errors are left alone.
+                    @if ($isWorkbook && $batch->invalid_count > 0)
+                        Fix every sheet error before writing. Onboarding only writes when all sheets are valid.
+                    @else
+                        {{ $batch->valid_count }} {{ Str::plural('row', $batch->valid_count) }} passed the check. Read them
+                        below, then write the import. Rows with errors are left alone.
+                    @endif
                 </slot:description>
             </april:alert>
         @endif
@@ -58,12 +63,41 @@
             </slot:content>
         </april:card>
 
-        <april:card>
-            <slot:title>Rows</slot:title>
-            <slot:description>Every line the file held, and what the application found wrong with it.</slot:description>
-            <slot:content>
-                @livewire('import-row-directory', ['batch' => $batch])
-            </slot:content>
-        </april:card>
+        @if ($isWorkbook)
+            <april:card>
+                <slot:title>Sheets</slot:title>
+                <slot:description>Each sheet was checked on its own. Invalid rows block the whole workbook.</slot:description>
+                <slot:content>
+                    <div class="space-y-4">
+                        @forelse ($batch->children as $child)
+                            <div class="rounded-lg border p-4">
+                                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                                    <p class="font-medium">{{ $child->source_name ?? $child->typeTitle() }}</p>
+                                    <p class="text-sm text-muted-foreground">
+                                        {{ $child->valid_count }} ready · {{ $child->invalid_count }} with errors
+                                        @if ($child->applied_count > 0)
+                                            · {{ $child->applied_count }} written
+                                        @endif
+                                    </p>
+                                </div>
+                                <div class="mt-4">
+                                    @livewire('import-row-directory', ['batch' => $child], key('sheet-'.$child->id))
+                                </div>
+                            </div>
+                        @empty
+                            <p class="text-sm text-muted-foreground">No sheet data was staged.</p>
+                        @endforelse
+                    </div>
+                </slot:content>
+            </april:card>
+        @else
+            <april:card>
+                <slot:title>Rows</slot:title>
+                <slot:description>Every line the file held, and what the application found wrong with it.</slot:description>
+                <slot:content>
+                    @livewire('import-row-directory', ['batch' => $batch])
+                </slot:content>
+            </april:card>
+        @endif
     </div>
 @endsection

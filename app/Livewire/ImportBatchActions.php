@@ -6,6 +6,7 @@ use App\Exceptions\InvalidValueException;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\ImportBatch;
 use App\Services\Import\ImportRunner;
+use App\Services\Import\SchoolOnboardingCoordinator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
@@ -28,12 +29,14 @@ class ImportBatchActions extends Component
         $this->batch = $batch;
     }
 
-    public function apply(ImportRunner $runner): void
+    public function apply(ImportRunner $runner, SchoolOnboardingCoordinator $onboarding): void
     {
         Gate::authorize('apply', $this->batch);
 
         try {
-            $batch = $runner->apply($this->batch);
+            $batch = $this->batch->isWorkbook()
+                ? $onboarding->apply($this->batch)
+                : $runner->apply($this->batch);
         } catch (InvalidValueException $exception) {
             $this->notify($exception->getMessage(), 'danger');
 
@@ -44,12 +47,16 @@ class ImportBatchActions extends Component
         $this->redirectRoute('imports.show', $batch);
     }
 
-    public function cancel(ImportRunner $runner): void
+    public function cancel(ImportRunner $runner, SchoolOnboardingCoordinator $onboarding): void
     {
         Gate::authorize('apply', $this->batch);
 
         try {
-            $runner->cancel($this->batch);
+            if ($this->batch->isWorkbook()) {
+                $onboarding->cancel($this->batch);
+            } else {
+                $runner->cancel($this->batch);
+            }
         } catch (InvalidValueException $exception) {
             $this->notify($exception->getMessage(), 'danger');
 

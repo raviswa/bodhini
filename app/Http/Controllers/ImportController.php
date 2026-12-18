@@ -6,7 +6,9 @@ use App\Exceptions\InvalidValueException;
 use App\Models\ImportBatch;
 use App\Services\Import\ImportCsvTemplate;
 use App\Services\Import\ImportRegistry;
+use App\Services\Import\SchoolOnboardingWorkbook;
 use Illuminate\Contracts\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -17,6 +19,7 @@ class ImportController extends Controller
     public function __construct(
         private ImportRegistry $registry,
         private ImportCsvTemplate $templates,
+        private SchoolOnboardingWorkbook $onboardingWorkbook,
     ) {}
 
     /**
@@ -32,11 +35,21 @@ class ImportController extends Controller
     }
 
     /**
-     * Download a CSV whose headings match the import.
+     * Download a CSV or XLSX template for the import.
      */
-    public function template(string $type): StreamedResponse
+    public function template(string $type): StreamedResponse|BinaryFileResponse
     {
         $this->authorize('create', ImportBatch::class);
+
+        if ($this->registry->isWorkbook($type)) {
+            $path = $this->onboardingWorkbook->writeTemplate();
+
+            return response()
+                ->download($path, $this->onboardingWorkbook->templateFilename(), [
+                    'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                ])
+                ->deleteFileAfterSend();
+        }
 
         try {
             $importer = $this->registry->get($type);
@@ -63,7 +76,7 @@ class ImportController extends Controller
     {
         $this->authorize('view', $importBatch);
 
-        $importBatch->load('createdBy:id,name');
+        $importBatch->load(['createdBy:id,name', 'children']);
 
         return view('pages.import.show', ['batch' => $importBatch]);
     }

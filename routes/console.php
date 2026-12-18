@@ -5,14 +5,22 @@ use App\Console\Commands\CheckBackup;
 use App\Console\Commands\CreateBackup;
 use App\Console\Commands\EndLeaversAccess;
 use App\Console\Commands\GenerateUpcomingAcademicCycles;
+use App\Console\Commands\MatchStaticUpaBankStatements;
+use App\Console\Commands\NudgeOwnersForBankStatements;
+use App\Console\Commands\PollFeePaymentQrStatus;
 use App\Console\Commands\PostRecurringProgrammeFees;
 use App\Console\Commands\PostTermProgrammeFees;
 use App\Console\Commands\ProcessNotices;
 use App\Console\Commands\PruneExpiredInvitations;
 use App\Console\Commands\RefreshDemoData;
 use App\Console\Commands\RehearseRestore;
+use App\Console\Commands\RemindDueProgrammeFees;
+use App\Console\Commands\RemindOpenFeePaymentOrders;
+use App\Console\Commands\RetryUpiRefunds;
 use App\Console\Commands\SendAcademicCalendarReminders;
 use App\Console\Commands\SendBirthdayReminders;
+use App\Console\Commands\SweepFeePaymentOrderHolds;
+use App\Console\Commands\SweepLateUpiPayments;
 use App\Http\Controllers\HealthController;
 use App\Jobs\RecordQueueHeartbeat;
 use Illuminate\Foundation\Inspiring;
@@ -49,6 +57,15 @@ Schedule::command(SendBirthdayReminders::class)->dailyAt('06:00')->withoutOverla
 Schedule::command(PostRecurringProgrammeFees::class)->monthlyOn(1, '02:15')->withoutOverlapping()->onOneServer();
 
 Schedule::command(PostTermProgrammeFees::class)->monthlyOn(1, '02:20')->withoutOverlapping()->onOneServer();
+
+Schedule::command(SweepFeePaymentOrderHolds::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(PollFeePaymentQrStatus::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(SweepLateUpiPayments::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(RetryUpiRefunds::class)->everyTenMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(RemindOpenFeePaymentOrders::class)->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+Schedule::command(RemindDueProgrammeFees::class)->dailyAt('09:00')->withoutOverlapping()->onOneServer();
+Schedule::command(MatchStaticUpaBankStatements::class)->weeklyOn(1, '04:30')->withoutOverlapping()->onOneServer();
+Schedule::command(NudgeOwnersForBankStatements::class)->dailyAt('10:00')->withoutOverlapping()->onOneServer();
 
 // Include uploaded files so restored database references have matching files.
 Schedule::command(CreateBackup::class, ['--with-files'])->dailyAt('01:30')->withoutOverlapping()->onOneServer();

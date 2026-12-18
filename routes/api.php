@@ -11,8 +11,10 @@ use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildHealthPatchController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildPickupsController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildReceiptsLookupController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8GuardianLookupController;
+use App\Http\Controllers\Api\Autom8\Lookup\Autom8StaticUpaClaimController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8VerificationChallengeController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8VerificationController;
+use App\Http\Controllers\Api\Razorpay\RazorpayUpiWebhookController;
 use App\Http\Controllers\Api\Scanner\ScannerDeviceController;
 use App\Http\Controllers\Api\Scanner\ScannerScanController;
 use App\Http\Controllers\Api\Scanner\ScannerSyncController;
@@ -50,6 +52,10 @@ Route::prefix('scanner/v1')->group(function (): void {
     });
 });
 
+Route::post('webhooks/razorpay/{school}', RazorpayUpiWebhookController::class)
+    ->middleware('throttle:120,1')
+    ->name('webhooks.razorpay');
+
 Route::post('v1/autom8/partner/connect-completed', Autom8ConnectCallbackController::class)
     ->name('api.autom8.partner.connect-completed');
 
@@ -64,6 +70,7 @@ Route::prefix('v1/autom8')
         Route::post('verification', Autom8VerificationController::class);
         Route::get('children/{childId}/attendance', Autom8ChildAttendanceLookupController::class);
         Route::get('children/{childId}/fees', Autom8ChildFeesLookupController::class);
+        Route::post('children/{childId}/fees/static-upa-claims', Autom8StaticUpaClaimController::class);
         Route::get('children/{childId}/receipts', Autom8ChildReceiptsLookupController::class);
         Route::post('children/{childId}/edit-link', Autom8ChildEditLinkController::class);
         Route::patch('children/{childId}/details', Autom8ChildDetailsPatchController::class);

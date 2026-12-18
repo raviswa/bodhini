@@ -13,6 +13,7 @@ class ImportBatchDirectory
     {
         return ImportBatch::query()
             ->inSchool()
+            ->whereNull('parent_batch_id')
             ->with('createdBy:id,name')
             ->when($type !== null, function (Builder $query) use ($type): void {
                 $query->where('type', $type);

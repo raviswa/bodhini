@@ -1,6 +1,6 @@
 <april:card>
-    <slot:title>Teachers</slot:title>
-    <slot:description>Search and manage the teachers who belong to this school.</slot:description>
+    <slot:title>Teachers and staff</slot:title>
+    <slot:description>Search and manage teachers and other staff, such as caretakers, who belong to this school.</slot:description>
     <slot:content>
         <div class="space-y-6">
             <x-display-validation-errors />

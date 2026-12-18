@@ -23,6 +23,7 @@
         "mallardduck/blade-lucide-icons": "^2.0",
         "nnjeim/world": "^1.1",
         "opcodesio/log-viewer": "^3.1.1",
+        "openspout/openspout": "^5.16",
         "spatie/laravel-model-status": "^1.11",
         "spatie/laravel-permission": "^8.0",
         "yungifez/april-ui": "^1.0"

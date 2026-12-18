@@ -1,12 +1,18 @@
-<x-app-layout>
-    <x-slot:title>School WhatsApp — {{ $organization->name }}</x-slot:title>
+@extends('layouts.app', ['breadcrumbs' => [
+    ['href' => route('dashboard'), 'text' => 'Dashboard'],
+    ['href' => route('organizations.index'), 'text' => 'Organizations'],
+    ['href' => route('organizations.show', $organization), 'text' => $organization->name],
+    ['href' => route('organizations.whatsapp', $organization), 'text' => 'School WhatsApp', 'active'],
+]])
 
-    <div class="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
-        <header>
-            <h1 class="text-2xl font-semibold tracking-tight">School WhatsApp</h1>
-            <p class="mt-1 text-sm text-muted-foreground">Connect your academy’s WhatsApp Business number through Autom8. Org default sends when a campus has no dedicated number.</p>
-        </header>
+@section('title', 'School WhatsApp')
+
+@section('page_heading', 'School WhatsApp')
+
+@section('content')
+    <div class="mx-auto max-w-4xl space-y-4">
+        <p class="text-sm text-muted-foreground">Connect your academy’s WhatsApp Business number through Autom8. Org default sends when a campus has no dedicated number.</p>
 
         <livewire:organization-whatsapp-connect :organization="$organization" />
     </div>
-</x-app-layout>
+@endsection

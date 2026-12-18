@@ -347,13 +347,11 @@ class AdmissionsTest extends TestCase
             ->assertSee('Admissions waitlist');
     }
 
-    public function test_the_sidebar_links_the_waitlist_for_people_who_can_read_it(): void
+    public function test_the_sidebar_does_not_offer_the_admissions_waitlist(): void
     {
-        $this->authorized_user(['read student']);
-        Livewire::test(Menu::class)->assertDontSee(route('admissions.waitlist.index'));
-
         $this->authorized_user(['read admission waitlist']);
-        Livewire::test(Menu::class)->assertSee(route('admissions.waitlist.index'));
+
+        Livewire::test(Menu::class)->assertDontSee(route('admissions.waitlist.index'));
     }
 
     public function test_livewire_waitlist_flow_adds_offers_and_enrols_a_candidate(): void

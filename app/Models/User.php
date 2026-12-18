@@ -564,6 +564,16 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Employment records for this person, one per school.
+     *
+     * @return HasMany<StaffProfile, $this>
+     */
+    public function staffProfiles(): HasMany
+    {
+        return $this->hasMany(StaffProfile::class);
+    }
+
+    /**
      * Get the parent records associated with the User.
      *
      * @return HasOne

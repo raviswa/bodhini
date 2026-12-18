@@ -10,6 +10,7 @@ use App\Contracts\Autom8\Autom8Client;
 use App\Contracts\Autom8\Autom8PartnerClient;
 use App\Contracts\HoursStayedReader;
 use App\Contracts\RazorpayPaymentGateway;
+use App\Contracts\RazorpayQrGateway;
 use App\Contracts\SubscriptionGateway;
 use App\Enums\OrganizationPermission;
 use App\Enums\PlatformPermission;
@@ -33,7 +34,10 @@ use App\Services\Autom8\HttpAutom8Client;
 use App\Services\Autom8\HttpAutom8PartnerClient;
 use App\Services\Curriculum\InstructionalModelResolver;
 use App\Services\Feature\FeatureManager;
+use App\Services\Finance\Razorpay\FakeRazorpayQrClient;
+use App\Services\Finance\Razorpay\RazorpayQrClient;
 use App\Services\Finance\StubRazorpayPaymentGateway;
+use App\Services\Import\SchoolOnboardingContext;
 use App\Services\Modules\EffectiveOfferings;
 use App\Services\Modules\ModuleRegistry;
 use App\Services\Modules\ModuleSupportOverride;
@@ -97,6 +101,15 @@ class AppServiceProvider extends ServiceProvider
             StubRazorpayPaymentGateway::class,
         );
 
+        $this->app->singleton(RazorpayQrGateway::class, function (): RazorpayQrGateway {
+            if (app()->environment('testing') || config('razorpay_upi_qr.use_fake_client')) {
+                return app(FakeRazorpayQrClient::class);
+            }
+
+            return app(RazorpayQrClient::class);
+        });
+        $this->app->singleton(FakeRazorpayQrClient::class);
+
         $this->app->singleton(Autom8PartnerClient::class, function (): Autom8PartnerClient {
             if (config('autom8.use_fake_client') || app()->environment('testing')) {
                 return new FakeAutom8PartnerClient;
@@ -134,6 +147,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The instructional model of a cycle is read once per request.
         $this->app->scoped(InstructionalModelResolver::class);
+
+        // Academic year created while applying a school onboarding workbook.
+        $this->app->scoped(SchoolOnboardingContext::class);
     }
 
     public function boot(): void

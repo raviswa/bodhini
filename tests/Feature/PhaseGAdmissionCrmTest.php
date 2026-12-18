@@ -20,6 +20,15 @@ class PhaseGAdmissionCrmTest extends TestCase
     use FeatureTestTrait;
     use RefreshDatabase;
 
+    public function test_the_enquiries_page_renders_for_someone_who_can_read_it(): void
+    {
+        $this->authorized_user(['read admission enquiries'])
+            ->get(route('admissions.enquiries.index'))
+            ->assertOk()
+            ->assertSee('Admission enquiries')
+            ->assertSee('New enquiry');
+    }
+
     public function test_admission_enquiries_page_requires_permission(): void
     {
         $this->authorized_user([]);

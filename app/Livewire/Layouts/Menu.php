@@ -154,13 +154,6 @@ class Menu extends Component
             ],
             [
                 'type' => 'menu-item',
-                'text' => 'Admissions waitlist',
-                'icon' => 'list-ordered',
-                'route' => 'admissions.waitlist.index',
-                'can' => 'read admission waitlist',
-            ],
-            [
-                'type' => 'menu-item',
                 'text' => 'Guardian leave',
                 'icon' => 'calendar-x',
                 'route' => 'guardian-leave.index',

@@ -24,6 +24,8 @@ class RecordStudentFeePayment
         private PostStudentFeeLedgerEntry $postLedger,
         private AcademyFinancialYear $financialYear,
         private RecordAuditEvent $audit,
+        private CancelOpenFeePaymentOrders $cancelOpenOrders,
+        private QueueFeeReceiptIssued $queueReceiptIssued,
     ) {}
 
     /**
@@ -119,6 +121,14 @@ class RecordStudentFeePayment
                     app(MarkPaymentSchedulePaid::class)->mark($schedule, $ledgerEntry);
                 }
             }
+
+            if ($paymentMethod !== 'razorpay_upi_qr') {
+                $this->cancelOpenOrders->cancelForEnrollment($enrollment);
+            }
+
+            DB::afterCommit(function () use ($receipt): void {
+                $this->queueReceiptIssued->queue($receipt);
+            });
 
             return $receipt;
         });

@@ -32,15 +32,16 @@ class ImportRunner
      *
      * @throws InvalidValueException when the file is missing a required column
      */
-    public function stage(string $type, array $rows, ?string $sourceName = null, ?User $actor = null): ImportBatch
+    public function stage(string $type, array $rows, ?string $sourceName = null, ?User $actor = null, ?ImportBatch $parent = null): ImportBatch
     {
         $importer = $this->registry->get($type);
 
         $this->failIfColumnsAreMissing($importer, $rows);
 
-        return DB::transaction(function () use ($importer, $type, $rows, $sourceName, $actor): ImportBatch {
+        return DB::transaction(function () use ($importer, $type, $rows, $sourceName, $actor, $parent): ImportBatch {
             $batch = ImportBatch::create([
                 'school_id' => current_school_id(),
+                'parent_batch_id' => $parent?->id,
                 'type' => $type,
                 'source_name' => $sourceName,
                 'created_by' => $actor === null ? auth()->id() : $actor->id,
@@ -141,6 +142,16 @@ class ImportRunner
         $this->claim($batch, ImportStatus::Cancelled);
 
         return $batch;
+    }
+
+    /**
+     * Claim a checked import so only one request can write it.
+     *
+     * @throws InvalidValueException when the import was already written or dropped
+     */
+    public function claimForApply(ImportBatch $batch): void
+    {
+        $this->claim($batch, ImportStatus::Applied, ['applied_at' => now()]);
     }
 
     /**

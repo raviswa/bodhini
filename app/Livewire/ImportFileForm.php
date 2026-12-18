@@ -7,6 +7,7 @@ use App\Models\ImportBatch;
 use App\Services\Import\CsvReader;
 use App\Services\Import\ImportRegistry;
 use App\Services\Import\ImportRunner;
+use App\Services\Import\SchoolOnboardingCoordinator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -31,22 +32,41 @@ class ImportFileForm extends Component
         Gate::authorize('create', ImportBatch::class);
     }
 
-    public function save(ImportRegistry $registry, CsvReader $reader, ImportRunner $runner): void
-    {
+    public function save(
+        ImportRegistry $registry,
+        CsvReader $reader,
+        ImportRunner $runner,
+        SchoolOnboardingCoordinator $onboarding,
+    ): void {
         Gate::authorize('create', ImportBatch::class);
+
+        $isWorkbook = $registry->isWorkbook($this->type);
 
         $this->validate([
             'type' => ['required', Rule::in(array_keys($registry->all()))],
-            'file' => ['required', 'file', 'mimetypes:text/plain,text/csv,application/csv', 'max:5120'],
-        ], ['type.required' => 'Choose what the file holds.'], ['type' => 'import', 'file' => 'CSV file']);
+            'file' => $isWorkbook
+                ? ['required', 'file', 'mimes:xlsx', 'max:10240']
+                : ['required', 'file', 'mimetypes:text/plain,text/csv,application/csv', 'max:5120'],
+        ], ['type.required' => 'Choose what the file holds.'], [
+            'type' => 'import',
+            'file' => $isWorkbook ? 'Excel workbook' : 'CSV file',
+        ]);
 
         try {
-            $batch = $runner->stage(
-                type: $this->type,
-                rows: $reader->parse((string) file_get_contents($this->file->getRealPath())),
-                sourceName: $this->file->getClientOriginalName(),
-                actor: auth()->user(),
-            );
+            if ($isWorkbook) {
+                $batch = $onboarding->stage(
+                    path: (string) $this->file->getRealPath(),
+                    sourceName: $this->file->getClientOriginalName(),
+                    actor: auth()->user(),
+                );
+            } else {
+                $batch = $runner->stage(
+                    type: $this->type,
+                    rows: $reader->parse((string) file_get_contents($this->file->getRealPath())),
+                    sourceName: $this->file->getClientOriginalName(),
+                    actor: auth()->user(),
+                );
+            }
         } catch (InvalidValueException $exception) {
             $this->addError('file', $exception->getMessage());
 
