@@ -140,6 +140,7 @@ class ParentImporter implements Importer
         }
 
         if ($parent === null) {
+            $this->freeALearnerPhone($this->blankToNull($row['phone'] ?? null));
             $parent = $this->parents->createParent($this->accountAttributes($row));
         } elseif (!$parent->hasRole(Role::Parent)) {
             $parent->assignRole(Role::Parent);
@@ -193,6 +194,34 @@ class ParentImporter implements Importer
     private function isLearnerAccount(User $person): bool
     {
         return StudentRecord::query()->where('user_id', $person->id)->exists();
+    }
+
+    /**
+     * Let a parent use a phone that was stored on a learner.
+     *
+     * Early student files put the guardian's number on the child. Phone
+     * numbers are unique, so the parent row cannot be written until that
+     * number is taken off the child's account.
+     */
+    private function freeALearnerPhone(?string $phone): void
+    {
+        if ($phone === null) {
+            return;
+        }
+
+        $holder = User::withTrashed()->where('phone', $phone)->first();
+
+        if ($holder === null) {
+            return;
+        }
+
+        if ($this->isLearnerAccount($holder)) {
+            $holder->forceFill(['phone' => null])->save();
+
+            return;
+        }
+
+        throw new InvalidValueException("Another account already uses the phone {$phone}.");
     }
 
     /**

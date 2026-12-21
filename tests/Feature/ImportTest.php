@@ -911,6 +911,113 @@ class ImportTest extends TestCase
         $this->assertSame(EnrollmentStatus::Active, $this->enrollmentOf('child009@example.test')->status);
     }
 
+    public function test_a_family_import_gives_a_parent_the_phone_a_deleted_child_still_holds(): void
+    {
+        $this->authorized_user(['create import', 'apply import', 'delete student']);
+        [$academicLevel, $cycleSection] = $this->levelAndSection();
+        $runner = app(ImportRunner::class);
+
+        $runner->apply($runner->stage('students', [
+            $this->studentRow([
+                'source_id' => 'CHILD-016',
+                'name' => 'K. V. Yazhini',
+                'email' => 'child016@example.test',
+                'phone' => '6380134740',
+                'level' => $academicLevel->name,
+                'section' => $cycleSection->name,
+            ]),
+        ]));
+
+        $child = $this->enrollmentOf('child016@example.test')->user;
+        app(StudentService::class)->deleteStudent($child);
+
+        $batch = $runner->apply($runner->stage('families', [[
+            'student_name' => 'K. V. Yazhini',
+            'student_email' => 'child016@example.test',
+            'birthday' => '2024-09-24',
+            'level' => $academicLevel->name,
+            'section' => $cycleSection->name,
+            'student_source_id' => 'CHILD-016',
+            'mother_name' => 'G. Vaishnavi',
+            'mother_email' => 'vaishnavi@example.test',
+            'mother_phone' => '6380134740',
+            'mother_is_fee_payer' => '1',
+        ]]));
+
+        $learner = User::query()->where('email', 'child016@example.test')->first();
+        $mother = User::query()->where('email', 'vaishnavi@example.test')->first();
+
+        $this->assertSame(1, $batch->applied_count, implode(' ', $batch->rows()->first()?->errors ?? []));
+        $this->assertNotNull($learner);
+        $this->assertNotNull($mother);
+        $this->assertNull($learner->phone);
+        $this->assertSame('6380134740', $mother->phone);
+    }
+
+    public function test_a_family_import_splits_twins_who_still_share_one_deleted_account(): void
+    {
+        $this->authorized_user(['create import', 'apply import', 'delete student']);
+        [$academicLevel, $cycleSection] = $this->levelAndSection();
+        $runner = app(ImportRunner::class);
+
+        $runner->apply($runner->stage('students', [
+            $this->studentRow([
+                'source_id' => 'CHILD-001',
+                'name' => 'S Garanesh Raj',
+                'email' => 'child009@example.test',
+                'phone' => '9840931087',
+                'level' => $academicLevel->name,
+                'section' => $cycleSection->name,
+            ]),
+        ]));
+
+        $shared = $this->enrollmentOf('child009@example.test');
+        ImportedRecord::query()->create([
+            'school_id' => $this->workingSchool()->id,
+            'type' => 'students',
+            'source_id' => 'CHILD-009',
+            'subject_type' => $shared->getMorphClass(),
+            'subject_id' => $shared->id,
+        ]);
+        app(StudentService::class)->deleteStudent($shared->user);
+
+        $batch = $runner->apply($runner->stage('families', [
+            [
+                'student_name' => 'S Garanesh Raj',
+                'student_email' => 'child001@example.test',
+                'birthday' => '2022-04-08',
+                'level' => $academicLevel->name,
+                'section' => $cycleSection->name,
+                'student_source_id' => 'CHILD-001',
+                'mother_name' => 'P. Shanmuga Priya',
+                'mother_email' => 'pspriya1819@example.test',
+                'mother_phone' => '9840931087',
+                'mother_is_fee_payer' => '1',
+            ],
+            [
+                'student_name' => 'S Garaneka',
+                'student_email' => 'child009@example.test',
+                'birthday' => '2022-04-08',
+                'level' => $academicLevel->name,
+                'section' => $cycleSection->name,
+                'student_source_id' => 'CHILD-009',
+                'mother_name' => 'P. Shanmuga Priya',
+                'mother_email' => 'pspriya1819@example.test',
+                'mother_phone' => '9840931087',
+                'mother_is_fee_payer' => '1',
+            ],
+        ]));
+
+        $errors = $batch->rows()->get()->map(fn ($row) => $row->line_number.': '.implode(' ', $row->errors ?? []))->all();
+
+        $this->assertSame(2, $batch->applied_count, implode(' | ', $errors));
+        $this->assertNotSame(
+            $this->enrollmentOf('child001@example.test')->id,
+            $this->enrollmentOf('child009@example.test')->id,
+        );
+        $this->assertSame('9840931087', User::query()->where('email', 'pspriya1819@example.test')->first()?->phone);
+    }
+
     public function test_a_family_import_can_name_only_one_parent(): void
     {
         $this->authorized_user(['create import', 'apply import']);

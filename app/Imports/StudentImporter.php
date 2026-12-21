@@ -205,6 +205,10 @@ class StudentImporter implements Importer
             throw new InvalidValueException("The level {$row['level']} has no section called {$row['section']} in this cycle.");
         }
 
+        if (!$existing instanceof StudentRecord) {
+            $existing = $this->enrollmentNamedBySourceId($row);
+        }
+
         $existing = $this->enrollmentForThisRow($row, $existing);
 
         // A students file and a families file keep separate source-id links.
@@ -347,14 +351,51 @@ class StudentImporter implements Importer
             return null;
         }
 
-        $sourceId = $row['source_id'] ?? null;
-        $sourceId = is_string($sourceId) && $sourceId !== '' ? $sourceId : null;
+        $sourceId = $this->sourceIdOf($row);
 
-        if ($sourceId !== null && $this->enrollmentIsNamedByAnotherSourceId($enrollment, $sourceId)) {
+        // Twins who once shared one enrollment are both linked to it. The
+        // child whose email is already on that account comes back. A later
+        // source id that was never linked cannot take the same email.
+        if ($sourceId !== null
+            && $this->enrollmentIsNamedByAnotherSourceId($enrollment, $sourceId)
+            && !$this->enrollmentIsNamedBySourceId($enrollment, $sourceId)) {
             return null;
         }
 
         return $enrollment;
+    }
+
+    /**
+     * Find the enrollment a students or families source id already wrote.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function enrollmentNamedBySourceId(array $row): ?StudentRecord
+    {
+        $sourceId = $this->sourceIdOf($row);
+
+        if ($sourceId === null) {
+            return null;
+        }
+
+        $enrollment = ImportedRecord::query()
+            ->where('school_id', current_school_id())
+            ->whereIn('type', ['students', 'onboarding_students', 'families'])
+            ->where('source_id', $sourceId)
+            ->first()
+            ?->subject;
+
+        return $enrollment instanceof StudentRecord ? $enrollment : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function sourceIdOf(array $row): ?string
+    {
+        $sourceId = $row['source_id'] ?? null;
+
+        return is_string($sourceId) && $sourceId !== '' ? $sourceId : null;
     }
 
     /**
@@ -389,6 +430,17 @@ class StudentImporter implements Importer
             ->where('subject_type', $enrollment->getMorphClass())
             ->where('subject_id', $enrollment->id)
             ->where('source_id', '!=', $sourceId)
+            ->exists();
+    }
+
+    private function enrollmentIsNamedBySourceId(StudentRecord $enrollment, string $sourceId): bool
+    {
+        return ImportedRecord::query()
+            ->where('school_id', current_school_id())
+            ->whereIn('type', ['students', 'onboarding_students', 'families'])
+            ->where('subject_type', $enrollment->getMorphClass())
+            ->where('subject_id', $enrollment->id)
+            ->where('source_id', $sourceId)
             ->exists();
     }
 
