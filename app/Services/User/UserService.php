@@ -5,12 +5,14 @@ namespace App\Services\User;
 use App\Actions\Fortify\UpdateUserProfileInformation;
 use App\Actions\Identity\ChangeAccountStatus;
 use App\Actions\Identity\ProvisionAccount;
+use App\Actions\Identity\SaveProfilePhoto;
 use App\Actions\Identity\SendAccountInvitation;
 use App\Actions\School\EndSchoolMembership;
 use App\Enums\Role;
 use App\Models\User;
 use App\Services\Authorization\RoleAuthority;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -23,6 +25,7 @@ class UserService
         public UpdateUserProfileInformation $updateUserProfileInformationAction,
         public EndSchoolMembership $endSchoolMembershipAction,
         public RoleAuthority $roleAuthority,
+        public SaveProfilePhoto $saveProfilePhoto,
     ) {}
 
     /**
@@ -68,6 +71,8 @@ class UserService
     {
         $record['school_id'] = $record['school_id'] ?? current_school_id();
 
+        $this->ensureProfilePhotoCrop(null, $record);
+
         $user = $this->provisionAccountAction->provision([
             'name' => $record['name'],
             'email' => $record['email'],
@@ -84,6 +89,8 @@ class UserService
             'gender' => $record['gender'] ?? null,
             'phone' => $record['phone'] ?? null,
         ]);
+
+        $this->frameProfilePhoto($user, $record);
 
         if ($invite && $user->isAwaitingInvitationAcceptance()) {
             $this->sendAccountInvitationAction->send($user, auth()->user());
@@ -147,6 +154,8 @@ class UserService
             }
         }
 
+        $this->ensureProfilePhotoCrop($user, $record);
+
         $user = $this->updateUserProfileInformationAction->update($user, [
             'name' => $record['name'],
             'email' => $record['email'],
@@ -163,7 +172,65 @@ class UserService
             'phone' => $record['phone'] ?? null,
         ]);
 
+        $this->frameProfilePhoto($user, $record);
+
         return $user;
+    }
+
+    /**
+     * @param  array<string, mixed>|\Illuminate\Support\Collection<string, mixed>  $record
+     */
+    private function ensureProfilePhotoCrop(?User $user, array|\Illuminate\Support\Collection $record): void
+    {
+        $photo = $record['profile_photo'] ?? null;
+        $crop = $this->cropFromRecord($record['profile_photo_crop'] ?? null);
+
+        if ($crop === null) {
+            return;
+        }
+
+        $this->saveProfilePhoto->ensureCropFits(
+            $user ?? new User,
+            $photo instanceof UploadedFile ? $photo : null,
+            $crop,
+        );
+    }
+
+    /**
+     * Frame a new photo, or reframe the one already on file.
+     *
+     * @param  array<string, mixed>|\Illuminate\Support\Collection<string, mixed>  $record
+     */
+    private function frameProfilePhoto(User $user, array|\Illuminate\Support\Collection $record): void
+    {
+        $photo = $record['profile_photo'] ?? null;
+        $crop = $this->cropFromRecord($record['profile_photo_crop'] ?? null);
+
+        if (!$photo instanceof UploadedFile && $crop === null) {
+            return;
+        }
+
+        $this->saveProfilePhoto->save(
+            $user->fresh() ?? $user,
+            $photo instanceof UploadedFile ? $photo : null,
+            $crop,
+        );
+    }
+
+    /**
+     * @return array{x: int, y: int, size: int}|null
+     */
+    private function cropFromRecord(mixed $crop): ?array
+    {
+        if (!is_array($crop) || !isset($crop['x'], $crop['y'], $crop['size'])) {
+            return null;
+        }
+
+        return [
+            'x' => (int) $crop['x'],
+            'y' => (int) $crop['y'],
+            'size' => (int) $crop['size'],
+        ];
     }
 
     /**

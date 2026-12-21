@@ -54,6 +54,12 @@ trait EditsPersonDetails
     /** @var TemporaryUploadedFile|UploadedFile|null */
     public $profilePhoto = null;
 
+    public ?int $profilePhotoCropX = null;
+
+    public ?int $profilePhotoCropY = null;
+
+    public ?int $profilePhotoCropSize = null;
+
     /**
      * The country picker is its own component and reports each choice.
      */
@@ -84,6 +90,11 @@ trait EditsPersonDetails
         $this->state = (string) $user->state;
         $this->city = (string) $user->city;
         $this->postalCode = (string) $user->postal_code;
+
+        $crop = $user->profile_photo_crop;
+        $this->profilePhotoCropX = isset($crop['x']) ? (int) $crop['x'] : null;
+        $this->profilePhotoCropY = isset($crop['y']) ? (int) $crop['y'] : null;
+        $this->profilePhotoCropSize = isset($crop['size']) ? (int) $crop['size'] : null;
     }
 
     /**
@@ -119,6 +130,9 @@ trait EditsPersonDetails
             'city' => ['nullable', 'string', 'max:100'],
             'postalCode' => ['nullable', 'string', 'max:30'],
             'profilePhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:3000'],
+            'profilePhotoCropX' => ['nullable', 'integer', 'min:0'],
+            'profilePhotoCropY' => ['nullable', 'integer', 'min:0'],
+            'profilePhotoCropSize' => ['nullable', 'integer', 'min:1'],
         ];
     }
 
@@ -131,6 +145,9 @@ trait EditsPersonDetails
             'addressLine2' => 'address line 2',
             'postalCode' => 'postal code',
             'profilePhoto' => 'profile picture',
+            'profilePhotoCropX' => 'profile picture frame',
+            'profilePhotoCropY' => 'profile picture frame',
+            'profilePhotoCropSize' => 'profile picture frame',
         ];
     }
 
@@ -167,6 +184,23 @@ trait EditsPersonDetails
             'city' => $blankToNull($this->city),
             'postal_code' => $blankToNull($this->postalCode),
             'profile_photo' => $this->profilePhoto,
+            'profile_photo_crop' => $this->profilePhotoCrop(),
+        ];
+    }
+
+    /**
+     * @return array{x: int, y: int, size: int}|null
+     */
+    private function profilePhotoCrop(): ?array
+    {
+        if ($this->profilePhotoCropX === null || $this->profilePhotoCropY === null || $this->profilePhotoCropSize === null) {
+            return null;
+        }
+
+        return [
+            'x' => $this->profilePhotoCropX,
+            'y' => $this->profilePhotoCropY,
+            'size' => $this->profilePhotoCropSize,
         ];
     }
 

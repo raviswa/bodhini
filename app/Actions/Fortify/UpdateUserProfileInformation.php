@@ -64,7 +64,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
                     ? $validated['postal_code']
                     : $user->postal_code,
                 'gender' => $validated['gender'] ?? null,
-                'phone' => $validated['phone'] ?? '',
+                'phone' => filled($validated['phone'] ?? null) ? $validated['phone'] : null,
             ])->save();
         }
 
@@ -98,7 +98,7 @@ class UpdateUserProfileInformation implements UpdatesUserProfileInformation
                 ? $input['postal_code']
                 : $user->postal_code,
             'gender' => $input['gender'] ?? null,
-            'phone' => $input['phone'] ?? '',
+            'phone' => filled($input['phone'] ?? null) ? $input['phone'] : null,
         ])->save();
 
         $user->sendEmailVerificationNotification();

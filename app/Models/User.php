@@ -74,6 +74,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'password_change_required_at' => 'datetime',
         'birthday' => 'datetime:Y-m-d',
         'account_status' => AccountStatus::class,
+        'profile_photo_crop' => 'array',
     ];
 
     /**
@@ -93,6 +94,23 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Store a blank phone as null. Phone numbers are unique, and an empty
+     * string can belong to only one account.
+     */
+    protected function phone(): Attribute
+    {
+        return Attribute::set(function (?string $value): ?string {
+            if ($value === null) {
+                return null;
+            }
+
+            $phone = trim($value);
+
+            return $phone === '' ? null : $phone;
+        });
+    }
+
+    /**
      * Get the uploaded profile photo URL when its backing file exists.
      *
      * A local upload can outlive the storage volume on a deployment. Use the
@@ -108,6 +126,42 @@ class User extends Authenticatable implements MustVerifyEmail
 
             return $this->defaultProfilePhotoUrl();
         });
+    }
+
+    /**
+     * The uncropped photo used when framing a profile picture again.
+     */
+    public function profilePhotoOriginalUrl(): string
+    {
+        $path = $this->profile_photo_original_path ?: $this->profile_photo_path;
+
+        if ($path !== null && Storage::disk($this->profilePhotoDisk())->exists($path)) {
+            return Storage::disk($this->profilePhotoDisk())->url($path);
+        }
+
+        return $this->defaultProfilePhotoUrl();
+    }
+
+    /**
+     * Remove the framed photo and the original it was cut from.
+     */
+    public function deleteProfilePhoto(): void
+    {
+        $disk = $this->profilePhotoDisk();
+
+        if ($this->profile_photo_path !== null) {
+            Storage::disk($disk)->delete($this->profile_photo_path);
+        }
+
+        if ($this->profile_photo_original_path !== null) {
+            Storage::disk($disk)->delete($this->profile_photo_original_path);
+        }
+
+        $this->forceFill([
+            'profile_photo_path' => null,
+            'profile_photo_original_path' => null,
+            'profile_photo_crop' => null,
+        ])->save();
     }
 
     public function scopeStudents($query)

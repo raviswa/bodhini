@@ -3,6 +3,6 @@
 @endphp
 <form wire:submit="save" autocomplete="off" class="max-w-3xl space-y-6">
     @include('livewire.partials.staff-designation-field')
-    @include('livewire.partials.person-fields', ['photoUrl' => $teacher->profile_photo_url])
+    @include('livewire.partials.person-fields', ['photoUrl' => $teacher->profile_photo_url, 'cropSourceUrl' => $teacher->profilePhotoOriginalUrl(), 'hasStoredPhoto' => filled($teacher->profile_photo_path)])
     <april:button type="submit" class="h-11 select-none" wire:loading.attr="disabled" wire:target="save,profilePhoto">Save changes</april:button>
 </form>
