@@ -206,6 +206,14 @@ class StudentImporter implements Importer
         }
 
         $existing = $this->enrollmentForThisRow($row, $existing);
+
+        // A students file and a families file keep separate source-id links.
+        // After a delete, or when the same child is uploaded again under the
+        // other import, the email is what still finds the earlier enrollment.
+        if (!$existing instanceof StudentRecord) {
+            $existing = $this->enrollmentThisEmailMayReopen($row);
+        }
+
         $this->refuseALearnerWhoAttendsElsewhere($existing instanceof StudentRecord ? $existing->user?->email : $row['email']);
         $this->refuseAnEmailAnotherAccountHolds($row, $existing);
 
@@ -312,6 +320,44 @@ class StudentImporter implements Importer
     }
 
     /**
+     * Find the enrollment this email may reopen or update.
+     *
+     * A deleted or withdrawn learner of this school can come back on the same
+     * address. A living learner already named by a different source id cannot
+     * be swallowed by a second child who was given that same email.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function enrollmentThisEmailMayReopen(array $row): ?StudentRecord
+    {
+        $holder = User::withTrashed()
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower((string) $row['email'])])
+            ->first();
+
+        if ($holder === null || $holder->worksAsStaff()) {
+            return null;
+        }
+
+        $enrollment = StudentRecord::query()
+            ->inSchool()
+            ->where('user_id', $holder->id)
+            ->first();
+
+        if ($enrollment === null) {
+            return null;
+        }
+
+        $sourceId = $row['source_id'] ?? null;
+        $sourceId = is_string($sourceId) && $sourceId !== '' ? $sourceId : null;
+
+        if ($sourceId !== null && $this->enrollmentIsNamedByAnotherSourceId($enrollment, $sourceId)) {
+            return null;
+        }
+
+        return $enrollment;
+    }
+
+    /**
      * Refuse a row whose email already belongs to a different account.
      *
      * @param  array<string, mixed>  $row
@@ -333,6 +379,17 @@ class StudentImporter implements Importer
         }
 
         throw new InvalidValueException("Another account already uses {$row['email']}.");
+    }
+
+    private function enrollmentIsNamedByAnotherSourceId(StudentRecord $enrollment, string $sourceId): bool
+    {
+        return ImportedRecord::query()
+            ->where('school_id', current_school_id())
+            ->whereIn('type', ['students', 'onboarding_students', 'families'])
+            ->where('subject_type', $enrollment->getMorphClass())
+            ->where('subject_id', $enrollment->id)
+            ->where('source_id', '!=', $sourceId)
+            ->exists();
     }
 
     private function importedEnrollmentIsShared(StudentRecord $enrollment): bool
