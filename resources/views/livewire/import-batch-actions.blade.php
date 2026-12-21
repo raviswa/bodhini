@@ -10,7 +10,8 @@
             @elseif ($batch->valid_count > 0)
                 <april:button type="button" wire:click="apply" class="h-11 select-none" wire:loading.attr="disabled" wire:target="apply,cancel">
                     <x-lucide-database-backup class="mr-2 size-4" />
-                    Write {{ $batch->valid_count }} {{ Str::plural('row', $batch->valid_count) }}
+                    <span wire:loading.remove wire:target="apply">Write {{ $batch->valid_count }} {{ Str::plural('row', $batch->valid_count) }}</span>
+                    <span wire:loading wire:target="apply">Writing…</span>
                 </april:button>
             @else
                 <span class="text-sm text-muted-foreground">No row passed the check, so there is nothing to write.</span>

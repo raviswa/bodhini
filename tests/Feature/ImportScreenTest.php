@@ -12,6 +12,8 @@ use App\Livewire\ImportRowDirectory as ImportRowDirectoryComponent;
 use App\Models\ImportBatch;
 use App\Models\School;
 use App\Models\StaffProfile;
+use App\Models\StudentRecord;
+use App\Models\User;
 use App\Services\Feature\FeatureManager;
 use App\Services\Import\ImportRunner;
 use App\Traits\FeatureTestTrait;
@@ -198,6 +200,46 @@ class ImportScreenTest extends TestCase
 
         $this->assertSame(1, StaffProfile::inSchool()->count());
         $this->assertSame(1, $batch->fresh()->applied_count);
+    }
+
+    public function test_writing_a_parent_import_from_the_screen_links_both_twins(): void
+    {
+        $this->authorized_user(['read import', 'create import', 'apply import']);
+        $first = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'admission_number' => 'VS-TWIN-1',
+        ]);
+        $second = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'admission_number' => 'VS-TWIN-2',
+        ]);
+        $batch = app(ImportRunner::class)->stage('parents', [
+            [
+                'name' => 'Ananya Rao',
+                'email' => 'ananya.rao@example.test',
+                'source_id' => 'PAR-TWIN',
+                'admission_number' => 'VS-TWIN-1',
+            ],
+            [
+                'name' => 'Ananya Rao',
+                'email' => 'ananya.rao@example.test',
+                'source_id' => 'PAR-TWIN',
+                'admission_number' => 'VS-TWIN-2',
+            ],
+        ], 'bodhini-parents.csv');
+
+        $this->assertSame(2, $batch->valid_count);
+
+        Livewire::test(ImportBatchActionsComponent::class, ['batch' => $batch])
+            ->assertSee('Write 2 rows')
+            ->call('apply')
+            ->assertRedirect(route('imports.show', $batch));
+
+        $parent = User::query()->where('email', 'ananya.rao@example.test')->firstOrFail();
+        $linked = $parent->parentRecord?->students()->pluck('users.id')->all() ?? [];
+
+        $this->assertSame(2, $batch->fresh()->applied_count);
+        $this->assertEqualsCanonicalizing([$first->user_id, $second->user_id], $linked);
     }
 
     public function test_a_second_click_on_a_page_left_open_writes_nothing_more(): void

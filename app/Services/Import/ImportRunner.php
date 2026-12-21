@@ -56,11 +56,18 @@ class ImportRunner
                 $sourceId = $this->sourceIdOf($row);
 
                 // Two rows with one source id would write the same record twice,
-                // and the second would silently undo the first.
+                // and the second would silently undo the first. A parent may
+                // appear again with the same source id so a second child, such
+                // as a twin, can be linked to that same account.
                 if ($sourceId !== null && isset($linesBySourceId[$sourceId])) {
-                    $errors[] = "Line {$linesBySourceId[$sourceId]} already names this source id.";
+                    if (!$this->parentSourceIdMayRepeat($type, $linesBySourceId[$sourceId]['email'], $row)) {
+                        $errors[] = "Line {$linesBySourceId[$sourceId]['line']} already names this source id.";
+                    }
                 } elseif ($sourceId !== null) {
-                    $linesBySourceId[$sourceId] = $index + 2;
+                    $linesBySourceId[$sourceId] = [
+                        'line' => $index + 2,
+                        'email' => mb_strtolower(trim((string) ($row['email'] ?? ''))),
+                    ];
                 }
 
                 $isValid = $errors === [];
@@ -221,6 +228,20 @@ class ImportRunner
         $validator = Validator::make($row, $importer->rules());
 
         return $validator->fails() ? array_values($validator->errors()->all()) : [];
+    }
+
+    /**
+     * A parent row may repeat a source id when it is the same parent again.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function parentSourceIdMayRepeat(string $type, string $firstEmail, array $row): bool
+    {
+        if ($type !== 'parents' || $firstEmail === '') {
+            return false;
+        }
+
+        return mb_strtolower(trim((string) ($row['email'] ?? ''))) === $firstEmail;
     }
 
     /**

@@ -483,6 +483,58 @@ class ImportTest extends TestCase
         $this->assertSame(ImportStatus::Applied, $batch->fresh()->status);
     }
 
+    public function test_the_same_parent_may_repeat_a_source_id_for_a_second_child(): void
+    {
+        $this->authorized_user(['create import', 'apply import']);
+        $first = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'admission_number' => 'VS-TWIN-1',
+        ]);
+        $second = StudentRecord::factory()->create([
+            'school_id' => $this->workingSchool()->id,
+            'admission_number' => 'VS-TWIN-2',
+        ]);
+        $runner = app(ImportRunner::class);
+
+        $batch = $runner->stage('parents', [
+            [
+                'name' => 'Ananya Rao',
+                'email' => 'ananya.rao@example.test',
+                'source_id' => 'PAR-TWIN',
+                'admission_number' => 'VS-TWIN-1',
+            ],
+            [
+                'name' => 'Ananya Rao',
+                'email' => 'ananya.rao@example.test',
+                'source_id' => 'PAR-TWIN',
+                'admission_number' => 'VS-TWIN-2',
+            ],
+        ]);
+
+        $this->assertSame(2, $batch->valid_count);
+        $this->assertSame(0, $batch->invalid_count);
+
+        $runner->apply($batch);
+
+        $parent = User::query()->where('email', 'ananya.rao@example.test')->firstOrFail();
+        $linked = $parent->parentRecord?->students()->pluck('users.id')->all() ?? [];
+
+        $this->assertEqualsCanonicalizing([$first->user_id, $second->user_id], $linked);
+    }
+
+    public function test_a_parent_source_id_shared_by_two_emails_is_an_error(): void
+    {
+        $this->authorized_user(['create import']);
+
+        $batch = app(ImportRunner::class)->stage('parents', [
+            ['name' => 'Ananya Rao', 'email' => 'ananya.rao@example.test', 'source_id' => 'PAR-1'],
+            ['name' => 'Ravi Rao', 'email' => 'ravi.rao@example.test', 'source_id' => 'PAR-1'],
+        ]);
+
+        $this->assertSame(1, $batch->valid_count);
+        $this->assertSame(['Line 2 already names this source id.'], $batch->rows()->where('line_number', 3)->sole()->errors);
+    }
+
     public function test_a_source_id_named_twice_in_one_file_is_an_error(): void
     {
         $this->authorized_user(['create import']);
