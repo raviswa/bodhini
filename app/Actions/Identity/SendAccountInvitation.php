@@ -62,8 +62,38 @@ class SendAccountInvitation
             return $invitation;
         });
 
-        $user->notify(new AccountInvitationNotification($token, $invitation->expires_at));
+        $this->mailTheInvitationAfterTheResponse($user, $invitation, $token);
 
         return $invitation;
+    }
+
+    /**
+     * Mail the link after the page has answered.
+     *
+     * A parent import writes one invitation per new account. Waiting for the
+     * mail server on each row keeps the write request open until the browser
+     * gives up. The invitation is already stored, so the email can follow.
+     */
+    private function mailTheInvitationAfterTheResponse(User $user, AccountInvitation $invitation, string $token): void
+    {
+        $userId = $user->id;
+        $invitationId = $invitation->id;
+        $expiresAt = $invitation->expires_at;
+
+        \Illuminate\Support\defer(function () use ($userId, $invitationId, $token, $expiresAt): void {
+            $invitation = AccountInvitation::query()->find($invitationId);
+
+            if ($invitation === null || $invitation->revoked_at !== null) {
+                return;
+            }
+
+            $user = User::query()->find($userId);
+
+            if ($user === null) {
+                return;
+            }
+
+            $user->notify(new AccountInvitationNotification($token, $expiresAt));
+        });
     }
 }

@@ -14,11 +14,13 @@ use App\Models\School;
 use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Models\User;
+use App\Notifications\AccountInvitationNotification;
 use App\Services\Feature\FeatureManager;
 use App\Services\Import\ImportRunner;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -204,6 +206,8 @@ class ImportScreenTest extends TestCase
 
     public function test_writing_a_parent_import_from_the_screen_links_both_twins(): void
     {
+        Notification::fake();
+
         $this->authorized_user(['read import', 'create import', 'apply import']);
         $first = StudentRecord::factory()->create([
             'school_id' => $this->workingSchool()->id,
@@ -240,6 +244,7 @@ class ImportScreenTest extends TestCase
 
         $this->assertSame(2, $batch->fresh()->applied_count);
         $this->assertEqualsCanonicalizing([$first->user_id, $second->user_id], $linked);
+        Notification::assertSentTo($parent, AccountInvitationNotification::class);
     }
 
     public function test_a_second_click_on_a_page_left_open_writes_nothing_more(): void

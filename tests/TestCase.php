@@ -17,6 +17,7 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         $this->withoutVite();
+        $this->withoutDefer();
 
         // A request always works inside one school. Give tests the same
         // starting point, so roles and permissions resolve against a school.
