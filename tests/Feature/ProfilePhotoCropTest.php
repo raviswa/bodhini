@@ -29,7 +29,8 @@ class ProfilePhotoCropTest extends TestCase
         Livewire::test(EditStudentForm::class, ['student' => $student->user->fresh()])
             ->assertSee('Zoom in')
             ->assertSee('Zoom out')
-            ->assertSee('Drag to reposition');
+            ->assertSee('Drag to reposition')
+            ->assertSee('Pinch, scroll, or use the buttons to zoom');
     }
 
     public function test_a_student_photo_is_framed_from_the_chosen_crop(): void

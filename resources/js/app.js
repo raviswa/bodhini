@@ -17,26 +17,42 @@ window.setTheme = setTheme;
 setTheme(window.localStorage.getItem(themeStorageKey) ?? "system");
 
 window.profilePhotoCropper = function profilePhotoCropper(config) {
+    const maxZoom = 4;
+
     return {
         src: config.src,
         zoom: 1,
+        maxZoom,
         offsetX: 0,
         offsetY: 0,
         naturalWidth: 0,
         naturalHeight: 0,
         frameSize: 192,
+        framedSrc: "",
         dragging: false,
         lastX: 0,
         lastY: 0,
         lastScale: 1,
+        pointers: {},
+        pinchDistance: 0,
         commitCrop: Boolean(config.syncOnReady),
         imageStyle: "",
+
+        init() {
+            this.$nextTick(() => {
+                const photo = this.$refs.photo;
+
+                if (photo?.complete && photo.naturalWidth > 0) {
+                    this.ready();
+                }
+            });
+        },
 
         ready() {
             const photo = this.$refs.photo;
             const frame = this.$refs.frame;
 
-            if (!photo || !frame) {
+            if (!photo || !frame || photo.naturalWidth === 0) {
                 return;
             }
 
@@ -44,14 +60,31 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             this.naturalHeight = photo.naturalHeight;
             this.frameSize = frame.clientWidth || 192;
 
-            if (config.cropSize) {
-                this.restoreCrop(config.cropX ?? 0, config.cropY ?? 0, config.cropSize);
+            if (this.framedSrc === photo.currentSrc && this.imageStyle !== "") {
+                this.clamp();
+                this.sync(false);
+                return;
+            }
+
+            const crop = this.currentCrop();
+
+            if (crop.size) {
+                this.restoreCrop(crop.x, crop.y, crop.size);
             } else {
                 this.zoom = 1;
                 this.center();
             }
 
+            this.framedSrc = photo.currentSrc;
             this.sync();
+        },
+
+        currentCrop() {
+            return {
+                x: this.$wire?.profilePhotoCropX ?? config.cropX ?? 0,
+                y: this.$wire?.profilePhotoCropY ?? config.cropY ?? 0,
+                size: this.$wire?.profilePhotoCropSize ?? config.cropSize,
+            };
         },
 
         coverScale() {
@@ -74,7 +107,7 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
 
         restoreCrop(cropX, cropY, cropSize) {
             const scale = this.frameSize / cropSize;
-            this.zoom = Math.min(3, Math.max(1, scale / this.coverScale()));
+            this.zoom = Math.min(this.maxZoom, Math.max(1, scale / this.coverScale()));
             this.offsetX = -cropX * this.scale();
             this.offsetY = -cropY * this.scale();
             this.clamp();
@@ -88,13 +121,36 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         },
 
         startDrag(event) {
+            this.pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+            event.currentTarget.setPointerCapture(event.pointerId);
+
+            if (Object.keys(this.pointers).length === 2) {
+                this.dragging = false;
+                this.pinchDistance = this.pointerDistance();
+                return;
+            }
+
             this.dragging = true;
             this.lastX = event.clientX;
             this.lastY = event.clientY;
-            event.currentTarget.setPointerCapture(event.pointerId);
         },
 
         drag(event) {
+            if (this.pointers[event.pointerId]) {
+                this.pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+            }
+
+            if (Object.keys(this.pointers).length >= 2) {
+                const distance = this.pointerDistance();
+
+                if (this.pinchDistance > 0 && distance > 0) {
+                    this.zoomTo(this.zoom * (distance / this.pinchDistance));
+                }
+
+                this.pinchDistance = distance;
+                return;
+            }
+
             if (!this.dragging) {
                 return;
             }
@@ -107,21 +163,41 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             this.sync(false);
         },
 
-        stopDrag() {
+        stopDrag(event) {
+            if (event?.pointerId !== undefined) {
+                delete this.pointers[event.pointerId];
+            }
+
+            if (Object.keys(this.pointers).length < 2) {
+                this.pinchDistance = 0;
+            }
+
             this.dragging = false;
             this.commitCrop = true;
             this.sync();
         },
 
+        pointerDistance() {
+            const points = Object.values(this.pointers);
+
+            if (points.length < 2) {
+                return 0;
+            }
+
+            return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+        },
+
         zoomBy(amount) {
-            const previousScale = this.scale();
-            this.zoom = Math.min(3, Math.max(1, this.zoom + amount));
-            this.repositionAfterZoom(previousScale);
+            this.zoomTo(this.zoom + amount);
         },
 
         applyZoom() {
+            this.zoomTo(this.zoom);
+        },
+
+        zoomTo(nextZoom) {
             const previousScale = this.lastScale || this.scale();
-            this.clampZoom();
+            this.zoom = Math.min(this.maxZoom, Math.max(1, Number(nextZoom) || 1));
             this.repositionAfterZoom(previousScale);
         },
 
@@ -135,16 +211,12 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             this.sync();
         },
 
-        clampZoom() {
-            this.zoom = Math.min(3, Math.max(1, Number(this.zoom) || 1));
-        },
-
         sync(commit = true) {
             const scale = this.scale();
             this.lastScale = scale;
             this.imageStyle = `width:${this.naturalWidth * scale}px;height:${this.naturalHeight * scale}px;left:${this.offsetX}px;top:${this.offsetY}px;`;
 
-            if (this.naturalWidth === 0 || !commit || !this.commitCrop) {
+            if (this.naturalWidth === 0 || !commit || !this.commitCrop || !this.$wire) {
                 return;
             }
 
@@ -154,9 +226,9 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             const maxX = Math.max(0, this.naturalWidth - cropSize);
             const maxY = Math.max(0, this.naturalHeight - cropSize);
 
-            this.$wire.set("profilePhotoCropX", Math.min(cropX, maxX));
-            this.$wire.set("profilePhotoCropY", Math.min(cropY, maxY));
-            this.$wire.set("profilePhotoCropSize", Math.min(cropSize, this.naturalWidth, this.naturalHeight));
+            this.$wire.set("profilePhotoCropX", Math.min(cropX, maxX), false);
+            this.$wire.set("profilePhotoCropY", Math.min(cropY, maxY), false);
+            this.$wire.set("profilePhotoCropSize", Math.min(cropSize, this.naturalWidth, this.naturalHeight), false);
         },
     };
 };

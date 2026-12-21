@@ -19,7 +19,7 @@
     <div class="md:col-span-2">
         @if ($showCropper)
             <div
-                class="flex flex-col gap-4 sm:flex-row sm:items-start"
+                class="flex flex-col gap-4"
                 wire:key="profile-photo-cropper-{{ md5($cropSourceUrl) }}"
                 x-data="profilePhotoCropper({
                     src: @js($cropSourceUrl),
@@ -29,14 +29,14 @@
                     syncOnReady: @js((bool) $profilePhoto || $profilePhotoCropSize !== null),
                 })"
             >
-                <div class="shrink-0">
+                <div class="mx-auto w-full max-w-64">
                     <div
-                        class="relative size-48 cursor-grab overflow-hidden rounded-full border bg-muted active:cursor-grabbing"
+                        class="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-full border bg-muted active:cursor-grabbing"
                         x-ref="frame"
                         x-on:pointerdown="startDrag($event)"
                         x-on:pointermove="drag($event)"
-                        x-on:pointerup="stopDrag()"
-                        x-on:pointercancel="stopDrag()"
+                        x-on:pointerup="stopDrag($event)"
+                        x-on:pointercancel="stopDrag($event)"
                         x-on:wheel.prevent="zoomBy($event.deltaY > 0 ? -0.1 : 0.1)"
                     >
                         <img
@@ -49,9 +49,9 @@
                             x-bind:style="imageStyle"
                         >
                     </div>
-                    <p class="mt-2 max-w-48 text-xs text-muted-foreground">Drag to reposition. Scroll or use the buttons to zoom.</p>
+                    <p class="mt-2 text-center text-xs text-muted-foreground">Drag to reposition. Pinch, scroll, or use the buttons to zoom.</p>
                 </div>
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0">
                     <label for="profile-photo" class="text-sm text-muted-foreground">Profile picture</label>
                     <input id="profile-photo" type="file" accept="image/jpeg,image/png" wire:model="profilePhoto" class="mt-1 block w-full text-sm file:mr-3 file:h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm" {{ field_error_bindings('profilePhoto') }}>
                     <p wire:loading wire:target="profilePhoto" class="mt-1 text-sm text-muted-foreground">Uploading…</p>
@@ -59,7 +59,7 @@
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="zoomBy(-0.1)" aria-label="Zoom out">Zoom out</button>
                         <label for="profile-photo-zoom" class="sr-only">Zoom</label>
-                        <input id="profile-photo-zoom" type="range" min="1" max="3" step="0.05" class="h-11 w-40" x-model.number="zoom" x-on:input="applyZoom()">
+                        <input id="profile-photo-zoom" type="range" min="1" x-bind:max="maxZoom" step="0.05" class="h-11 min-w-0 flex-1" x-model.number="zoom" x-on:input="applyZoom()">
                         <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="zoomBy(0.1)" aria-label="Zoom in">Zoom in</button>
                     </div>
                 </div>
