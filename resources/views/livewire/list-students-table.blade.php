@@ -12,8 +12,25 @@
             :per-page-options="$perPageOptions"
             row-key="{{ $rowKey }}"
             :searchable="$searchable"
+            :selectable="$canDeleteStudents"
             @query-change="$wire.updateTable($event.detail)"
         >
+            @if ($canDeleteStudents)
+                <slot:toolbar>
+                    <april:button
+                        type="button"
+                        variant="outline"
+                        class="h-11 shrink-0 select-none text-destructive"
+                        x-bind:disabled="selected.length === 0"
+                        x-on:click="selected.length > 0 && window.confirm('Delete ' + selected.length + ' selected students? Their invoices and results stay.') && $wire.deleteSelectedStudents(selected)"
+                        wire:loading.attr="disabled"
+                        wire:target="deleteSelectedStudents"
+                    >
+                        Delete selected
+                    </april:button>
+                </slot:toolbar>
+            @endif
+
             <slot:empty>
                 <div class="space-y-1">
                     @if ($readsAsGuardian)

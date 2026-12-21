@@ -308,6 +308,108 @@ class ParentTest extends TestCase
         $this->assertNotSoftDeleted($parent);
     }
 
+    public function test_the_parent_list_hides_bulk_delete_from_somebody_who_cannot_delete(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $this->authorized_user(['read parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->assertDontSee('Delete selected')
+            ->assertDontSeeHtml('Select visible rows');
+    }
+
+    public function test_the_parent_list_offers_bulk_delete_to_somebody_who_can_delete(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $this->authorized_user(['read parent', 'delete parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->assertSee('Delete selected')
+            ->assertSeeHtml('Select visible rows');
+    }
+
+    public function test_authorised_users_can_delete_selected_parents(): void
+    {
+        $first = User::factory()->create();
+        $first->assignRole('parent');
+        $second = User::factory()->create();
+        $second->assignRole('parent');
+        $kept = User::factory()->create();
+        $kept->assignRole('parent');
+        $this->authorized_user(['read parent', 'delete parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->call('deleteSelectedParents', [(string) $first->id, (string) $second->id])
+            ->assertDispatched('status-message', type: 'success', message: '2 parents were deleted.');
+
+        $this->assertSoftDeleted($first);
+        $this->assertSoftDeleted($second);
+        $this->assertNotSoftDeleted($kept);
+    }
+
+    public function test_bulk_delete_asks_for_a_parent_when_none_are_selected(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $this->authorized_user(['read parent', 'delete parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->call('deleteSelectedParents', [])
+            ->assertDispatched('status-message', type: 'danger', message: 'Select at least one parent.');
+
+        $this->assertNotSoftDeleted($parent);
+    }
+
+    public function test_unauthorised_users_cannot_bulk_delete_parents(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $this->authorized_user(['read parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->call('deleteSelectedParents', [$parent->id])
+            ->assertForbidden();
+
+        $this->assertNotSoftDeleted($parent);
+    }
+
+    public function test_bulk_delete_refuses_a_parent_of_another_school(): void
+    {
+        $here = User::factory()->create();
+        $here->assignRole('parent');
+        $elsewhere = User::factory()->create();
+        $elsewhere->assignRole('parent');
+        $elsewhere->schoolMemberships()->delete();
+        $this->memberOf(School::factory()->create(), $elsewhere->refresh());
+        $this->authorized_user(['read parent', 'delete parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->call('deleteSelectedParents', [$here->id, $elsewhere->id])
+            ->assertNotFound();
+
+        $this->assertNotSoftDeleted($here);
+        $this->assertNotSoftDeleted($elsewhere);
+    }
+
+    public function test_bulk_delete_refuses_a_parent_who_also_runs_the_campus(): void
+    {
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $manager = User::factory()->create();
+        $manager->assignRole('parent');
+        $manager->assignRole('admin');
+        $this->authorized_user(['read parent', 'delete parent']);
+
+        Livewire::test(ListParentsTable::class)
+            ->call('deleteSelectedParents', [$parent->id, $manager->id])
+            ->assertForbidden();
+
+        $this->assertNotSoftDeleted($parent);
+        $this->assertNotSoftDeleted($manager);
+    }
+
     public function test_unauthorised_users_cannot_assign_student_to_parent()
     {
         $parent = $this->guardian();

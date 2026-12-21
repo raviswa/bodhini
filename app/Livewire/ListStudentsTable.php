@@ -2,11 +2,13 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\DeletesSelectedTableRows;
 use App\Livewire\Concerns\InteractsWithAprilTable;
 use App\Models\User;
 use App\Services\Student\StudentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\MessageBag;
 use Illuminate\View\View;
@@ -15,6 +17,7 @@ use Yungifez\AprilUI\Livewire\DataTableComponent;
 
 class ListStudentsTable extends DataTableComponent
 {
+    use DeletesSelectedTableRows;
     use InteractsWithAprilTable;
 
     public function mount(): void
@@ -95,6 +98,46 @@ class ListStudentsTable extends DataTableComponent
         Gate::authorize('delete', [$student, 'student']);
 
         $this->changeRow(fn () => $students->deleteStudent($student), $student->keepsAccountWhenRemovedHere() ? "{$student->name} was removed from this school." : "{$student->name} was deleted.");
+    }
+
+    /**
+     * Delete every selected student of this school.
+     *
+     * Their invoices and results stay. A selection that names somebody this
+     * list cannot reach is refused as a whole, so a tampered id cannot
+     * remove the rest of the batch.
+     *
+     * @param  array<int, mixed>  $userIds
+     */
+    public function deleteSelectedStudents(array $userIds, StudentService $students): void
+    {
+        abort_unless(auth()->user()->can('delete student'), 403);
+
+        $ids = $this->idsSelectedForRemoval($userIds);
+
+        if ($ids === []) {
+            $this->notify('Select at least one student.', 'danger');
+
+            return;
+        }
+
+        $selectedStudents = $this->builder()->whereIn('id', $ids)->get();
+
+        if ($selectedStudents->count() !== count($ids)) {
+            abort(404);
+        }
+
+        foreach ($selectedStudents as $student) {
+            Gate::authorize('delete', [$student, 'student']);
+        }
+
+        $this->changeRow(function () use ($students, $selectedStudents): void {
+            DB::transaction(function () use ($students, $selectedStudents): void {
+                foreach ($selectedStudents as $student) {
+                    $students->deleteStudent($student);
+                }
+            });
+        }, $this->removalMessage($selectedStudents, 'students'));
     }
 
     public function render(): View

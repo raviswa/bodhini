@@ -321,6 +321,85 @@ class StudentTest extends TestCase
         $this->assertNotSoftDeleted($student);
     }
 
+    public function test_the_student_list_hides_bulk_delete_from_somebody_who_cannot_delete(): void
+    {
+        StudentRecord::factory()->create();
+        $this->authorized_user(['read student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->assertDontSee('Delete selected')
+            ->assertDontSeeHtml('Select visible rows');
+    }
+
+    public function test_the_student_list_offers_bulk_delete_to_somebody_who_can_delete(): void
+    {
+        StudentRecord::factory()->create();
+        $this->authorized_user(['read student', 'delete student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->assertSee('Delete selected')
+            ->assertSeeHtml('Select visible rows');
+    }
+
+    public function test_authorised_users_can_delete_selected_students(): void
+    {
+        $first = StudentRecord::factory()->create();
+        $second = StudentRecord::factory()->create();
+        $kept = StudentRecord::factory()->create();
+        $this->authorized_user(['read student', 'delete student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->call('deleteSelectedStudents', [(string) $first->user_id, (string) $second->user_id])
+            ->assertDispatched('status-message', type: 'success', message: '2 students were deleted.');
+
+        $this->assertSoftDeleted($first->user);
+        $this->assertSoftDeleted($second->user);
+        $this->assertTrue($first->fresh()->status->isClosed());
+        $this->assertTrue($second->fresh()->status->isClosed());
+        $this->assertNotSoftDeleted($kept->user);
+        $this->assertFalse($kept->fresh()->status->isClosed());
+    }
+
+    public function test_bulk_delete_asks_for_a_student_when_none_are_selected(): void
+    {
+        $student = StudentRecord::factory()->create()->user;
+        $this->authorized_user(['read student', 'delete student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->call('deleteSelectedStudents', [])
+            ->assertDispatched('status-message', type: 'danger', message: 'Select at least one student.');
+
+        $this->assertNotSoftDeleted($student);
+    }
+
+    public function test_unauthorised_users_cannot_bulk_delete_students(): void
+    {
+        $student = StudentRecord::factory()->create()->user;
+        $this->authorized_user(['read student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->call('deleteSelectedStudents', [$student->id])
+            ->assertForbidden();
+
+        $this->assertNotSoftDeleted($student);
+    }
+
+    public function test_bulk_delete_refuses_a_student_of_another_school(): void
+    {
+        $here = StudentRecord::factory()->create()->user;
+        $elsewhere = StudentRecord::factory()->create()->user;
+        $elsewhere->schoolMemberships()->delete();
+        $this->memberOf(School::factory()->create(), $elsewhere->refresh());
+        $this->authorized_user(['read student', 'delete student']);
+
+        Livewire::test(ListStudentsTable::class)
+            ->call('deleteSelectedStudents', [$here->id, $elsewhere->id])
+            ->assertNotFound();
+
+        $this->assertNotSoftDeleted($here);
+        $this->assertNotSoftDeleted($elsewhere);
+    }
+
     /**
      * Fill the admission screen and press save.
      */

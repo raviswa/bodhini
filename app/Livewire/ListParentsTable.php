@@ -3,11 +3,13 @@
 namespace App\Livewire;
 
 use App\Enums\Role;
+use App\Livewire\Concerns\DeletesSelectedTableRows;
 use App\Livewire\Concerns\InteractsWithAprilTable;
 use App\Models\User;
 use App\Services\Parent\ParentService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Yungifez\AprilUI\Livewire\Columns\Column;
@@ -15,6 +17,7 @@ use Yungifez\AprilUI\Livewire\DataTableComponent;
 
 class ListParentsTable extends DataTableComponent
 {
+    use DeletesSelectedTableRows;
     use InteractsWithAprilTable;
 
     /**
@@ -72,6 +75,45 @@ class ListParentsTable extends DataTableComponent
         Gate::authorize('delete', [$parent, 'parent']);
 
         $this->changeRow(fn () => $parents->deleteParent($parent), $parent->keepsAccountWhenRemovedHere() ? "{$parent->name} was removed from this school." : "{$parent->name} was deleted.");
+    }
+
+    /**
+     * Delete every selected parent of this school.
+     *
+     * A selection that names somebody this list cannot reach is refused as a
+     * whole, so a tampered id cannot remove the rest of the batch.
+     *
+     * @param  array<int, mixed>  $userIds
+     */
+    public function deleteSelectedParents(array $userIds, ParentService $parents): void
+    {
+        abort_unless(auth()->user()->can('delete parent'), 403);
+
+        $ids = $this->idsSelectedForRemoval($userIds);
+
+        if ($ids === []) {
+            $this->notify('Select at least one parent.', 'danger');
+
+            return;
+        }
+
+        $selectedParents = $this->builder()->whereIn('id', $ids)->get();
+
+        if ($selectedParents->count() !== count($ids)) {
+            abort(404);
+        }
+
+        foreach ($selectedParents as $parent) {
+            Gate::authorize('delete', [$parent, 'parent']);
+        }
+
+        $this->changeRow(function () use ($parents, $selectedParents): void {
+            DB::transaction(function () use ($parents, $selectedParents): void {
+                foreach ($selectedParents as $parent) {
+                    $parents->deleteParent($parent);
+                }
+            });
+        }, $this->removalMessage($selectedParents, 'parents'));
     }
 
     public function render(): View
