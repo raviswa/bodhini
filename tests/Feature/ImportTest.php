@@ -21,6 +21,7 @@ use App\Services\Import\CsvReader;
 use App\Services\Import\ImportCsvTemplate;
 use App\Services\Import\ImportRegistry;
 use App\Services\Import\ImportRunner;
+use App\Services\Student\StudentService;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -327,6 +328,35 @@ class ImportTest extends TestCase
 
         $this->assertSame(1, $batch->fresh()->applied_count);
         $this->assertNull($enrollment->user->gender);
+    }
+
+    public function test_a_student_import_opens_a_withdrawn_enrollment_again(): void
+    {
+        $this->authorized_user(['create import', 'apply import', 'delete student']);
+        [$academicLevel, $cycleSection] = $this->levelAndSection();
+        $runner = app(ImportRunner::class);
+        $row = $this->studentRow([
+            'source_id' => 'SIS-1',
+            'email' => 'ada.bell@gmail.com',
+            'level' => $academicLevel->name,
+            'section' => $cycleSection->name,
+        ]);
+
+        $runner->apply($runner->stage('students', [$row]));
+        $enrollment = $this->enrollmentOf('ada.bell@gmail.com');
+        app(StudentService::class)->deleteStudent($enrollment->user);
+
+        $this->assertTrue($enrollment->fresh()->status->isClosed());
+        $this->assertSoftDeleted($enrollment->user);
+
+        $batch = $runner->apply($runner->stage('students', [$row]));
+        $enrollment = $this->enrollmentOf('ada.bell@gmail.com');
+
+        $this->assertSame(1, $batch->applied_count);
+        $this->assertSame(EnrollmentStatus::Active, $enrollment->status);
+        $this->assertSame($cycleSection->id, $enrollment->academic_cycle_section_id);
+        $this->assertNotSoftDeleted($enrollment->user);
+        $this->assertSame(1, $this->enrollmentsOf('ada.bell@gmail.com'));
     }
 
     public function test_a_student_import_never_makes_a_second_enrollment(): void

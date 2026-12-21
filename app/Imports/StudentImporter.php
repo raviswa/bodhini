@@ -3,8 +3,10 @@
 namespace App\Imports;
 
 use App\Actions\Enrollment\ChangeEnrollmentPlacement;
+use App\Actions\Enrollment\ChangeEnrollmentStatus;
 use App\Actions\Identity\ProvisionAccount;
 use App\Contracts\Importer;
+use App\Enums\EnrollmentStatus;
 use App\Enums\Role;
 use App\Exceptions\InvalidValueException;
 use App\Models\AcademicCycleSection;
@@ -33,6 +35,7 @@ class StudentImporter implements Importer
     public function __construct(
         private ProvisionAccount $provisionAccount,
         private ChangeEnrollmentPlacement $changePlacement,
+        private ChangeEnrollmentStatus $changeStatus,
         private StudentService $students,
     ) {}
 
@@ -220,6 +223,24 @@ class StudentImporter implements Importer
                 'admission_date' => Carbon::parse($row['admission_date'] ?? school_today()),
             ]);
 
+        // Removing a learner withdraws the enrollment and keeps the row.
+        // A later file for the same child has to open that enrollment again.
+        if ($enrollment->status->isClosed()) {
+            if (!$enrollment->status->canMoveTo(EnrollmentStatus::Active)) {
+                throw new InvalidValueException("This learner's earlier enrollment here is {$enrollment->status->label()}, so it cannot be opened again.");
+            }
+
+            $this->changeStatus->change(
+                enrollment: $enrollment,
+                status: EnrollmentStatus::Active,
+                actor: auth()->user(),
+                reason: 'Imported',
+                into: $academicCycleSection,
+            );
+
+            return $enrollment->refresh();
+        }
+
         $this->changePlacement->place(
             enrollment: $enrollment,
             academicCycleSection: $academicCycleSection,
@@ -267,7 +288,17 @@ class StudentImporter implements Importer
     private function accountFor(array $row, ?Model $existing): User
     {
         if ($existing instanceof StudentRecord) {
-            return $existing->user;
+            $student = $existing->user;
+
+            if ($student === null) {
+                throw new InvalidValueException('This imported learner no longer has an account.');
+            }
+
+            if ($student->trashed()) {
+                $student->restore();
+            }
+
+            $this->useTheEmailFromTheRow($student, (string) $row['email']);
         }
 
         return $this->provisionAccount->provision([
@@ -282,6 +313,29 @@ class StudentImporter implements Importer
             'city' => $row['city'] ?? null,
             'phone' => $row['phone'] ?? null,
         ]);
+    }
+
+    /**
+     * Keep the imported account on the email the file now names.
+     *
+     * @throws InvalidValueException when another account already holds that email
+     */
+    private function useTheEmailFromTheRow(User $student, string $email): void
+    {
+        if (strcasecmp((string) $student->email, $email) === 0) {
+            return;
+        }
+
+        $taken = User::withTrashed()
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])
+            ->whereKeyNot($student->id)
+            ->exists();
+
+        if ($taken) {
+            throw new InvalidValueException("Another account already uses {$email}.");
+        }
+
+        $student->forceFill(['email' => $email])->save();
     }
 
     /**

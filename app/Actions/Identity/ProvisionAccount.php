@@ -43,7 +43,7 @@ class ProvisionAccount
         ])->validate();
 
         $school = School::findOrFail($data['school_id']);
-        $user = User::where('email', $data['email'])->first();
+        $user = User::withTrashed()->where('email', $data['email'])->first();
         $isExistingPerson = $user !== null;
 
         // Another organization's person is not this one's to attach. Their
@@ -59,6 +59,8 @@ class ProvisionAccount
             $user = new User;
             $user->password = null;
             $user->account_status = AccountStatus::Invited;
+        } elseif ($user->trashed()) {
+            $user->restore();
         }
 
         $profile = [
