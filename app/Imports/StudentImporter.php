@@ -11,6 +11,7 @@ use App\Enums\Role;
 use App\Exceptions\InvalidValueException;
 use App\Models\AcademicCycleSection;
 use App\Models\AcademicLevel;
+use App\Models\ImportedRecord;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\Student\StudentService;
@@ -204,7 +205,9 @@ class StudentImporter implements Importer
             throw new InvalidValueException("The level {$row['level']} has no section called {$row['section']} in this cycle.");
         }
 
+        $existing = $this->enrollmentForThisRow($row, $existing);
         $this->refuseALearnerWhoAttendsElsewhere($existing instanceof StudentRecord ? $existing->user?->email : $row['email']);
+        $this->refuseAnEmailAnotherAccountHolds($row, $existing);
 
         $student = $this->accountFor($row, $existing);
 
@@ -278,6 +281,68 @@ class StudentImporter implements Importer
         if ($person?->worksAsStaff() === true) {
             throw new InvalidValueException("{$person->name} works as staff. A member of staff cannot be admitted as a learner.");
         }
+    }
+
+    /**
+     * Keep a shared twin record from swallowing the other child's email.
+     *
+     * Two source ids that once named the same email point at one enrollment.
+     * A later file that gives them different emails has to open a second
+     * learner instead of renaming the first.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function enrollmentForThisRow(array $row, ?Model $existing): ?Model
+    {
+        if (!$existing instanceof StudentRecord) {
+            return $existing;
+        }
+
+        $currentEmail = $existing->user?->email;
+
+        if ($currentEmail === null || strcasecmp((string) $currentEmail, (string) $row['email']) === 0) {
+            return $existing;
+        }
+
+        if ($this->importedEnrollmentIsShared($existing)) {
+            return null;
+        }
+
+        return $existing;
+    }
+
+    /**
+     * Refuse a row whose email already belongs to a different account.
+     *
+     * @param  array<string, mixed>  $row
+     *
+     * @throws InvalidValueException
+     */
+    private function refuseAnEmailAnotherAccountHolds(array $row, ?Model $existing): void
+    {
+        $holder = User::withTrashed()
+            ->whereRaw('LOWER(email) = ?', [mb_strtolower((string) $row['email'])])
+            ->first();
+
+        if ($holder === null) {
+            return;
+        }
+
+        if ($existing instanceof StudentRecord && $existing->user_id === $holder->id) {
+            return;
+        }
+
+        throw new InvalidValueException("Another account already uses {$row['email']}.");
+    }
+
+    private function importedEnrollmentIsShared(StudentRecord $enrollment): bool
+    {
+        return ImportedRecord::query()
+            ->where('school_id', current_school_id())
+            ->whereIn('type', ['students', 'onboarding_students', 'families'])
+            ->where('subject_type', $enrollment->getMorphClass())
+            ->where('subject_id', $enrollment->id)
+            ->count() > 1;
     }
 
     /**

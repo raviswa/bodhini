@@ -126,10 +126,17 @@ class ParentImporter implements Importer
     {
         $parent = $existing instanceof User
             ? $existing
-            : User::query()->where('email', $row['email'])->first();
+            : User::withTrashed()->where('email', $row['email'])->first();
 
         if ($this->isEnrolledLearner($parent, (string) $row['email'])) {
             throw new InvalidValueException('This person is still a learner. A learner cannot be made a parent.');
+        }
+
+        if ($parent !== null && $this->isLearnerAccount($parent)) {
+            $this->releaseLearnerEmail($parent);
+            $parent = null;
+        } elseif ($parent?->trashed()) {
+            $parent->restore();
         }
 
         if ($parent === null) {
@@ -175,10 +182,31 @@ class ParentImporter implements Importer
 
     private function isEnrolledLearner(?User $person, string $email): bool
     {
+        $email = $person !== null ? $person->email : $email;
+
         return StudentRecord::query()
-            ->whereRelation('user', 'email', $person?->email ?? $email)
+            ->whereRelation('user', 'email', $email)
             ->enrolled()
             ->exists();
+    }
+
+    private function isLearnerAccount(User $person): bool
+    {
+        return StudentRecord::query()->where('user_id', $person->id)->exists();
+    }
+
+    /**
+     * Free an email a former learner still holds so the parent can use it.
+     *
+     * Early student files used a parent's address for the child. After that
+     * learner is removed, the parent row needs the real address, and the
+     * child's history has to stay on the child's account.
+     */
+    private function releaseLearnerEmail(User $learner): void
+    {
+        $learner->forceFill([
+            'email' => 'released-'.$learner->id.'@learners.invalid',
+        ])->save();
     }
 
     /**
@@ -198,7 +226,7 @@ class ParentImporter implements Importer
         if ($studentEmail !== null) {
             $user = User::query()->where('email', $studentEmail)->first();
 
-            if ($user === null) {
+            if ($user === null || !StudentRecord::query()->inSchool()->where('user_id', $user->id)->exists()) {
                 throw new InvalidValueException("No student account with email \"{$studentEmail}\".");
             }
 

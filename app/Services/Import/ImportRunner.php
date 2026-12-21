@@ -251,7 +251,7 @@ class ImportRunner
      */
     private function sourceIdOf(array $row): ?string
     {
-        $sourceId = $row['source_id'] ?? null;
+        $sourceId = $row['source_id'] ?? $row['student_source_id'] ?? null;
 
         return $sourceId === null || $sourceId === '' ? null : (string) $sourceId;
     }
@@ -285,8 +285,12 @@ class ImportRunner
      */
     private function reasonTheRowFailed(Throwable $exception): string
     {
-        if ($exception instanceof ApplicationException || $exception instanceof ValidationException) {
+        if ($exception instanceof ApplicationException) {
             return $exception->getMessage();
+        }
+
+        if ($exception instanceof ValidationException) {
+            return $exception->validator->errors()->first() ?: $exception->getMessage();
         }
 
         report($exception);

@@ -48,6 +48,7 @@ class ImportScreenTest extends TestCase
             ->assertSee('Download Students template')
             ->assertSee('Download Staff template')
             ->assertSee('Download Parents template')
+            ->assertSee('Download Students and parents template')
             ->assertSee('Download School onboarding template');
     }
 
@@ -98,6 +99,18 @@ class ImportScreenTest extends TestCase
         $this->assertStringContainsString('admission_number', $csv);
         $this->assertStringContainsString('relationship', $csv);
         $this->assertStringContainsString('Ananya Rao', $csv);
+    }
+
+    public function test_a_family_template_lists_the_student_and_parent_columns(): void
+    {
+        $this->authorized_user(['read import', 'create import']);
+
+        $csv = $this->get(route('imports.template', 'families'))->streamedContent();
+
+        $this->assertStringContainsString('student_name,student_email', $csv);
+        $this->assertStringContainsString('mother_email', $csv);
+        $this->assertStringContainsString('father_email', $csv);
+        $this->assertStringContainsString('Anika Sharma', $csv);
     }
 
     public function test_an_unknown_template_is_refused(): void

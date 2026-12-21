@@ -4,6 +4,7 @@ namespace App\Services\Import;
 
 use App\Contracts\Importer;
 use App\Exceptions\InvalidValueException;
+use App\Imports\FamilyImporter;
 use App\Imports\Onboarding\CalendarImporter;
 use App\Imports\Onboarding\ClassImporter;
 use App\Imports\Onboarding\FeeCategoryImporter;
@@ -35,6 +36,7 @@ class ImportRegistry
         StudentImporter::class,
         StaffImporter::class,
         ParentImporter::class,
+        FamilyImporter::class,
     ];
 
     /**
