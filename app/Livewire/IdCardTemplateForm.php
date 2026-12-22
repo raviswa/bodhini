@@ -7,9 +7,12 @@ use App\Enums\IdCardOrientation;
 use App\Enums\IdCardPattern;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\IdCardTemplate;
+use App\Models\School;
 use App\Services\IdCard\IdCardDesignCatalog;
+use App\Services\IdCard\IdCardPreviewFace;
 use App\Services\IdCard\SchoolLogoProcessor;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
@@ -84,6 +87,17 @@ class IdCardTemplateForm extends Component
     {
         $this->designKey = $designKey;
         $this->updatedDesignKey($designKey);
+    }
+
+    public function selectPattern(string $pattern): void
+    {
+        $choice = IdCardPattern::tryFrom($pattern);
+
+        if ($choice === null) {
+            return;
+        }
+
+        $this->pattern = $choice->value;
     }
 
     public function updatedDesignKey(string $value): void
@@ -169,22 +183,124 @@ class IdCardTemplateForm extends Component
         $this->notify('The ID card template was saved.');
     }
 
-    public function render(IdCardDesignCatalog $designs, SchoolLogoProcessor $logos): View
+    public function render(IdCardDesignCatalog $designs, SchoolLogoProcessor $logos, IdCardPreviewFace $previews): View
     {
         $school = current_school();
         $selected = $designs->get($this->designKey);
         $preview = $logos->preview($school->logo_path);
+        $tileLogoSrc = $this->previewLogoSrc($school, $preview, processed: false);
+        $heroLogoSrc = $this->previewLogoSrc($school, $preview, processed: $this->removeLogoBackground === 'yes');
+        $tileOptions = $this->previewOptions($tileLogoSrc);
+        $heroOptions = $this->previewOptions($heroLogoSrc);
+        $currentColours = $this->currentColours();
+
+        $designOptions = array_map(function (array $design) use ($previews, $school, $tileOptions, $currentColours): array {
+            $useCurrentColours = $design['key'] === $this->designKey;
+            $design['preview'] = $previews->build($school, [
+                ...$tileOptions,
+                'design_key' => $design['key'],
+                'colours' => $useCurrentColours ? $currentColours : $design['colours'],
+            ]);
+
+            return $design;
+        }, array_values(array_filter(
+            $designs->all(),
+            fn (array $design): bool => $design['orientation']->value === $this->orientation,
+        )));
+
+        $selectedPreview = $previews->build($school, [
+            ...$heroOptions,
+            'design_key' => $this->designKey,
+            'colours' => $currentColours,
+        ]);
+
+        $patternPreviews = [];
+        if ($selected['layout'] === 'classic') {
+            foreach (IdCardPattern::cases() as $choice) {
+                $patternPreviews[] = [
+                    'value' => $choice->value,
+                    'label' => $choice->label(),
+                    'preview' => $previews->build($school, [
+                        ...$heroOptions,
+                        'design_key' => $this->designKey,
+                        'pattern' => $choice->value,
+                        'colours' => $currentColours,
+                    ]),
+                ];
+            }
+        }
 
         return view('livewire.id-card-template-form', [
-            'designOptions' => array_values(array_filter(
-                $designs->all(),
-                fn (array $design): bool => $design['orientation']->value === $this->orientation,
-            )),
+            'designOptions' => $designOptions,
             'selectedLayout' => $selected['layout'],
+            'selectedPreview' => $selectedPreview,
+            'patternPreviews' => $patternPreviews,
             'school' => $school,
             'hasSchoolLogo' => filled($school->logo_path),
             'logoPreview' => $preview,
         ]);
+    }
+
+    /**
+     * @return array{
+     *     orientation: string,
+     *     pattern: string,
+     *     show_logo: bool,
+     *     show_blood_group: bool,
+     *     show_admission_number: bool,
+     *     show_role_or_programme: bool,
+     *     show_guardian_details: bool,
+     *     show_academic_year: bool,
+     *     back_phone: string,
+     *     back_text: string,
+     *     logo_src: ?string
+     * }
+     */
+    private function previewOptions(?string $logoSrc): array
+    {
+        return [
+            'orientation' => $this->orientation,
+            'pattern' => $this->pattern,
+            'show_logo' => $this->showLogo,
+            'show_blood_group' => $this->showBloodGroup,
+            'show_admission_number' => $this->showAdmissionNumber,
+            'show_role_or_programme' => $this->showRoleOrProgramme,
+            'show_guardian_details' => $this->showGuardianDetails,
+            'show_academic_year' => $this->showAcademicYear,
+            'back_phone' => $this->backPhone,
+            'back_text' => $this->backText,
+            'logo_src' => $logoSrc,
+        ];
+    }
+
+    /**
+     * @return array{primary: string, secondary: string, accent: string, text: string, background: string}
+     */
+    private function currentColours(): array
+    {
+        return [
+            'primary' => $this->primary,
+            'secondary' => $this->secondary,
+            'accent' => $this->accent,
+            'text' => $this->text,
+            'background' => $this->background,
+        ];
+    }
+
+    /**
+     * @param  array{original: ?string, processed: ?string}  $preview
+     */
+    private function previewLogoSrc(School $school, array $preview, bool $processed): ?string
+    {
+        if (!$this->showLogo || !filled($school->logo_path) || !Storage::disk('public')->exists($school->logo_path)) {
+            return null;
+        }
+
+        if ($processed) {
+            return $preview['processed'] ?? $preview['original'] ?? $school->logo_url;
+        }
+
+        return $school->logo_url;
     }
 
     private function fillFromTemplate(IdCardTemplate $template, IdCardDesignCatalog $designs): void

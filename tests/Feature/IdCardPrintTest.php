@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\IdCard\IdCardDesignCatalog;
 use App\Services\IdCard\IdCardFaceBuilder;
 use App\Services\IdCard\IdCardPdfPrinter;
+use App\Services\IdCard\IdCardPreviewFace;
 use App\Services\IdCard\MissingIdCardPhotoFinder;
 use App\Services\Print\PrintService;
 use App\Traits\FeatureTestTrait;
@@ -184,6 +185,8 @@ class IdCardPrintTest extends TestCase
         $office->get(route('id-cards.index'))
             ->assertOk()
             ->assertSee('Card template')
+            ->assertSee('Card preview')
+            ->assertSee('Sample child')
             ->assertSee('Children')
             ->assertSee('Missing photos');
     }
@@ -344,8 +347,13 @@ class IdCardPrintTest extends TestCase
             ->assertSee('Landscape')
             ->assertSee('Layout')
             ->assertSee('Campus')
+            ->assertSee('Card preview')
+            ->assertSee('Sample child')
+            ->assertSee('No photo')
             ->assertSee('Pattern')
             ->assertSee('Corner triangles')
+            ->assertSee('Bottom stripe')
+            ->assertSee('No pattern')
             ->assertSee('Show school logo')
             ->assertSee('Remove logo background')
             ->assertSee('Primary')
@@ -357,7 +365,8 @@ class IdCardPrintTest extends TestCase
             ->assertSee('Crest header')
             ->set('orientation', 'landscape')
             ->assertSet('designKey', 'landscape-campus')
-            ->set('pattern', 'stripe')
+            ->call('selectPattern', 'stripe')
+            ->assertSet('pattern', 'stripe')
             ->call('selectDesign', 'landscape-band')
             ->assertDontSee('Corner triangles')
             ->set('primary', '#7C2D12')
@@ -383,6 +392,42 @@ class IdCardPrintTest extends TestCase
         $this->assertSame('#7C2D12', $saved?->colours['primary'] ?? null);
         $this->assertSame('#FDE68A', $saved?->colours['secondary'] ?? null);
         $this->assertSame('#0F766E', $saved?->colours['accent'] ?? null);
+    }
+
+    public function test_template_form_previews_the_chosen_layout_colours_and_pattern(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['print id cards']);
+
+        $preview = app(IdCardPreviewFace::class)->build($school, [
+            'design_key' => 'portrait-wave',
+            'orientation' => 'portrait',
+            'pattern' => 'stripe',
+            'colours' => ['primary' => '#7C2D12'],
+        ]);
+
+        $this->assertSame('wave', $preview['layout']);
+        $this->assertSame('#7C2D12', $preview['colours']['primary']);
+        $this->assertSame('Sample child', $preview['person_name']);
+        $this->assertNull($preview['photo_data_uri']);
+
+        $html = view('prints.id-cards.face', ['face' => $preview])->render();
+        $this->assertStringContainsString('Sample child', $html);
+        $this->assertStringContainsString('#7C2D12', $html);
+
+        Livewire::test(IdCardTemplateForm::class)
+            ->assertSee('Card preview')
+            ->assertSee('Sample child')
+            ->assertSeeHtml('id-card')
+            ->set('primary', '#7C2D12')
+            ->assertSeeHtml('#7C2D12')
+            ->call('selectPattern', 'none')
+            ->assertSet('pattern', 'none')
+            ->assertSee('No pattern')
+            ->call('selectDesign', 'portrait-blobs')
+            ->assertDontSee('Corner triangles')
+            ->assertSee('Sample child')
+            ->assertSeeHtml('#0F4C5C');
     }
 
     public function test_saved_orientation_overrides_the_packed_design(): void

@@ -21,19 +21,19 @@
 
     <div>
         <p class="mb-1 text-sm font-medium">Layout</p>
-        <p class="mb-3 text-xs text-muted-foreground">Choose a card layout. Printed names, class, parents, and school details come from this campus.</p>
+        <p class="mb-3 text-xs text-muted-foreground">Each tile shows the card design and its colour combination. Printed names, class, parents, and school details come from this campus.</p>
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             @foreach ($designOptions as $design)
                 <button
                     type="button"
+                    wire:key="id-card-design-{{ $design['key'] }}"
                     wire:click="selectDesign('{{ $design['key'] }}')"
                     class="rounded-md border p-3 text-left {{ $designKey === $design['key'] ? 'border-primary ring-2 ring-primary' : 'border-gray-300' }}"
                     aria-pressed="{{ $designKey === $design['key'] ? 'true' : 'false' }}"
+                    aria-label="{{ $design['name'] }} card design"
                 >
-                    <span class="mb-2 flex h-8 overflow-hidden rounded" aria-hidden="true">
-                        <span class="flex-[2]" style="background: {{ $design['colours']['primary'] }}"></span>
-                        <span class="flex-1" style="background: {{ $design['colours']['secondary'] }}"></span>
-                        <span class="flex-1" style="background: {{ $design['colours']['accent'] }}"></span>
+                    <span class="mb-2 flex justify-center rounded bg-muted/40 p-2">
+                        <x-id-card-preview :face="$design['preview']" size="tile" />
                     </span>
                     <span class="block text-sm font-medium">{{ $design['name'] }}</span>
                 </button>
@@ -43,16 +43,27 @@
     </div>
 
     @if ($selectedLayout === 'classic')
-        <div>
-            <label class="mb-1 block text-sm font-medium" for="id-card-pattern">Pattern</label>
-            <select id="id-card-pattern" wire:model.live="pattern" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('pattern') }}>
-                @foreach (\App\Enums\IdCardPattern::cases() as $choice)
-                    <option value="{{ $choice->value }}">{{ $choice->label() }}</option>
+        <fieldset>
+            <legend class="mb-1 text-sm font-medium">Pattern</legend>
+            <p class="mb-3 text-xs text-muted-foreground">Corner triangles and the bottom stripe apply to the campus layout.</p>
+            <div class="grid gap-3 sm:grid-cols-3">
+                @foreach ($patternPreviews as $choice)
+                    <button
+                        type="button"
+                        wire:key="id-card-pattern-{{ $choice['value'] }}"
+                        wire:click="selectPattern('{{ $choice['value'] }}')"
+                        class="rounded-md border p-3 text-left {{ $pattern === $choice['value'] ? 'border-primary ring-2 ring-primary' : 'border-gray-300' }}"
+                        aria-pressed="{{ $pattern === $choice['value'] ? 'true' : 'false' }}"
+                    >
+                        <span class="mb-2 flex justify-center rounded bg-muted/40 p-2">
+                            <x-id-card-preview :face="$choice['preview']" size="pattern" />
+                        </span>
+                        <span class="block text-sm font-medium">{{ $choice['label'] }}</span>
+                    </button>
                 @endforeach
-            </select>
+            </div>
             <x-field-error name="pattern" class="mt-1" />
-            <p class="mt-1 text-xs text-muted-foreground">Corner triangles and the bottom stripe apply to the campus layout.</p>
-        </div>
+        </fieldset>
     @endif
 
     <div>
@@ -91,8 +102,23 @@
     </div>
 
     <div class="rounded-md border border-gray-200 p-4">
+        <p class="mb-1 text-sm font-medium">Card preview</p>
+        <p class="mb-3 text-xs text-muted-foreground">This is how the chosen layout, colours, and pattern will print. Sample details stand in for a child until a real card is issued.</p>
+        <div class="flex flex-wrap items-start gap-6">
+            <div>
+                <p class="mb-2 text-xs text-gray-600">Front</p>
+                <x-id-card-preview :face="$selectedPreview" size="hero" />
+            </div>
+            <div>
+                <p class="mb-2 text-xs text-gray-600">Back</p>
+                <x-id-card-preview :face="$selectedPreview" side="back" size="hero" />
+            </div>
+        </div>
+    </div>
+
+    <div class="rounded-md border border-gray-200 p-4">
         <label class="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" wire:model="showLogo" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showLogo" class="rounded border-gray-300">
             Show school logo
         </label>
 
@@ -141,23 +167,23 @@
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="showAdmissionNumber" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showAdmissionNumber" class="rounded border-gray-300">
             Show admission / staff number
         </label>
         <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="showRoleOrProgramme" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showRoleOrProgramme" class="rounded border-gray-300">
             Show class / job title
         </label>
         <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="showBloodGroup" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showBloodGroup" class="rounded border-gray-300">
             Show blood group
         </label>
         <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="showGuardianDetails" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showGuardianDetails" class="rounded border-gray-300">
             Show parent names and phone
         </label>
         <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="showAcademicYear" class="rounded border-gray-300">
+            <input type="checkbox" wire:model.live="showAcademicYear" class="rounded border-gray-300">
             Show academic year
         </label>
     </div>
@@ -165,12 +191,12 @@
     <div class="grid gap-4 md:grid-cols-2">
         <div>
             <label class="mb-1 block text-sm font-medium" for="id-card-back-phone">Back of card phone</label>
-            <input id="id-card-back-phone" type="text" wire:model="backPhone" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('backPhone') }}>
+            <input id="id-card-back-phone" type="text" wire:model.live="backPhone" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('backPhone') }}>
             <x-field-error name="backPhone" class="mt-1" />
         </div>
         <div>
             <label class="mb-1 block text-sm font-medium" for="id-card-back-text">Back of card text</label>
-            <textarea id="id-card-back-text" wire:model="backText" rows="2" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('backText') }}></textarea>
+            <textarea id="id-card-back-text" wire:model.live="backText" rows="2" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('backText') }}></textarea>
             <x-field-error name="backText" class="mt-1" />
         </div>
     </div>
