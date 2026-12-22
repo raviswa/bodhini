@@ -60,6 +60,8 @@ trait EditsPersonDetails
 
     public ?int $profilePhotoCropSize = null;
 
+    public int $profilePhotoCropRotation = 0;
+
     /**
      * The country picker is its own component and reports each choice.
      */
@@ -95,6 +97,7 @@ trait EditsPersonDetails
         $this->profilePhotoCropX = isset($crop['x']) ? (int) $crop['x'] : null;
         $this->profilePhotoCropY = isset($crop['y']) ? (int) $crop['y'] : null;
         $this->profilePhotoCropSize = isset($crop['size']) ? (int) $crop['size'] : null;
+        $this->profilePhotoCropRotation = isset($crop['rotation']) ? (int) $crop['rotation'] : 0;
     }
 
     /**
@@ -133,6 +136,7 @@ trait EditsPersonDetails
             'profilePhotoCropX' => ['nullable', 'integer', 'min:0'],
             'profilePhotoCropY' => ['nullable', 'integer', 'min:0'],
             'profilePhotoCropSize' => ['nullable', 'integer', 'min:1'],
+            'profilePhotoCropRotation' => ['integer', 'between:-180,180'],
         ];
     }
 
@@ -148,6 +152,7 @@ trait EditsPersonDetails
             'profilePhotoCropX' => 'profile picture frame',
             'profilePhotoCropY' => 'profile picture frame',
             'profilePhotoCropSize' => 'profile picture frame',
+            'profilePhotoCropRotation' => 'profile picture angle',
         ];
     }
 
@@ -189,7 +194,7 @@ trait EditsPersonDetails
     }
 
     /**
-     * @return array{x: int, y: int, size: int}|null
+     * @return array{x: int, y: int, size: int, rotation: int}|null
      */
     private function profilePhotoCrop(): ?array
     {
@@ -201,6 +206,7 @@ trait EditsPersonDetails
             'x' => $this->profilePhotoCropX,
             'y' => $this->profilePhotoCropY,
             'size' => $this->profilePhotoCropSize,
+            'rotation' => $this->profilePhotoCropRotation,
         ];
     }
 

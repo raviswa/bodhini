@@ -218,7 +218,7 @@ class UserService
     }
 
     /**
-     * @return array{x: int, y: int, size: int}|null
+     * @return array{x: int, y: int, size: int, rotation: int}|null
      */
     private function cropFromRecord(mixed $crop): ?array
     {
@@ -230,6 +230,7 @@ class UserService
             'x' => (int) $crop['x'],
             'y' => (int) $crop['y'],
             'size' => (int) $crop['size'],
+            'rotation' => (int) ($crop['rotation'] ?? 0),
         ];
     }
 

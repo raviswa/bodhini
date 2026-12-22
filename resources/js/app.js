@@ -23,12 +23,16 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         src: config.src,
         zoom: 1,
         maxZoom,
+        rotation: Number(config.cropRotation) || 0,
         offsetX: 0,
         offsetY: 0,
         naturalWidth: 0,
         naturalHeight: 0,
+        sourceWidth: 0,
+        sourceHeight: 0,
         frameSize: 192,
         framedSrc: "",
+        baking: false,
         dragging: false,
         lastX: 0,
         lastY: 0,
@@ -52,7 +56,17 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             const photo = this.$refs.photo;
             const frame = this.$refs.frame;
 
-            if (!photo || !frame || photo.naturalWidth === 0) {
+            if (!photo || !frame || photo.naturalWidth === 0 || this.baking) {
+                return;
+            }
+
+            if (this.sourceWidth === 0) {
+                this.sourceWidth = photo.naturalWidth;
+                this.sourceHeight = photo.naturalHeight;
+            }
+
+            if (this.normalizedRotation() !== 0 && !photo.src.startsWith("data:")) {
+                this.bakeRotation();
                 return;
             }
 
@@ -84,15 +98,84 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
                 x: this.$wire?.profilePhotoCropX ?? config.cropX ?? 0,
                 y: this.$wire?.profilePhotoCropY ?? config.cropY ?? 0,
                 size: this.$wire?.profilePhotoCropSize ?? config.cropSize,
+                rotation: this.$wire?.profilePhotoCropRotation ?? config.cropRotation ?? 0,
             };
         },
 
+        normalizedRotation(value = this.rotation) {
+            let degrees = Math.round(Number(value) || 0) % 360;
+
+            if (degrees > 180) {
+                degrees -= 360;
+            }
+
+            if (degrees < -180) {
+                degrees += 360;
+            }
+
+            return degrees;
+        },
+
+        bakeRotation() {
+            const photo = this.$refs.photo;
+
+            if (!photo || this.sourceWidth === 0) {
+                return;
+            }
+
+            if (this.normalizedRotation() === 0) {
+                this.framedSrc = "";
+                photo.src = this.src;
+                return;
+            }
+
+            this.baking = true;
+            const source = new Image();
+            source.onload = () => {
+                const radians = this.normalizedRotation() * Math.PI / 180;
+                const sine = Math.abs(Math.sin(radians));
+                const cosine = Math.abs(Math.cos(radians));
+                const width = Math.max(1, Math.round(this.sourceWidth * cosine + this.sourceHeight * sine));
+                const height = Math.max(1, Math.round(this.sourceWidth * sine + this.sourceHeight * cosine));
+                const canvas = document.createElement("canvas");
+                canvas.width = width;
+                canvas.height = height;
+                const context = canvas.getContext("2d");
+
+                if (!context) {
+                    this.baking = false;
+                    return;
+                }
+
+                context.translate(width / 2, height / 2);
+                context.rotate(radians);
+                context.drawImage(source, -this.sourceWidth / 2, -this.sourceHeight / 2);
+                this.framedSrc = "";
+                this.baking = false;
+                photo.src = canvas.toDataURL("image/png");
+            };
+            source.src = this.src;
+        },
+
         coverScale() {
-            if (this.naturalWidth === 0 || this.naturalHeight === 0) {
+            if (this.naturalWidth === 0 || this.naturalHeight === 0 || this.frameSize === 0) {
                 return 1;
             }
 
-            return Math.max(this.frameSize / this.naturalWidth, this.frameSize / this.naturalHeight);
+            let low = 0.01;
+            let high = Math.max(this.frameSize / Math.min(this.sourceWidth || this.naturalWidth, this.sourceHeight || this.naturalHeight), 1) * 4;
+
+            for (let step = 0; step < 24; step++) {
+                const middle = (low + high) / 2;
+
+                if (this.frameCovered(middle, (this.frameSize - this.naturalWidth * middle) / 2, (this.frameSize - this.naturalHeight * middle) / 2)) {
+                    high = middle;
+                } else {
+                    low = middle;
+                }
+            }
+
+            return high;
         },
 
         scale() {
@@ -113,11 +196,64 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             this.clamp();
         },
 
+        frameCovered(scale, offsetX, offsetY) {
+            return [[0, 0], [this.frameSize, 0], [0, this.frameSize], [this.frameSize, this.frameSize]]
+                .every(([x, y]) => this.pointInPhoto(x, y, scale, offsetX, offsetY));
+        },
+
+        pointInPhoto(frameX, frameY, scale, offsetX, offsetY) {
+            const canvasX = (frameX - offsetX) / scale;
+            const canvasY = (frameY - offsetY) / scale;
+            const radians = -this.normalizedRotation() * Math.PI / 180;
+            const deltaX = canvasX - this.naturalWidth / 2;
+            const deltaY = canvasY - this.naturalHeight / 2;
+            const sourceX = deltaX * Math.cos(radians) - deltaY * Math.sin(radians) + this.sourceWidth / 2;
+            const sourceY = deltaX * Math.sin(radians) + deltaY * Math.cos(radians) + this.sourceHeight / 2;
+
+            return sourceX >= -0.5 && sourceY >= -0.5 && sourceX <= this.sourceWidth + 0.5 && sourceY <= this.sourceHeight + 0.5;
+        },
+
         clamp() {
+            if (this.zoom < 1) {
+                this.zoom = 1;
+            }
+
             const minX = this.frameSize - this.naturalWidth * this.scale();
             const minY = this.frameSize - this.naturalHeight * this.scale();
             this.offsetX = Math.min(0, Math.max(minX, this.offsetX));
             this.offsetY = Math.min(0, Math.max(minY, this.offsetY));
+
+            if (this.frameCovered(this.scale(), this.offsetX, this.offsetY)) {
+                return;
+            }
+
+            const centreX = (this.frameSize - this.naturalWidth * this.scale()) / 2;
+            const centreY = (this.frameSize - this.naturalHeight * this.scale()) / 2;
+
+            for (let step = 1; step <= 12; step++) {
+                const nextX = this.offsetX + (centreX - this.offsetX) * (step / 12);
+                const nextY = this.offsetY + (centreY - this.offsetY) * (step / 12);
+
+                if (this.frameCovered(this.scale(), nextX, nextY)) {
+                    this.offsetX = nextX;
+                    this.offsetY = nextY;
+                    return;
+                }
+            }
+
+            this.offsetX = centreX;
+            this.offsetY = centreY;
+        },
+
+        rotateBy(amount) {
+            this.rotation = this.normalizedRotation(this.rotation + amount);
+            this.applyRotation();
+        },
+
+        applyRotation() {
+            this.rotation = this.normalizedRotation();
+            this.commitCrop = true;
+            this.bakeRotation();
         },
 
         startDrag(event) {
@@ -229,6 +365,7 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             this.$wire.set("profilePhotoCropX", Math.min(cropX, maxX), false);
             this.$wire.set("profilePhotoCropY", Math.min(cropY, maxY), false);
             this.$wire.set("profilePhotoCropSize", Math.min(cropSize, this.naturalWidth, this.naturalHeight), false);
+            this.$wire.set("profilePhotoCropRotation", this.normalizedRotation(), false);
         },
     };
 };

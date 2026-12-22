@@ -26,6 +26,7 @@
                     cropX: @js($profilePhotoCropX),
                     cropY: @js($profilePhotoCropY),
                     cropSize: @js($profilePhotoCropSize),
+                    cropRotation: @js($profilePhotoCropRotation),
                     syncOnReady: @js((bool) $profilePhoto || $profilePhotoCropSize !== null),
                 })"
             >
@@ -49,7 +50,7 @@
                             x-bind:style="imageStyle"
                         >
                     </div>
-                    <p class="mt-2 text-center text-xs text-muted-foreground">Drag to reposition. Pinch, scroll, or use the buttons to zoom.</p>
+                    <p class="mt-2 text-center text-xs text-muted-foreground">Drag to reposition. Pinch, scroll, or use the buttons to zoom. Rotate by degrees to straighten the photo.</p>
                 </div>
                 <div class="min-w-0">
                     <label for="profile-photo" class="text-sm text-muted-foreground">Profile picture</label>
@@ -62,6 +63,16 @@
                         <input id="profile-photo-zoom" type="range" min="1" x-bind:max="maxZoom" step="0.05" class="h-11 min-w-0 flex-1" x-model.number="zoom" x-on:input="applyZoom()">
                         <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="zoomBy(0.1)" aria-label="Zoom in">Zoom in</button>
                     </div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="rotateBy(-90)" aria-label="Rotate left 90 degrees">Rotate left</button>
+                        <label for="profile-photo-rotation" class="sr-only">Angle</label>
+                        <input id="profile-photo-rotation" type="range" min="-180" max="180" step="1" class="h-11 min-w-0 flex-1" x-model.number="rotation" x-on:input="applyRotation()">
+                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="rotateBy(90)" aria-label="Rotate right 90 degrees">Rotate right</button>
+                        <label for="profile-photo-rotation-degrees" class="sr-only">Angle in degrees</label>
+                        <input id="profile-photo-rotation-degrees" type="number" min="-180" max="180" step="1" class="h-11 w-20 rounded-md border border-input bg-background px-2 text-sm" x-model.number="rotation" x-on:change="applyRotation()">
+                        <span class="text-sm text-muted-foreground">degrees</span>
+                    </div>
+                    <x-field-error name="profilePhotoCropRotation" class="mt-1" />
                 </div>
             </div>
         @else

@@ -20,7 +20,7 @@ class SaveProfilePhoto
     private const int MAX_EDGE = 800;
 
     /**
-     * @param  array{x: int, y: int, size: int}|null  $crop
+     * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
      *
      * @throws ValidationException
      */
@@ -66,7 +66,7 @@ class SaveProfilePhoto
     /**
      * Refuse a frame that sits outside the photo, before anything is written.
      *
-     * @param  array{x: int, y: int, size: int}|null  $crop
+     * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
      *
      * @throws ValidationException
      */
@@ -90,20 +90,20 @@ class SaveProfilePhoto
             $extension = $this->extensionOf($path);
         }
 
-        $image = $this->readImage($contents, $extension);
+        $image = $this->rotatedImage($this->readImage($contents, $extension), $crop['rotation'] ?? 0);
         $this->resolvedCrop($crop, imagesx($image), imagesy($image));
         imagedestroy($image);
     }
 
     /**
-     * @param  array{x: int, y: int, size: int}|null  $crop
-     * @return array{contents: string, extension: string, crop: array{x: int, y: int, size: int}}
+     * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
+     * @return array{contents: string, extension: string, crop: array{x: int, y: int, size: int, rotation: int}}
      *
      * @throws ValidationException
      */
     private function framedPhoto(string $contents, string $extension, ?array $crop): array
     {
-        $image = $this->readImage($contents, $extension);
+        $image = $this->rotatedImage($this->readImage($contents, $extension), $crop['rotation'] ?? 0);
         $width = imagesx($image);
         $height = imagesy($image);
         $crop = $this->resolvedCrop($crop, $width, $height);
@@ -174,6 +174,54 @@ class SaveProfilePhoto
         return $this->orientJpeg($image, $contents, $extension);
     }
 
+    /**
+     * Turn the photo clockwise by the chosen angle before the square is cut.
+     *
+     * @throws ValidationException
+     */
+    private function rotatedImage(GdImage $image, int $degrees): GdImage
+    {
+        $degrees = $this->normalizedRotation($degrees);
+
+        if ($degrees === 0) {
+            return $image;
+        }
+
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+        $background = imagecolorallocatealpha($image, 255, 255, 255, 127);
+        $rotated = imagerotate($image, -$degrees, $background === false ? 0 : $background);
+
+        if (!$rotated instanceof GdImage) {
+            imagedestroy($image);
+
+            throw ValidationException::withMessages([
+                'profilePhoto' => 'The profile picture could not be rotated.',
+            ]);
+        }
+
+        imagedestroy($image);
+        imagealphablending($rotated, false);
+        imagesavealpha($rotated, true);
+
+        return $rotated;
+    }
+
+    private function normalizedRotation(int $degrees): int
+    {
+        $degrees %= 360;
+
+        if ($degrees > 180) {
+            $degrees -= 360;
+        }
+
+        if ($degrees < -180) {
+            $degrees += 360;
+        }
+
+        return $degrees;
+    }
+
     private function orientJpeg(GdImage $image, string $contents, string $extension): GdImage
     {
         if (!function_exists('exif_read_data') || $extension === 'png') {
@@ -207,8 +255,8 @@ class SaveProfilePhoto
     }
 
     /**
-     * @param  array{x: int, y: int, size: int}|null  $crop
-     * @return array{x: int, y: int, size: int}
+     * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
+     * @return array{x: int, y: int, size: int, rotation: int}
      *
      * @throws ValidationException
      */
@@ -221,20 +269,26 @@ class SaveProfilePhoto
                 'x' => intdiv($width - $size, 2),
                 'y' => intdiv($height - $size, 2),
                 'size' => $size,
+                'rotation' => 0,
             ];
         }
 
         $x = $crop['x'];
         $y = $crop['y'];
         $size = $crop['size'];
+        $rotation = $this->normalizedRotation((int) ($crop['rotation'] ?? 0));
 
-        if ($size < 1 || $x < 0 || $y < 0 || $x + $size > $width || $y + $size > $height) {
+        if ($size < 1 || $x < -2 || $y < -2 || $x + $size > $width + 2 || $y + $size > $height + 2) {
             throw ValidationException::withMessages([
                 'profilePhoto' => 'The profile picture frame sits outside the photo.',
             ]);
         }
 
-        return ['x' => $x, 'y' => $y, 'size' => $size];
+        $size = min($size, $width, $height);
+        $x = min(max(0, $x), max(0, $width - $size));
+        $y = min(max(0, $y), max(0, $height - $size));
+
+        return ['x' => $x, 'y' => $y, 'size' => $size, 'rotation' => $rotation];
     }
 
     /**

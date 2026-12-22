@@ -30,7 +30,10 @@ class ProfilePhotoCropTest extends TestCase
             ->assertSee('Zoom in')
             ->assertSee('Zoom out')
             ->assertSee('Drag to reposition')
-            ->assertSee('Pinch, scroll, or use the buttons to zoom');
+            ->assertSee('Pinch, scroll, or use the buttons to zoom')
+            ->assertSee('Rotate left')
+            ->assertSee('Rotate right')
+            ->assertSee('degrees');
     }
 
     public function test_a_student_photo_is_framed_from_the_chosen_crop(): void
@@ -50,7 +53,7 @@ class ProfilePhotoCropTest extends TestCase
 
         $student->user->refresh();
         $this->assertNotNull($student->user->profile_photo_original_path);
-        $this->assertSame(['x' => 100, 'y' => 0, 'size' => 100], $student->user->profile_photo_crop);
+        $this->assertSame(['x' => 100, 'y' => 0, 'size' => 100, 'rotation' => 0], $student->user->profile_photo_crop);
         $this->assertTrue(Storage::disk('public')->exists($student->user->profile_photo_path));
         $this->assertTrue(Storage::disk('public')->exists($student->user->profile_photo_original_path));
 
@@ -112,6 +115,54 @@ class ProfilePhotoCropTest extends TestCase
         $framed = imagecreatefromstring((string) Storage::disk('public')->get($person->profile_photo_path));
         $this->assertNotFalse($framed);
         $this->assertSame([0, 0, 255], $this->pixel($framed, 10, 10));
+    }
+
+    public function test_a_student_photo_can_be_rotated_by_degrees(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $this->authorized_user(['update student']);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->set('profilePhoto', $this->twoTonePhoto())
+            ->set('profilePhotoCropX', 0)
+            ->set('profilePhotoCropY', 0)
+            ->set('profilePhotoCropSize', 100)
+            ->set('profilePhotoCropRotation', 90)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->user->refresh();
+        $this->assertSame(['x' => 0, 'y' => 0, 'size' => 100, 'rotation' => 90], $student->user->profile_photo_crop);
+
+        $framed = imagecreatefromstring((string) Storage::disk('public')->get($student->user->profile_photo_path));
+        $this->assertNotFalse($framed);
+        $this->assertSame(100, imagesx($framed));
+        $this->assertSame(100, imagesy($framed));
+        $this->assertSame([255, 0, 0], $this->pixel($framed, 10, 10));
+    }
+
+    public function test_a_fine_rotation_still_saves_a_square_photo(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $this->authorized_user(['update student']);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->set('profilePhoto', $this->twoTonePhoto())
+            ->set('profilePhotoCropX', 20)
+            ->set('profilePhotoCropY', 20)
+            ->set('profilePhotoCropSize', 80)
+            ->set('profilePhotoCropRotation', 15)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->user->refresh();
+        $this->assertSame(15, $student->user->profile_photo_crop['rotation']);
+
+        $framed = imagecreatefromstring((string) Storage::disk('public')->get($student->user->profile_photo_path));
+        $this->assertNotFalse($framed);
+        $this->assertSame(imagesx($framed), imagesy($framed));
     }
 
     public function test_a_crop_outside_the_photo_is_refused(): void
