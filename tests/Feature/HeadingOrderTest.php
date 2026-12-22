@@ -27,9 +27,9 @@ class HeadingOrderTest extends TestCase
 
     public function test_a_card_title_sits_one_level_under_the_page(): void
     {
-        $this->authorized_user(['read cohort', 'create cohort']);
+        $this->authorized_user(['read parent']);
 
-        $html = $this->htmlOf(route('cohorts.index'));
+        $html = $this->htmlOf(route('parents.index'));
 
         // april-ui fixes the card title at h3, which skips h2 on every screen
         // that opens with the page heading. resources/views/vendor overrides it.

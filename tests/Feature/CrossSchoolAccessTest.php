@@ -337,9 +337,9 @@ class CrossSchoolAccessTest extends TestCase
         ]);
 
         $actor->get(route('incidents.show', $incident))->assertForbidden();
-        $actor->get(route('support-plans.show', $plan))->assertForbidden();
+        $actor->get(route('support-plans.show', $plan))->assertNotFound();
         $actor->get(route('staff-profiles.show', $staffProfile))->assertForbidden();
-        $actor->get(route('cohorts.show', $cohort))->assertForbidden();
+        $actor->get(route('cohorts.show', $cohort))->assertNotFound();
         $actor->get(route('programs.show', $program))->assertForbidden();
         $actor->get(route('imports.show', $batch))->assertForbidden();
 

@@ -36,8 +36,9 @@ class WellbeingScreenTest extends TestCase
     {
         $this->authorized_user(['read support plan', 'create support plan']);
 
-        $this->get(route('support-plans.index'))
-            ->assertOk()
+        $this->get(route('support-plans.index'))->assertNotFound();
+
+        Livewire::test(SupportPlanDirectoryComponent::class)
             ->assertSee('No support plans yet')
             ->assertSee(route('support-plans.create'));
     }
@@ -47,7 +48,7 @@ class WellbeingScreenTest extends TestCase
         $this->authorized_user(['read support plan', 'create support plan']);
         $enrollment = $this->enrollment();
 
-        $this->get(route('support-plans.create'))->assertOk()->assertSeeLivewire(CreateSupportPlan::class);
+        $this->get(route('support-plans.create'))->assertNotFound();
 
         $component = Livewire::test(CreateSupportPlan::class)
             ->set('studentRecordId', $enrollment->id)
@@ -108,8 +109,9 @@ class WellbeingScreenTest extends TestCase
             ->call('addNote')
             ->assertHasNoErrors();
 
-        $this->get(route('support-plans.show', $plan))
-            ->assertOk()
+        $this->get(route('support-plans.show', $plan))->assertNotFound();
+
+        Livewire::test(ShowSupportPlan::class, ['plan' => $plan->fresh()])
             ->assertSee('Read with the learner every Tuesday.')
             ->assertSee('The learner read a page alone.');
     }
@@ -202,12 +204,14 @@ class WellbeingScreenTest extends TestCase
         $this->authorized_user(['read support plan', 'create support plan']);
         $ordinary = $this->plan();
 
-        $this->get(route('support-plans.index'))
-            ->assertOk()
+        $this->get(route('support-plans.index'))->assertNotFound();
+        $this->get(route('support-plans.show', $confidential))->assertNotFound();
+
+        Livewire::test(SupportPlanDirectoryComponent::class)
             ->assertSee(route('support-plans.show', $ordinary))
             ->assertDontSee(route('support-plans.show', $confidential));
 
-        $this->get(route('support-plans.show', $confidential))->assertForbidden();
+        Livewire::test(ShowSupportPlan::class, ['plan' => $confidential])->assertForbidden();
     }
 
     public function test_the_list_can_be_narrowed_to_the_plans_due_for_review(): void
@@ -217,8 +221,9 @@ class WellbeingScreenTest extends TestCase
         $due = $manager->open($this->enrollment(), 'Overdue plan', reviewOn: now()->subWeek());
         $later = $manager->open($this->enrollment(), 'Later plan', reviewOn: now()->addMonth());
 
-        $this->get(route('support-plans.index', ['due' => 1]))
-            ->assertOk()
+        $this->get(route('support-plans.index', ['due' => 1]))->assertNotFound();
+
+        Livewire::test(SupportPlanDirectoryComponent::class, ['dueOnly' => true])
             ->assertSee(route('support-plans.show', $due))
             ->assertDontSee(route('support-plans.show', $later));
     }

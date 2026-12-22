@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Cohort\ChangeCohortMembership;
 use App\Actions\Cohort\ChangeProgramParticipation;
+use App\Actions\Cohort\SaveProgramBatch;
 use App\Actions\Enrollment\ChangeEnrollmentStatus;
 use App\Actions\Enrollment\MoveEnrollmentBetweenCampuses;
 use App\Enums\AcademicStructureStatus;
@@ -19,6 +20,7 @@ use App\Models\Cohort;
 use App\Models\Program;
 use App\Models\School;
 use App\Models\StudentRecord;
+use App\Models\User;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -193,6 +195,8 @@ class CohortTest extends TestCase
         $first = $action->join($program, $enrollment);
         $second = $action->join($program, $enrollment);
 
+        $this->assertTrue($first->wasRecentlyCreated);
+        $this->assertFalse($second->wasRecentlyCreated);
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, $program->participations()->count());
     }
@@ -290,9 +294,9 @@ class CohortTest extends TestCase
             'type' => ProgramType::Enrichment,
         ]);
 
-        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+        app(SaveProgramBatch::class)->ensureDefault(
             $program,
-            auth()->user() ?? \App\Models\User::factory()->create(),
+            auth()->user() ?? User::factory()->create(),
         );
 
         return $program->fresh(['batches']) ?? $program;

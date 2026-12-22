@@ -249,7 +249,19 @@ class RoleAuthority
             $person->unsetRelation('roles')->unsetRelation('permissions');
         }
 
-        return array_diff($staffPower, $this->grantableBy($actor, $school)->all()) !== [];
+        return array_diff($this->withoutBlockedPermissions($staffPower, $school), $this->grantableBy($actor, $school)->all()) !== [];
+    }
+
+    /**
+     * Drop permissions the campus cannot use, so leftover module grants do not
+     * count as extra authority.
+     *
+     * @param  array<int, string>  $permissions
+     * @return array<int, string>
+     */
+    public function withoutBlockedPermissions(array $permissions, School $school): array
+    {
+        return array_values(array_diff($permissions, $this->modules->blockedPermissionsFor($school)));
     }
 
     private function heldBy(User $actor, School $school): array

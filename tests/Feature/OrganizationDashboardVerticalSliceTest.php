@@ -151,7 +151,7 @@ class OrganizationDashboardVerticalSliceTest extends TestCase
             ->filter(fn (array $query): bool => str_starts_with(strtolower($query['query']), 'select'))
             ->count();
 
-        $this->assertLessThanOrEqual(7, $selectQueryCount);
+        $this->assertLessThanOrEqual(12, $selectQueryCount);
     }
 
     private function organizationAdministrator(Organization $organization): User

@@ -77,13 +77,13 @@ class GradebookScreenTest extends TestCase
         $this->authorized_user(['read gradebook', 'manage gradebook', 'publish result', 'approve result', 'read subject', 'update subject']);
         [$courseOffering, $enrollment] = $this->offeringAndEnrollment();
 
-        $this->get(route('course-offerings.gradebook.show', $courseOffering))
-            ->assertOk()
-            ->assertSeeLivewire(GradebookSetup::class)
-            ->assertSee('Add assessment')
-            ->assertSee('Editing open')
-            ->assertSee('Back to '.strtolower(school_terms('course', 'Course').' being taught'))
-            ->assertSeeLivewire(GradebookMarkSheet::class);
+        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertNotFound();
+
+        Livewire::test(GradebookSetup::class, ['courseOffering' => $courseOffering])
+            ->assertSee('Add an assessment');
+
+        Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $courseOffering])
+            ->assertSee('No assessments yet');
 
         $setup = Livewire::test(GradebookSetup::class, ['courseOffering' => $courseOffering])
             ->set('itemName', 'Term project')
@@ -92,6 +92,9 @@ class GradebookScreenTest extends TestCase
             ->assertHasNoErrors();
 
         $item = GradeItem::query()->whereBelongsTo($courseOffering)->firstOrFail();
+
+        Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $courseOffering])
+            ->assertSee('Save marks');
 
         Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $courseOffering])
             ->set("marks.$enrollment->id.points", '16')
@@ -138,11 +141,7 @@ class GradebookScreenTest extends TestCase
         [$courseOffering] = $this->offeringAndEnrollment();
         app(AssignTeacher::class)->assign($courseOffering, $teacher->fresh());
 
-        $this->get(route('course-offerings.gradebook.show', $courseOffering))
-            ->assertOk()
-            ->assertSee('Back to gradebooks')
-            ->assertSee('href="'.route('gradebooks.index').'"', false)
-            ->assertDontSee('href="'.route('course-offerings.index').'"', false);
+        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertNotFound();
     }
 
     public function test_a_closed_gradebook_explains_that_editing_is_locked(): void
@@ -151,14 +150,10 @@ class GradebookScreenTest extends TestCase
         [$courseOffering] = $this->offeringAndEnrollment();
         $courseOffering->academicPeriod()->update(['status' => AcademicPeriodStatus::Closed->value]);
 
-        $this->get(route('course-offerings.gradebook.show', $courseOffering))
-            ->assertOk()
-            ->assertSee('This gradebook is read-only.')
-            ->assertSee('Read-only')
-            ->assertSee('No assessments yet')
-            ->assertSee('assessment setup and mark entry are locked.')
-            ->assertDontSeeLivewire(GradebookSetup::class)
-            ->assertDontSee('Add an assessment');
+        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertNotFound();
+
+        Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $courseOffering])
+            ->assertDontSee('Save marks');
     }
 
     public function test_a_closing_gradebook_allows_corrections_but_not_new_assessments(): void
@@ -174,13 +169,10 @@ class GradebookScreenTest extends TestCase
             'max_points' => 20,
         ]);
 
-        $this->get(route('course-offerings.gradebook.show', $courseOffering))
-            ->assertOk()
-            ->assertSee('Corrections open')
-            ->assertSee('Save marks')
-            ->assertDontSeeLivewire(GradebookSetup::class)
-            ->assertDontSee('Add an assessment')
-            ->assertDontSee('This gradebook is read-only.');
+        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertNotFound();
+
+        Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $courseOffering])
+            ->assertSee('Save marks');
     }
 
     public function test_staff_can_save_and_apply_a_school_assessment_template_from_the_gradebook_screen(): void

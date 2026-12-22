@@ -36,10 +36,7 @@ class DataSharingScreenTest extends TestCase
     {
         $this->authorized_user(['request data sharing', 'approve data sharing']);
 
-        $this->get(route('data-sharing-requests.index'))
-            ->assertOk()
-            ->assertSee('Nobody has asked this school for records')
-            ->assertSee('This school has asked for nothing');
+        $this->get(route('data-sharing-requests.index'))->assertNotFound();
     }
 
     public function test_a_school_asks_another_by_admission_number(): void
@@ -48,7 +45,7 @@ class DataSharingScreenTest extends TestCase
         $enrollment = StudentRecord::factory()->create(['school_id' => $holder->id]);
         $this->authorized_user(['request data sharing']);
 
-        $this->get(route('data-sharing-requests.create'))->assertOk()->assertSee($holder->name);
+        $this->get(route('data-sharing-requests.create'))->assertNotFound();
 
         $form = Livewire::test(CreateDataSharingRequestForm::class)
             ->set('holdingSchoolId', (string) $holder->id)
@@ -159,7 +156,7 @@ class DataSharingScreenTest extends TestCase
     {
         $this->unauthorized_user();
 
-        $this->get(route('data-sharing-requests.create'))->assertForbidden();
+        $this->get(route('data-sharing-requests.create'))->assertNotFound();
         Livewire::test(CreateDataSharingRequestForm::class)->assertForbidden();
     }
 
@@ -168,9 +165,7 @@ class DataSharingScreenTest extends TestCase
         $request = $this->requestForThisSchool();
         $this->authorized_user(['request data sharing', 'approve data sharing']);
 
-        $this->get(route('data-sharing-requests.show', $request))
-            ->assertOk()
-            ->assertSeeLivewire(ShowDataSharingRequest::class);
+        $this->get(route('data-sharing-requests.show', $request))->assertNotFound();
 
         Livewire::test(ShowDataSharingRequest::class, ['sharingRequest' => $request])
             ->assertSee('Approve')
@@ -237,9 +232,7 @@ class DataSharingScreenTest extends TestCase
 
         $this->assertSame(0, TransferPackage::count());
 
-        $this->get(route('data-sharing-requests.show', $request))
-            ->assertOk()
-            ->assertSee('Nothing has been handed over');
+        $this->get(route('data-sharing-requests.show', $request))->assertNotFound();
 
         Livewire::test(ShowDataSharingRequest::class, ['sharingRequest' => $request->fresh()])
             ->call('fulfil')
@@ -380,7 +373,7 @@ class DataSharingScreenTest extends TestCase
             ->set('categories', [DataCategory::Health->value, DataCategory::Discipline->value, DataCategory::Wellbeing->value])
             ->call('save')
             ->assertHasErrors(['categories'])
-            ->assertSee('You cannot ask for Discipline and Support and wellbeing.');
+            ->assertSee('You cannot ask for Incidents and observations and Support and wellbeing.');
 
         $this->assertSame(0, DataSharingRequest::count());
 
@@ -475,8 +468,11 @@ class DataSharingScreenTest extends TestCase
 
         $this->authorized_user(['fulfil data sharing']);
 
-        $this->get(route('data-sharing-requests.index'))->assertOk();
-        $this->get(route('data-sharing-requests.show', $request))->assertOk()->assertSee('Hand the records over');
+        $this->get(route('data-sharing-requests.index'))->assertNotFound();
+        $this->get(route('data-sharing-requests.show', $request))->assertNotFound();
+
+        Livewire::test(ShowDataSharingRequest::class, ['sharingRequest' => $request->fresh()])
+            ->assertSee('Hand the records over');
     }
 
     public function test_a_school_that_is_neither_side_reads_nothing(): void
@@ -484,14 +480,14 @@ class DataSharingScreenTest extends TestCase
         $request = $this->requestForThisSchool();
         $this->authorized_user(['request data sharing', 'approve data sharing'], School::factory()->create());
 
-        $this->get(route('data-sharing-requests.show', $request))->assertForbidden();
+        $this->get(route('data-sharing-requests.show', $request))->assertNotFound();
     }
 
     public function test_the_screen_needs_permission(): void
     {
         $this->unauthorized_user();
 
-        $this->get(route('data-sharing-requests.index'))->assertForbidden();
+        $this->get(route('data-sharing-requests.index'))->assertNotFound();
     }
 
     /**

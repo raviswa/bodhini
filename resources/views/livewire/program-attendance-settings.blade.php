@@ -1,7 +1,8 @@
-@if ($canManage)
-    <section aria-labelledby="program-attendance-settings-heading" class="flex flex-col gap-3 rounded-lg border border-border p-4">
-        <h2 id="program-attendance-settings-heading" class="text-base font-semibold">Attendance (this programme)</h2>
-        <p class="text-sm text-muted-foreground">Overrides campus scanner defaults for this programme only.</p>
+<div>
+    @if ($canManage)
+        <section aria-labelledby="program-attendance-settings-heading" class="flex flex-col gap-3 rounded-lg border border-border p-4">
+            <h2 id="program-attendance-settings-heading" class="text-base font-semibold">Attendance (this programme)</h2>
+            <p class="text-sm text-muted-foreground">Overrides campus scanner defaults for this programme only.</p>
 
             <form wire:submit="save" class="flex flex-col gap-3">
                 <label class="flex flex-col gap-1 text-sm">
@@ -26,5 +27,6 @@
                 </label>
                 <april:button type="submit" class="h-9 w-fit">Save programme settings</april:button>
             </form>
-    </section>
-@endif
+        </section>
+    @endif
+</div>

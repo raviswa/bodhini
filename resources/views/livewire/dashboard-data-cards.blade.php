@@ -76,6 +76,12 @@
     @php
         $canReadAttendance = auth()->user()->can('read attendance');
         $canReadCalendar = auth()->user()->can('viewAny', \App\Models\CalendarEvent::class);
+        $attendanceHref = match (true) {
+            modules()->enabled('attendance_day', current_school()) => route('attendance.preschool'),
+            modules()->enabled('attendance_enrichment', current_school()) => route('attendance.programmes'),
+            modules()->enabled('attendance_legacy_register', current_school()) => route('attendance.register'),
+            default => null,
+        };
     @endphp
     @if ($canReadAttendance || $canReadCalendar)
         <div @class(['grid gap-10', 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' => $canReadAttendance && $canReadCalendar])>
@@ -83,10 +89,12 @@
                 <section class="min-w-0" aria-labelledby="today-overview">
                     <div class="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b pb-2">
                         <h2 id="today-overview" class="font-semibold">Attendance today</h2>
-                        <april:button-link href="{{ route('attendance.register') }}" variant="outline" size="sm">
-                            <x-lucide-clipboard-check class="mr-2 size-4" />
-                            Take attendance
-                        </april:button-link>
+                        @if ($attendanceHref !== null)
+                            <april:button-link href="{{ $attendanceHref }}" variant="outline" size="sm">
+                                <x-lucide-clipboard-check class="mr-2 size-4" />
+                                Take attendance
+                            </april:button-link>
+                        @endif
                     </div>
 
                     @if ($todayAttendance['registered'] === 0)

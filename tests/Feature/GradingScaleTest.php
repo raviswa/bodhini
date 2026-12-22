@@ -31,7 +31,7 @@ class GradingScaleTest extends TestCase
     {
         $actor = $this->authorized_user(['manage grading scale']);
 
-        $actor->get(route('grading-scales.index'))->assertOk()->assertSeeLivewire(GradingScaleManager::class);
+        $actor->get(route('grading-scales.index'))->assertNotFound();
 
         Livewire::test(GradingScaleManager::class)
             ->call('startCreating')
@@ -181,7 +181,9 @@ class GradingScaleTest extends TestCase
         $actor = $this->authorized_user(['manage grading scale']);
         $scale = $this->scale();
 
-        $actor->get(route('grading-scales.index'))->assertOk()
+        $actor->get(route('grading-scales.index'))->assertNotFound();
+
+        Livewire::test(GradingScaleManager::class)
             ->assertSee('wire:confirm="Delete '.e($scale->name).'? It cannot be brought back."', false);
 
         Livewire::test(GradingScaleManager::class)

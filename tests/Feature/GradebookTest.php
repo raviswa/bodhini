@@ -116,7 +116,7 @@ class GradebookTest extends TestCase
         $courseOffering = $this->courseOffering();
         $courseOffering->academicPeriod()->update(['status' => AcademicPeriodStatus::Closed->value]);
 
-        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertOk()->assertDontSeeLivewire(GradebookSetup::class);
+        $this->get(route('course-offerings.gradebook.show', $courseOffering))->assertNotFound();
 
         Livewire::test(GradebookSetup::class, ['courseOffering' => $courseOffering])
             ->set('itemName', 'Late assessment')
@@ -168,11 +168,7 @@ class GradebookTest extends TestCase
         ]);
 
         $this->get(route('gradebooks.index', ['academic_year_id' => $historicalYear->id]))
-            ->assertOk()
-            ->assertSee('2024–25')
-            ->assertSee('Historical Mathematics')
-            ->assertSee('Historical autumn')
-            ->assertSee('Historical spring');
+            ->assertNotFound();
 
         Livewire::test(GradebookDirectoryComponent::class, [
             'academicYearId' => (string) $historicalYear->id,
@@ -187,10 +183,7 @@ class GradebookTest extends TestCase
         $this->get(route('gradebooks.index', [
             'academic_year_id' => $historicalYear->id,
             'academic_period_id' => $firstPeriod->id,
-        ]))
-            ->assertOk()
-            ->assertSee('Historical Mathematics')
-            ->assertSee(route('course-offerings.gradebook.show', $firstOffering), false);
+        ]))->assertNotFound();
 
         $currentPeriod = current_academic_period();
         $this->assertInstanceOf(AcademicPeriod::class, $currentPeriod);

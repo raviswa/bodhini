@@ -235,7 +235,16 @@ class AttendanceTest extends TestCase
             'academic_cycle_section_id' => $first->academic_cycle_section_id,
             'attended_on' => now()->toDateString(),
             'statuses' => [$first->id => AttendanceStatus::Present->value, $second->id => AttendanceStatus::Absent->value],
-        ])->assertSessionHasNoErrors()->assertSessionHas('success');
+        ])->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class, [
+            'academicCycleSectionId' => (string) $first->academic_cycle_section_id,
+            'attendedOn' => now()->toDateString(),
+        ])
+            ->set('statusesByStudent.'.$first->id, AttendanceStatus::Present->value)
+            ->set('statusesByStudent.'.$second->id, AttendanceStatus::Absent->value)
+            ->call('save')
+            ->assertHasNoErrors();
 
         $this->assertSame(AttendanceStatus::Absent, AttendanceRecord::query()->where('student_record_id', $second->id)->sole()->status);
     }
@@ -347,19 +356,21 @@ class AttendanceTest extends TestCase
     {
         $this->authorized_user(['read attendance']);
 
-        Livewire::test(Menu::class)->assertSee(route('attendance.register'));
+        Livewire::test(Menu::class)
+            ->assertSee(route('attendance.preschool'))
+            ->assertDontSee(route('attendance.register'));
     }
 
     public function test_the_sidebar_hides_the_register_without_the_permission_or_the_feature(): void
     {
         $this->authorized_user([]);
 
-        Livewire::test(Menu::class)->assertDontSee(route('attendance.register'));
+        Livewire::test(Menu::class)->assertDontSee(route('attendance.preschool'));
 
         $this->authorized_user(['read attendance']);
         features()->disable(Feature::Attendance);
 
-        Livewire::test(Menu::class)->assertDontSee(route('attendance.register'));
+        Livewire::test(Menu::class)->assertDontSee(route('attendance.preschool'));
     }
 
     public function test_the_summary_counts_the_days_that_were_recorded(): void
@@ -408,8 +419,9 @@ class AttendanceTest extends TestCase
     {
         $this->authorized_user(['read attendance']);
 
-        $this->get(route('attendance.register'))
-            ->assertOk()
+        $this->get(route('attendance.register'))->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class)
             ->assertSee('No register open')
             ->assertSee('Choose a');
     }
@@ -418,8 +430,9 @@ class AttendanceTest extends TestCase
     {
         $this->authorized_user(['read attendance', 'create section'], School::factory()->create());
 
-        $this->get(route('attendance.register'))
-            ->assertOk()
+        $this->get(route('attendance.register'))->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class)
             ->assertSee('No sections this school year')
             ->assertDontSee('No register open')
             ->assertSee(route('academic-cycle-sections.create'));
@@ -429,8 +442,9 @@ class AttendanceTest extends TestCase
     {
         $this->authorized_user(['read attendance'], School::factory()->create());
 
-        $this->get(route('attendance.register'))
-            ->assertOk()
+        $this->get(route('attendance.register'))->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class)
             ->assertSee('No sections this school year')
             ->assertDontSee(route('academic-cycle-sections.create'));
     }
@@ -443,13 +457,17 @@ class AttendanceTest extends TestCase
         $this->get(route('attendance.register', [
             'academic_cycle_section_id' => $enrollment->academic_cycle_section_id,
             'attended_on' => now()->toDateString(),
-        ]))
-            ->assertOk()
+        ]))->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class, [
+            'academicCycleSectionId' => (string) $enrollment->academic_cycle_section_id,
+            'attendedOn' => now()->toDateString(),
+        ])
             ->assertSee($enrollment->user->name)
             ->assertSee($enrollment->admission_number)
             ->assertSee('Mark everybody present')
             ->assertSee('Save register')
-            ->assertSee(now()->format('l, j F Y'));
+            ->assertSee(now()->format('j F Y'));
     }
 
     public function test_the_register_screen_steps_between_days_without_losing_the_section(): void
@@ -461,8 +479,12 @@ class AttendanceTest extends TestCase
         $this->get(route('attendance.register', [
             'academic_cycle_section_id' => $sectionId,
             'attended_on' => now()->toDateString(),
-        ]))
-            ->assertOk()
+        ]))->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class, [
+            'academicCycleSectionId' => (string) $sectionId,
+            'attendedOn' => now()->toDateString(),
+        ])
             ->assertSee('Previous day')
             ->assertSee('Next day');
 
@@ -488,7 +510,9 @@ class AttendanceTest extends TestCase
         ]);
 
         $this->get(route('attendance.register', ['academic_cycle_section_id' => $emptySection->id]))
-            ->assertOk()
+            ->assertNotFound();
+
+        Livewire::test(AttendanceRegisterComponent::class, ['academicCycleSectionId' => (string) $emptySection->id])
             ->assertSee('Nobody attends this')
             ->assertDontSee('Save register');
     }

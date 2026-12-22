@@ -95,9 +95,7 @@ class DemoAdministrationTest extends TestCase
             ->assertOk()
             ->assertSee('Sofia Ramirez')
             ->assertSee('Maple Grove Middle School');
-        $office->get(route('data-sharing-requests.index'))
-            ->assertOk()
-            ->assertSee('Maple Grove Middle School');
+        $office->get(route('data-sharing-requests.index'))->assertNotFound();
         $office->get(route('organizations.index'))
             ->assertOk()
             ->assertSee('Riverside Unified School District')

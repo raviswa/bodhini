@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Academic\ChangeAcademicPeriodStatus;
 use App\Actions\Academic\PublishAcademicCalendar;
 use App\Actions\Academic\SaveAcademicCalendar;
 use App\Actions\Authorization\GrantSystemRole;
@@ -217,7 +218,38 @@ class DemoSchoolSeeder extends Seeder
             $this->demo->periods[$period->name] = $period;
         }
 
+        $lifecycle = app(ChangeAcademicPeriodStatus::class);
         $this->demo->currentPeriod = $this->periodOn($today);
+
+        if (!$this->demo->currentPeriod->status->isOperational()) {
+            $this->demo->currentPeriod = $lifecycle->open(
+                $this->demo->currentPeriod,
+                $this->demo->platformAdmin,
+            );
+        }
+
+        // The last registers sit in the semester that just ended. Publishing
+        // closes that semester, so reopen it long enough to write those days.
+        foreach ($this->demo->periods as $name => $period) {
+            $period = $period->fresh() ?? $period;
+
+            if ($period->status->isFrozen()
+                && $period->ends_on->lt($today)
+                && $period->ends_on->gte($today->copy()->subDays(21))) {
+                $period = $lifecycle->reopen(
+                    $period,
+                    $this->demo->platformAdmin,
+                    'Write the last registers of the semester.',
+                );
+            }
+
+            $this->demo->periods[$name] = $period;
+        }
+
+        $this->demo->currentPeriod = $this->demo->periods[$this->demo->currentPeriod->name]
+            ?? $this->demo->currentPeriod->fresh()
+            ?? $this->demo->currentPeriod;
+
         $this->demo->campus->forceFill(['academic_period_id' => $this->demo->currentPeriod->id])->save();
 
         academic_period_context()->setAcademicYear($this->demo->academicYear, remember: false);

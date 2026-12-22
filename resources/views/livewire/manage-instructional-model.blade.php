@@ -82,8 +82,13 @@
                 <p class="text-sm text-muted-foreground">Only a campus administrator can change this.</p>
             @elseif ($canSet && $setting === null)
                 <p class="text-sm text-muted-foreground">
-                    This {{ $yearLabel }} is already running, so the first answer must be recorded with
-                    <span class="font-medium text-foreground">Move this cycle mid-year</span> below after the calendar is published.
+                    This {{ $yearLabel }} is already running, so the first answer must be recorded
+                    @if ($canMigrate)
+                        with
+                        <span class="font-medium text-foreground">Move this cycle mid-year</span> below after the calendar is published.
+                    @else
+                        by somebody who can move a running cycle.
+                    @endif
                 </p>
             @endif
         @endif

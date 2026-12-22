@@ -104,7 +104,7 @@ class CampusRoleTest extends TestCase
 
     public function test_changing_a_shared_role_gives_this_campus_its_own_copy(): void
     {
-        $actor = $this->roleManager(['read library', 'manage library', 'lend library item', 'read student']);
+        $actor = $this->roleManager(['read student', 'update student']);
         $here = $this->workingSchool();
         $librarian = CampusRole::query()->where('name', 'librarian')->whereNull('school_id')->firstOrFail();
         $sharedPermissions = $librarian->permissions->pluck('name')->sort()->values()->all();
@@ -112,24 +112,24 @@ class CampusRoleTest extends TestCase
         $elsewhere = School::factory()->create();
         $theirLibrarian = $this->holderAt($elsewhere, $librarian);
 
-        $copy = app(WriteCampusRole::class)->update($librarian, $here, ['read library'], 'Runs our library', $actor);
+        $copy = app(WriteCampusRole::class)->update($librarian, $here, ['read student'], 'Looks up learners', $actor);
 
         $this->assertNotSame($librarian->id, $copy->id);
         $this->assertSame($here->id, $copy->school_id);
-        $this->assertSame(['read library'], $copy->permissions->pluck('name')->all());
-        $this->assertSame('Runs our library', $copy->description);
+        $this->assertSame(['read student'], $copy->permissions->pluck('name')->all());
+        $this->assertSame('Looks up learners', $copy->description);
         $this->assertTrue(app(RoleAuthority::class)->holdersAt($copy, $here)->whereKey($ourLibrarian->id)->exists());
         $this->assertFalse(app(RoleAuthority::class)->holdersAt($librarian, $here)->exists());
 
         $librarian = $librarian->fresh();
-        $this->assertNotSame('Runs our library', $librarian->description);
+        $this->assertNotSame('Looks up learners', $librarian->description);
         $this->assertSame($sharedPermissions, $librarian->permissions->pluck('name')->sort()->values()->all());
         $this->assertTrue(app(RoleAuthority::class)->holdersAt($librarian, $elsewhere)->whereKey($theirLibrarian->id)->exists());
     }
 
     public function test_retiring_a_shared_role_retires_only_this_campuss_copy(): void
     {
-        $actor = $this->roleManager(['read library', 'manage library']);
+        $actor = $this->roleManager(['read student']);
         $librarian = CampusRole::query()->where('name', 'librarian')->whereNull('school_id')->firstOrFail();
 
         $copy = app(WriteCampusRole::class)->archive($librarian, $this->workingSchool(), $actor);
@@ -152,9 +152,9 @@ class CampusRoleTest extends TestCase
 
     public function test_the_shared_role_opens_as_this_campuss_copy(): void
     {
-        $actor = $this->roleManager(['read library', 'manage library', 'lend library item', 'read student']);
+        $actor = $this->roleManager(['read student']);
         $librarian = CampusRole::query()->where('name', 'librarian')->whereNull('school_id')->firstOrFail();
-        $copy = app(WriteCampusRole::class)->update($librarian, $this->workingSchool(), ['read library'], null, $actor);
+        $copy = app(WriteCampusRole::class)->update($librarian, $this->workingSchool(), ['read student'], null, $actor);
 
         $this->actingAs($actor)->get(route('roles.edit', $librarian->id))->assertRedirect(route('roles.edit', $copy->id));
         $this->actingAs($actor)->get(route('roles.index'))->assertOk()->assertSee(route('roles.edit', $copy->id))->assertDontSee(route('roles.edit', $librarian->id));
@@ -162,7 +162,7 @@ class CampusRoleTest extends TestCase
 
     public function test_the_role_shows_only_the_people_holding_it_here(): void
     {
-        $actor = $this->roleManager(['read library', 'manage library']);
+        $actor = $this->roleManager(['read student']);
         $librarian = CampusRole::query()->where('name', 'librarian')->whereNull('school_id')->firstOrFail();
         $ours = $this->holderAt($this->workingSchool(), $librarian);
         $theirs = $this->holderAt(School::factory()->create(), $librarian);
@@ -536,12 +536,12 @@ class CampusRoleTest extends TestCase
 
     public function test_changing_a_shared_role_on_screen_moves_to_the_campus_copy(): void
     {
-        $this->roleManager(['read library', 'manage library', 'lend library item', 'read student']);
+        $this->roleManager(['read student']);
         $librarian = CampusRole::query()->where('name', 'librarian')->whereNull('school_id')->firstOrFail();
 
         $record = Livewire::test(CampusRoleRecord::class, ['role' => $librarian])
             ->call('startEditing')
-            ->set('permissions', ['read library'])
+            ->set('permissions', ['read student'])
             ->call('save')
             ->assertHasNoErrors();
 

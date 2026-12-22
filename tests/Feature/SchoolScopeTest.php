@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Autom8ConnectSession;
 use App\Models\FeatureSetting;
 use App\Models\School;
 use App\Models\SchoolDomain;
 use App\Models\SchoolMembership;
+use App\Models\TenantWhatsappChannel;
 use App\Traits\FeatureTestTrait;
 use App\Traits\InSchool;
 use Illuminate\Database\Eloquent\Model;
@@ -35,7 +37,9 @@ class SchoolScopeTest extends TestCase
      * quietly turn into a school setting. A web address is read before anybody
      * signs in, when there is no working school at all, and an address that
      * names no campus opens the whole organization: filling it in would turn
-     * that into a campus address by accident.
+     * that into a campus address by accident. An Autom8 connect session and a
+     * WhatsApp channel may belong to the organization as a whole, with no
+     * campus, so filling the working school would hide that default sender.
      *
      * @var array<int, class-string<Model>>
      */
@@ -43,6 +47,8 @@ class SchoolScopeTest extends TestCase
         SchoolMembership::class,
         FeatureSetting::class,
         SchoolDomain::class,
+        Autom8ConnectSession::class,
+        TenantWhatsappChannel::class,
     ];
 
     public function test_every_school_owned_model_uses_the_school_scope(): void

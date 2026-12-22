@@ -92,9 +92,9 @@ class GradebookMarkSheetTest extends TestCase
         $item = $this->item(['max_points' => 20]);
         [$ada, $ben, $cy] = [$this->enrollment('Ada'), $this->enrollment('Ben'), $this->enrollment('Cy')];
 
-        $this->get(route('course-offerings.gradebook.show', $item->courseOffering))
-            ->assertOk()
-            ->assertSeeLivewire(GradebookMarkSheet::class)
+        $this->get(route('course-offerings.gradebook.show', $item->courseOffering))->assertNotFound();
+
+        Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $item->courseOffering])
             ->assertDontSee('Gradebook workflow');
 
         Livewire::test(GradebookMarkSheet::class, ['courseOffering' => $item->courseOffering])

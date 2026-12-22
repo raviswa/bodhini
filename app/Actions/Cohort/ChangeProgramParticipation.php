@@ -116,7 +116,11 @@ class ChangeProgramParticipation
 
                 $this->primary->reconcile($enrollment);
 
-                return $participation->fresh();
+                // Reload defaults such as is_primary without dropping wasRecentlyCreated,
+                // which the programme screen uses to tell a new place from one already held.
+                $participation->refresh();
+
+                return $participation;
             });
         } catch (InvalidValueException $exception) {
             if ($waitlist !== null) {

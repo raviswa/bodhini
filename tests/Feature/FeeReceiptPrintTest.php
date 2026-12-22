@@ -7,7 +7,6 @@ use App\Actions\Finance\SaveFeeReceiptPrintSetting;
 use App\Enums\AuditAction;
 use App\Models\StudentRecord;
 use App\Services\Finance\FeeReceiptPrintPresenter;
-use App\Services\Print\PrintService;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -72,10 +71,10 @@ class FeeReceiptPrintTest extends TestCase
         $response->assertOk();
         $this->assertStringStartsWith('%PDF', $response->getContent());
 
-        $html = PrintService::render(
+        $html = view(
             'print.student-fee-receipt',
             app(FeeReceiptPrintPresenter::class)->forReceipt($receipt, $school),
-        );
+        )->render();
         $this->assertStringContainsString('Campus fee voucher', $html);
         $this->assertStringContainsString('data:image/png;base64,', $html);
     }

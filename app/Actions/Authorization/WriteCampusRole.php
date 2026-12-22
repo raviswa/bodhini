@@ -127,7 +127,10 @@ class WriteCampusRole
      */
     private function mustHoldWhatIsTakenOut(CampusRole $role, array $permissions, User $actor, School $school): void
     {
-        $takenOut = array_diff($role->permissions->pluck('name')->all(), $permissions);
+        $takenOut = $this->authority->withoutBlockedPermissions(
+            array_diff($role->permissions->pluck('name')->all(), $permissions),
+            $school,
+        );
         $refused = array_values(array_diff($takenOut, $this->authority->grantableBy($actor, $school)->all()));
 
         if ($refused !== []) {

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Cohort\ChangeCohortMembership;
 use App\Actions\Cohort\ChangeProgramParticipation;
+use App\Actions\Cohort\SaveProgramBatch;
 use App\Enums\AuditAction;
 use App\Enums\CohortType;
 use App\Enums\EnrollmentStatus;
@@ -40,8 +41,9 @@ class CohortScreenTest extends TestCase
     {
         $this->authorized_user(['read cohort', 'create cohort']);
 
-        $this->get(route('cohorts.index'))
-            ->assertOk()
+        $this->get(route('cohorts.index'))->assertNotFound();
+
+        Livewire::test(CohortDirectoryComponent::class)
             ->assertSee('No groups yet')
             ->assertSee(route('cohorts.create'));
     }
@@ -50,7 +52,7 @@ class CohortScreenTest extends TestCase
     {
         $this->authorized_user(['read cohort', 'create cohort']);
 
-        $this->get(route('cohorts.create'))->assertOk()->assertSeeLivewire(CreateCohortForm::class);
+        $this->get(route('cohorts.create'))->assertNotFound();
 
         Livewire::test(CreateCohortForm::class)
             ->set('name', '  Class of 2030 ')
@@ -94,7 +96,7 @@ class CohortScreenTest extends TestCase
         $cohort = $this->cohort();
         $enrollment = $this->enrollment(User::factory()->create(['name' => 'Ada Bell']));
 
-        $this->get(route('cohorts.show', $cohort))->assertOk()->assertSeeLivewire(CohortRecord::class);
+        $this->get(route('cohorts.show', $cohort))->assertNotFound();
 
         $component = Livewire::test(CohortRecord::class, ['cohort' => $cohort])
             ->set('studentRecordId', (string) $enrollment->id)
@@ -158,12 +160,14 @@ class CohortScreenTest extends TestCase
         $this->authorized_user(['read cohort', 'create cohort']);
         $ordinary = $this->cohort();
 
-        $this->get(route('cohorts.index'))
-            ->assertOk()
+        $this->get(route('cohorts.index'))->assertNotFound();
+        $this->get(route('cohorts.show', $watchlist))->assertNotFound();
+
+        Livewire::test(CohortDirectoryComponent::class)
             ->assertSee(route('cohorts.show', $ordinary))
             ->assertDontSee(route('cohorts.show', $watchlist));
 
-        $this->get(route('cohorts.show', $watchlist))->assertForbidden();
+        Livewire::test(CohortRecord::class, ['cohort' => $watchlist])->assertForbidden();
     }
 
     public function test_group_filters_update_without_a_reload_and_keep_query_filter_compatibility(): void
@@ -187,9 +191,7 @@ class CohortScreenTest extends TestCase
             ->assertSee(route('cohorts.show', $graduationGroup));
 
         $this->get(route('cohorts.index', ['type' => CohortType::Club->value, 'active' => 1]))
-            ->assertOk()
-            ->assertSee(route('cohorts.show', $activeClub))
-            ->assertDontSee(route('cohorts.show', $graduationGroup));
+            ->assertNotFound();
     }
 
     public function test_programme_filters_update_without_a_reload_and_keep_query_filter_compatibility(): void
@@ -458,7 +460,7 @@ class CohortScreenTest extends TestCase
     {
         $this->unauthorized_user();
 
-        $this->get(route('cohorts.index'))->assertForbidden();
+        $this->get(route('cohorts.index'))->assertNotFound();
         $this->get(route('programs.index'))->assertForbidden();
     }
 
@@ -485,9 +487,9 @@ class CohortScreenTest extends TestCase
             'type' => $type,
         ]);
 
-        app(\App\Actions\Cohort\SaveProgramBatch::class)->ensureDefault(
+        app(SaveProgramBatch::class)->ensureDefault(
             $program,
-            auth()->user() ?? \App\Models\User::factory()->create(),
+            auth()->user() ?? User::factory()->create(),
         );
 
         return $program->fresh(['batches']) ?? $program;

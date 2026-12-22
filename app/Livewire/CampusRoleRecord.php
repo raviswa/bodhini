@@ -52,14 +52,18 @@ class CampusRoleRecord extends Component
         $this->role = $role;
     }
 
-    public function startEditing(): void
+    public function startEditing(RoleAuthority $roleAuthority): void
     {
         Gate::authorize('update', $this->role);
 
         $role = $this->role->fresh('permissions') ?? $this->role;
         $this->isEditing = true;
         $this->description = (string) $role->description;
-        $this->permissions = $role->permissions->pluck('name')->values()->all();
+        $this->permissions = $role->permissions
+            ->pluck('name')
+            ->intersect($roleAuthority->grantableBy(auth()->user(), current_school()))
+            ->values()
+            ->all();
     }
 
     public function stopEditing(): void

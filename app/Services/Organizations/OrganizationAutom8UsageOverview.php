@@ -28,11 +28,17 @@ class OrganizationAutom8UsageOverview
             ->where('organization_id', $organization->id)
             ->get(['id', 'campus_key', 'school_id']);
 
-        foreach ($channels as $channel) {
-            $snapshot = Autom8ChannelUsageSnapshot::query()
-                ->where('tenant_whatsapp_channel_id', $channel->id)
+        $latestSnapshots = $channels->isEmpty()
+            ? collect()
+            : Autom8ChannelUsageSnapshot::query()
+                ->whereIn('tenant_whatsapp_channel_id', $channels->pluck('id'))
                 ->orderByDesc('synced_at')
-                ->first();
+                ->get()
+                ->unique('tenant_whatsapp_channel_id')
+                ->keyBy('tenant_whatsapp_channel_id');
+
+        foreach ($channels as $channel) {
+            $snapshot = $latestSnapshots->get($channel->id);
 
             if ($snapshot === null) {
                 continue;

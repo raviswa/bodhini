@@ -35,7 +35,11 @@ class AssignCampusRole
         // Giving a role hands out everything inside it, so the same rule holds
         // as when writing one: nobody gives away what they do not hold.
         if ($actor !== null) {
-            $this->authority->mustBeGrantable($role->permissions->pluck('name')->all(), $actor, $school);
+            $this->authority->mustBeGrantable(
+                $this->authority->withoutBlockedPermissions($role->permissions->pluck('name')->all(), $school),
+                $actor,
+                $school,
+            );
         }
 
         if (!$person->belongsToSchool($school->id)) {
@@ -83,7 +87,9 @@ class AssignCampusRole
 
         // Taking a role away is as strong as giving it. Somebody who could not
         // give the role cannot strip it from the people who hold it.
-        if ($actor !== null && $this->authority->grantableBy($actor, $school)->intersect($role->permissions->pluck('name'))->count() !== $role->permissions->count()) {
+        $livePermissions = $this->authority->withoutBlockedPermissions($role->permissions->pluck('name')->all(), $school);
+
+        if ($actor !== null && $this->authority->grantableBy($actor, $school)->intersect($livePermissions)->count() !== count($livePermissions)) {
             throw new InvalidValueException("$role->name holds more than you do, so you cannot take it away.");
         }
 

@@ -65,8 +65,10 @@ class SchoolSetupChecklist
         // A year that has started keeps the approach it runs with, so there
         // is nothing left to answer. A school that sets up mid-year would
         // otherwise see this step forever.
+        $yearHasStarted = $academicYear?->starts_on !== null
+            && $academicYear->starts_on->lte(now()->startOfDay());
         $teachingApproachSettled = $academicYear !== null
-            && ($this->instructionalModels->isChosen($academicYear, $school) || !$this->setInstructionalModel->isFutureCycle($academicYear));
+            && ($this->instructionalModels->isChosen($academicYear, $school) || !$this->setInstructionalModel->isFutureCycle($academicYear) || $yearHasStarted);
 
         $items = [
             $this->item(
