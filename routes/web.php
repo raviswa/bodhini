@@ -20,6 +20,7 @@ use App\Http\Controllers\FacilityController;
 use App\Http\Controllers\FeeCategoryController;
 use App\Http\Controllers\FeeController;
 use App\Http\Controllers\FeeInvoiceController;
+use App\Http\Controllers\FeeReceiptPrintSettingsController;
 use App\Http\Controllers\GradebookController;
 use App\Http\Controllers\GradingScaleController;
 use App\Http\Controllers\HealthController;
@@ -213,6 +214,8 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
         Route::get('student-fee-receipts/{receipt}/pdf', [StudentFeeReceiptController::class, 'pdf'])
             ->name('student-fee-receipts.pdf');
+        Route::get('fee-receipt-print-settings', [FeeReceiptPrintSettingsController::class, 'edit'])
+            ->name('fee-receipt-print-settings.edit');
         Route::get('reports/{reportRun}/download', ['App\Http\Controllers\ReportController', 'download'])->name('reports.download');
 
         // Incidents use occurrence dates rather than the working academic period.

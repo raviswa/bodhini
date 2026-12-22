@@ -40,6 +40,7 @@ class ParentPwaParityTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.enrollment_id', $enrollment->id)
             ->assertJsonStructure(['data' => [['menu_capabilities']]])
+            ->assertJsonFragment(['fees_and_receipts'])
             ->assertJsonFragment(['update_health'])
             ->assertJsonFragment(['refer_friend']);
     }

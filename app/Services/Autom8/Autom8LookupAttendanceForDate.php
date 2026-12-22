@@ -17,8 +17,8 @@ class Autom8LookupAttendanceForDate
 
         $hasLeave = StudentGuardianLeaveRequest::query()
             ->where('student_record_id', $enrollment->id)
-            ->whereDate('leave_date', $on)
-            ->whereIn('status', [StudentGuardianLeaveStatus::Pending, StudentGuardianLeaveStatus::Confirmed])
+            ->where('status', StudentGuardianLeaveStatus::Confirmed)
+            ->covering($on, $on)
             ->exists();
 
         if ($hasLeave) {

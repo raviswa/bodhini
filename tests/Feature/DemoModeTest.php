@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Console\Commands\RefreshDemoData;
 use App\Livewire\ListNoticesTable;
+use App\Livewire\UpdateProfileInformationForm;
 use App\Models\Notice;
 use App\Models\User;
 use App\Services\Demo\DemoDataRefresher;
@@ -14,7 +15,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Jetstream\Http\Livewire\TwoFactorAuthenticationForm;
 use Laravel\Jetstream\Http\Livewire\UpdatePasswordForm;
-use Laravel\Jetstream\Http\Livewire\UpdateProfileInformationForm;
 use Livewire\Livewire;
 use Tests\TestCase;
 

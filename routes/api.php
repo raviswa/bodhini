@@ -94,6 +94,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('children/{studentRecord}/calendar', ParentChildCalendarController::class);
         Route::get('children/{studentRecord}/receipts', ParentChildReceiptsController::class);
         Route::get('children/{studentRecord}/announcements', ParentChildAnnouncementsController::class);
+        Route::get('children/{studentRecord}/leave', [ParentChildLeaveController::class, 'index']);
         Route::post('children/{studentRecord}/leave', [ParentChildLeaveController::class, 'store']);
         Route::post('children/{studentRecord}/talk', [ParentChildTalkController::class, 'store']);
         Route::post('children/{studentRecord}/tour', [ParentChildTourController::class, 'store']);

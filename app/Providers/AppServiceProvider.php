@@ -23,6 +23,7 @@ use App\Http\Middleware\EnsureFeatureIsEnabled;
 use App\Http\Middleware\RequireActiveSchool;
 use App\Listeners\RecordAccountStatusChange;
 use App\Listeners\RecordPermissionChanges;
+use App\Livewire\UpdateProfileInformationForm;
 use App\Models\User;
 use App\Services\Academic\AcademicPeriodContext;
 use App\Services\Attendance\ProgramHoursStayedReader;
@@ -192,6 +193,7 @@ class AppServiceProvider extends ServiceProvider
         Jetstream::defaultApiTokenPermissions(['read']);
         Jetstream::permissions(['create', 'read', 'update', 'delete']);
         Jetstream::deleteUsersUsing(DeleteUser::class);
+        Livewire::component('profile.update-profile-information-form', UpdateProfileInformationForm::class);
 
         $this->keepLivewireInsideItsSchool();
         $this->keepDatesInsideTheDatabase();

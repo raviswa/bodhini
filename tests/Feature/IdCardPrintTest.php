@@ -4,7 +4,10 @@ namespace Tests\Feature;
 
 use App\Actions\IdCard\IssueIdCredential;
 use App\Actions\IdCard\SaveIdCardTemplate;
+use App\Actions\Identity\ChangeGuardianLink;
+use App\Actions\Identity\UpdateGuardianLink;
 use App\Enums\AuditAction;
+use App\Enums\GuardianConsentKind;
 use App\Enums\IdCardOrientation;
 use App\Enums\IdCredentialSubjectType;
 use App\Models\StudentRecord;
@@ -114,6 +117,12 @@ class IdCardPrintTest extends TestCase
             'user_id' => $user->id,
         ]);
 
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $parent->parentRecord()->create(['user_id' => $parent->id]);
+        app(ChangeGuardianLink::class)->link($parent, $user, auth()->user());
+        app(UpdateGuardianLink::class)->recordConsent($parent, $user, GuardianConsentKind::PhotoOnId, auth()->user(), true);
+
         app(IssueIdCredential::class)->issue(
             IdCredentialSubjectType::StudentRecord,
             $student->id,
@@ -167,7 +176,43 @@ class IdCardPrintTest extends TestCase
         $office->get(route('id-cards.index'))
             ->assertOk()
             ->assertSee('Card template')
+            ->assertSee('Children')
             ->assertSee('Missing photos');
+    }
+
+    public function test_id_cards_index_lists_children_who_have_photos(): void
+    {
+        Storage::fake('public');
+        config(['jetstream.profile_photo_disk' => 'public']);
+
+        $school = $this->workingSchool();
+        $office = $this->authorized_user(['print id cards', 'issue id cards']);
+
+        $withPhoto = User::factory()->create([
+            'profile_photo_path' => 'profile-photos/child.jpg',
+        ]);
+        Storage::disk('public')->put('profile-photos/child.jpg', 'fake-jpeg-bytes');
+        $photographed = StudentRecord::factory()->create([
+            'school_id' => $school->id,
+            'user_id' => $withPhoto->id,
+            'admission_number' => 'VS-PHOTO',
+        ]);
+
+        $withoutPhoto = StudentRecord::factory()->create([
+            'school_id' => $school->id,
+            'admission_number' => 'VS-NONE',
+        ]);
+
+        $office->get(route('id-cards.index'))
+            ->assertOk()
+            ->assertSee(route('students.show', $photographed->user), false)
+            ->assertDontSee(route('students.show', $withoutPhoto->user), false)
+            ->assertSee('Photo on ID consent needed');
+
+        $office->get(route('id-cards.index', ['q' => 'VS-NONE', 'photos' => 'all']))
+            ->assertOk()
+            ->assertSee(route('students.show', $withoutPhoto->user), false)
+            ->assertDontSee(route('students.show', $photographed->user), false);
     }
 
     public function test_face_builder_merges_colour_overrides(): void

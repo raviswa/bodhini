@@ -129,17 +129,46 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Whether a stored photo file is still on the disk.
+     *
+     * The framed file is enough. An older photo can stay visible even when
+     * the uncropped original was never kept.
+     */
+    public function hasProfilePhotoFile(): bool
+    {
+        return $this->storedProfilePhotoPath() !== null;
+    }
+
+    /**
      * The uncropped photo used when framing a profile picture again.
      */
     public function profilePhotoOriginalUrl(): string
     {
-        $path = $this->profile_photo_original_path ?: $this->profile_photo_path;
+        $path = $this->storedProfilePhotoPath(preferOriginal: true);
 
-        if ($path !== null && Storage::disk($this->profilePhotoDisk())->exists($path)) {
+        if ($path !== null) {
             return Storage::disk($this->profilePhotoDisk())->url($path);
         }
 
         return $this->defaultProfilePhotoUrl();
+    }
+
+    /**
+     * A photo path whose file is still on the disk.
+     */
+    public function storedProfilePhotoPath(bool $preferOriginal = false): ?string
+    {
+        $paths = $preferOriginal
+            ? [$this->profile_photo_original_path, $this->profile_photo_path]
+            : [$this->profile_photo_path, $this->profile_photo_original_path];
+
+        foreach ($paths as $path) {
+            if (is_string($path) && $path !== '' && Storage::disk($this->profilePhotoDisk())->exists($path)) {
+                return $path;
+            }
+        }
+
+        return null;
     }
 
     /**

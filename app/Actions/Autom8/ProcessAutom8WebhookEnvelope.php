@@ -167,8 +167,9 @@ class ProcessAutom8WebhookEnvelope
             $enrollment,
             $webhook->autom8_event_id,
             (string) ($data['guardian_phone'] ?? ''),
-            (string) ($data['leave_date'] ?? ''),
+            (string) ($data['leave_date'] ?? $data['leave_from'] ?? ''),
             isset($data['note']) ? (string) $data['note'] : null,
+            isset($data['leave_until']) ? (string) $data['leave_until'] : null,
         );
     }
 

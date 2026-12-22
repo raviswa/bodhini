@@ -97,7 +97,7 @@ class Autom8LookupPhase5Test extends TestCase
             ->assertOk()
             ->assertJsonPath('phone', $guardian->phone)
             ->assertJsonPath('children.0.child_id', $enrollment->public_id)
-            ->assertJsonPath('children.0.menu_capabilities.0', 'dues')
+            ->assertJsonPath('children.0.menu_capabilities.0', 'fees_and_receipts')
             ->assertJsonFragment(['edit_child_details']);
     }
 

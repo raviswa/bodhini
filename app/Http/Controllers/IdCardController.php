@@ -12,8 +12,10 @@ use App\Models\IdCredential;
 use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Services\IdCard\IdCardDesignCatalog;
+use App\Services\IdCard\IdCardLearnerFinder;
 use App\Services\IdCard\IdCardPdfPrinter;
 use App\Services\IdCard\MissingIdCardPhotoFinder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
@@ -22,8 +24,12 @@ use InvalidArgumentException;
 
 class IdCardController extends Controller
 {
-    public function index(IdCardDesignCatalog $designs, MissingIdCardPhotoFinder $missingPhotos): View
-    {
+    public function index(
+        Request $request,
+        IdCardDesignCatalog $designs,
+        MissingIdCardPhotoFinder $missingPhotos,
+        IdCardLearnerFinder $learners,
+    ): View {
         $this->authorize('viewAny', IdCardTemplate::class);
 
         $school = current_school();
@@ -39,11 +45,17 @@ class IdCardController extends Controller
             ->limit(100)
             ->get();
 
+        $search = trim((string) $request->query('q', ''));
+        $photos = (string) $request->query('photos', 'with');
+
         return view('pages.id-cards.index', [
             'template' => $template,
             'designs' => $designs->all(),
-            'credentials' => $credentials,
+            'credentials' => $learners->namedCredentials($credentials),
             'missingPhotos' => $missingPhotos->forSchool($school->id),
+            'learners' => $learners->forSchool($school->id, $search, $photos),
+            'search' => $search,
+            'photos' => in_array($photos, ['with', 'missing', 'all'], true) ? $photos : 'with',
         ]);
     }
 
@@ -114,7 +126,7 @@ class IdCardController extends Controller
         IssueIdCredential $issue,
         IdCardPdfPrinter $printer,
         RecordAuditEvent $audit,
-    ): Response {
+    ): Response|RedirectResponse {
         $this->authorize('create', IdCredential::class);
 
         $school = current_school();
@@ -132,10 +144,14 @@ class IdCardController extends Controller
             ->first();
 
         if ($template === null) {
-            throw new InvalidArgumentException('Save an ID card template before issuing a printable card.');
+            return back()->with('danger', 'Save an ID card template before issuing a printable card.');
         }
 
-        $issued = $issue->issue($subjectType, (int) $validated['subject_id'], $school, auth()->user());
+        try {
+            $issued = $issue->issue($subjectType, (int) $validated['subject_id'], $school, auth()->user());
+        } catch (InvalidArgumentException $exception) {
+            return back()->with('danger', $exception->getMessage());
+        }
 
         $this->authorize('print', $issued['credential']);
 
@@ -169,6 +185,7 @@ class IdCardController extends Controller
                 ->whereKey($subjectId)
                 ->where('school_id', $schoolId)
                 ->exists(),
+            IdCredentialSubjectType::AuthorisedPickup => false,
         };
 
         if (!$exists) {

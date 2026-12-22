@@ -2,6 +2,7 @@
 
 namespace App\Actions\Autom8;
 
+use App\Actions\Attendance\ApplyConfirmedGuardianLeaveToRegister;
 use App\Actions\Audit\RecordAuditEvent;
 use App\Enums\AuditAction;
 use App\Enums\StudentGuardianLeaveStatus;
@@ -11,14 +12,17 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Staff answer to a leave note a guardian sent on WhatsApp.
+ * Staff answer to a guardian absence request.
  *
- * This only moves the request's own status. It never writes attendance:
- * the register stays the teacher's record.
+ * Confirming writes informed leave onto the attendance register for days that
+ * have already started. Future days are applied when they arrive.
  */
 class DecideStudentGuardianLeaveRequest
 {
-    public function __construct(private RecordAuditEvent $auditor) {}
+    public function __construct(
+        private RecordAuditEvent $auditor,
+        private ApplyConfirmedGuardianLeaveToRegister $applyRegister,
+    ) {}
 
     public function confirm(StudentGuardianLeaveRequest $request, ?User $actor = null): StudentGuardianLeaveRequest
     {
@@ -53,7 +57,11 @@ class DecideStudentGuardianLeaveRequest
                 school: $locked->school_id,
             );
 
-            return $locked;
+            if ($status === StudentGuardianLeaveStatus::Confirmed) {
+                $this->applyRegister->apply($locked, $actor);
+            }
+
+            return $locked->refresh();
         });
     }
 }

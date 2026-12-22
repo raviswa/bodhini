@@ -16,43 +16,29 @@
         </p>
 
         @if (Laravel\Jetstream\Jetstream::managesProfilePhotos())
-            <div class="flex flex-col gap-4 rounded-lg border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
-                x-data="{ photoName: null, photoPreview: null }">
-                <input type="file" hidden accept="image/*" wire:model.live="photo" x-ref="photo" x-on:change="
-                    photoName = $refs.photo.files[0].name;
-                    const reader = new FileReader();
-                    reader.onload = (event) => { photoPreview = event.target.result; };
-                    reader.readAsDataURL($refs.photo.files[0]);
-                "  {{ field_error_bindings('photo') }}/>
+            <div class="rounded-lg border bg-muted/20 p-4">
+                @include('livewire.partials.profile-photo-cropper', [
+                    'photoModel' => 'photo',
+                    'uploadedPhoto' => $photo,
+                    'photoUrl' => $this->user->profile_photo_url,
+                    'cropSourceUrl' => $this->user->profilePhotoOriginalUrl(),
+                    'hasStoredPhoto' => $this->user->hasProfilePhotoFile(),
+                    'photoFileMissing' => filled($this->user->profile_photo_path) && ! $this->user->hasProfilePhotoFile(),
+                    'cropX' => $profilePhotoCropX,
+                    'cropY' => $profilePhotoCropY,
+                    'cropSize' => $profilePhotoCropSize,
+                    'cropRotation' => $profilePhotoCropRotation,
+                    'photoError' => 'photo',
+                ])
 
-                <div class="flex items-center gap-4">
-                    <div x-show="! photoPreview">
-                        <img src="{{ $this->user->profile_photo_url }}" alt="{{ __('Current profile photo') }}"
-                            class="size-20 rounded-full border object-cover shadow-sm" width="80" height="80">
-                    </div>
-                    <div x-show="photoPreview">
-                        <img x-bind:src="photoPreview" alt="{{ __('New profile photo preview') }}"
-                            class="size-20 rounded-full border object-cover shadow-sm" width="80" height="80">
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <p class="font-medium">{{ __('Profile photo') }}</p>
-                        <p class="text-sm text-muted-foreground">{{ __('Use a clear image that helps people recognize you.') }}</p>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                    <april:button type="button" size="sm" variant="outline" x-on:click.prevent="$refs.photo.click()">
-                        {{ __('Choose photo') }}
-                    </april:button>
-
-                    @if ($this->user->profile_photo_path)
+                @if ($this->user->hasProfilePhotoFile())
+                    <div class="mt-3">
                         <april:button type="button" size="sm" variant="destructive" wire:click="deleteProfilePhoto">
                             {{ __('Remove') }}
                         </april:button>
-                    @endif
-                </div>
+                    </div>
+                @endif
             </div>
-            <x-field-error name="photo" />
         @endif
 
         <div class="grid gap-4 sm:grid-cols-2">

@@ -19,6 +19,99 @@
         @endcan
 
         <april:card>
+            <slot:title>Children</slot:title>
+            <slot:description>Find a child, see whether a photo is on file, and issue or reprint their card.</slot:description>
+            <slot:content>
+                <form method="GET" action="{{ route('id-cards.index') }}" class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div class="min-w-0 flex-1">
+                        <label for="id-card-search" class="text-sm text-muted-foreground">Search by name or admission number</label>
+                        <input id="id-card-search" type="search" name="q" value="{{ $search }}" class="mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                    </div>
+                    <div>
+                        <label for="id-card-photos" class="text-sm text-muted-foreground">Photos</label>
+                        <select id="id-card-photos" name="photos" class="mt-1 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                            <option value="with" @selected($photos === 'with')>With a photo</option>
+                            <option value="missing" @selected($photos === 'missing')>No photo</option>
+                            <option value="all" @selected($photos === 'all')>All children</option>
+                        </select>
+                    </div>
+                    <april:button type="submit" class="h-11">Search</april:button>
+                </form>
+
+                @if ($learners->isEmpty())
+                    <p class="text-sm text-gray-600">
+                        @if ($photos === 'with')
+                            No children with a photo on file match this search.
+                        @elseif ($photos === 'missing')
+                            No children without a photo match this search.
+                        @else
+                            No children match this search.
+                        @endif
+                    </p>
+                @else
+                    <div class="relative overflow-x-auto">
+                        <table class="min-w-full text-sm">
+                            <thead>
+                                <tr class="border-b text-left text-gray-500">
+                                    <th class="py-2 pr-3 font-medium">Child</th>
+                                    <th class="py-2 pr-3 font-medium">Photo</th>
+                                    <th class="py-2 pr-3 font-medium">Card</th>
+                                    <th class="py-2 font-medium">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($learners as $learner)
+                                    <tr class="border-b border-gray-100">
+                                        <td class="py-2 pr-3">
+                                            <a href="{{ $learner['show_url'] }}" class="font-medium underline-offset-2 hover:underline">{{ $learner['name'] }}</a>
+                                            @if (filled($learner['admission_number']))
+                                                <span class="block text-gray-500">{{ $learner['admission_number'] }}</span>
+                                            @endif
+                                        </td>
+                                        <td class="py-2 pr-3">
+                                            @if ($learner['has_photo'])
+                                                <span>Photo on file</span>
+                                                @unless ($learner['photo_consent'])
+                                                    <span class="block text-amber-700">Photo on ID consent needed</span>
+                                                @endunless
+                                            @else
+                                                <span class="text-gray-500">No photo</span>
+                                            @endif
+                                        </td>
+                                        <td class="py-2 pr-3">
+                                            {{ $learner['credential']?->card_number ?? 'No card yet' }}
+                                        </td>
+                                        <td class="py-2">
+                                            @if ($learner['credential'])
+                                                <form method="POST" action="{{ route('id-cards.print') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="credential_ids[]" value="{{ $learner['credential']->id }}">
+                                                    <april:button type="submit" variant="outline" class="h-9" aria-label="Reprint card for {{ $learner['name'] }}">Reprint</april:button>
+                                                </form>
+                                            @elseif ($learner['has_photo'] && $learner['photo_consent'])
+                                                <form method="POST" action="{{ route('id-cards.issue-and-print') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="subject_type" value="student_record">
+                                                    <input type="hidden" name="subject_id" value="{{ $learner['student_record_id'] }}">
+                                                    <april:button type="submit" class="h-9" aria-label="Issue and print card for {{ $learner['name'] }}">Issue &amp; print</april:button>
+                                                </form>
+                                            @elseif ($learner['has_photo'])
+                                                <a href="{{ $learner['show_url'] }}" class="text-sm underline-offset-2 hover:underline">Record consent</a>
+                                            @else
+                                                <a href="{{ route('students.edit', $learner['user_id']) }}" class="text-sm underline-offset-2 hover:underline">Add photo</a>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="mt-4">{{ $learners->links('components.pagination-links-view') }}</div>
+                @endif
+            </slot:content>
+        </april:card>
+
+        <april:card>
             <slot:title>Missing photos</slot:title>
             <slot:description>Active cards that will print with a “No photo” placeholder until a profile photo is uploaded.</slot:description>
             <slot:content>
@@ -40,14 +133,13 @@
         <april:card>
             <slot:title>Active cards</slot:title>
             <slot:description>
-                Reprint without a QR code uses the saved face only — the scan token is shown once at issue.
-                Use “Issue &amp; print” on a child or staff record when you need the QR on the PDF.
+                Reprint without a QR code uses the saved face only. The scan token is shown once, when the card is issued.
             </slot:description>
             <slot:content>
                 @if (!$template)
                     <p class="text-sm text-amber-700">Save a template before printing.</p>
                 @elseif ($credentials->isEmpty())
-                    <p class="text-sm text-gray-600">No active cards yet. Issue a card from a child or staff profile.</p>
+                    <p class="text-sm text-gray-600">No active cards yet. Search for a child with a photo and issue the card from the list above.</p>
                 @else
                     <form method="POST" action="{{ route('id-cards.print') }}" class="space-y-4">
                         @csrf
@@ -56,20 +148,22 @@
                                 <thead>
                                     <tr class="border-b text-left text-gray-500">
                                         <th class="py-2 pr-3 font-medium">Print</th>
+                                        <th class="py-2 pr-3 font-medium">Name</th>
                                         <th class="py-2 pr-3 font-medium">Card</th>
                                         <th class="py-2 pr-3 font-medium">Type</th>
                                         <th class="py-2 font-medium">Issued</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach ($credentials as $credential)
+                                    @foreach ($credentials as $row)
                                         <tr class="border-b border-gray-100">
                                             <td class="py-2 pr-3">
-                                                <input type="checkbox" name="credential_ids[]" value="{{ $credential->id }}" class="rounded border-gray-300">
+                                                <input type="checkbox" name="credential_ids[]" value="{{ $row['credential']->id }}" class="rounded border-gray-300" aria-label="Print card for {{ $row['name'] }}">
                                             </td>
-                                            <td class="py-2 pr-3 font-medium">{{ $credential->card_number }}</td>
-                                            <td class="py-2 pr-3">{{ $credential->subject_type->label() }}</td>
-                                            <td class="py-2">{{ $credential->issued_at?->toDateString() }}</td>
+                                            <td class="py-2 pr-3 font-medium">{{ $row['name'] }}</td>
+                                            <td class="py-2 pr-3">{{ $row['credential']->card_number }}</td>
+                                            <td class="py-2 pr-3">{{ $row['credential']->subject_type->label() }}</td>
+                                            <td class="py-2">{{ $row['credential']->issued_at?->toDateString() }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

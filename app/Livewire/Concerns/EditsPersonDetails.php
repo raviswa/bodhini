@@ -132,7 +132,7 @@ trait EditsPersonDetails
             'state' => ['nullable', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],
             'postalCode' => ['nullable', 'string', 'max:30'],
-            'profilePhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:3000'],
+            'profilePhoto' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:12288'],
             'profilePhotoCropX' => ['nullable', 'integer', 'min:0'],
             'profilePhotoCropY' => ['nullable', 'integer', 'min:0'],
             'profilePhotoCropSize' => ['nullable', 'integer', 'min:1'],

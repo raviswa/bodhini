@@ -6,10 +6,8 @@ const detailPanel = app?.querySelector('[data-detail-panel]');
 const storageKey = 'bodhini-parent-token';
 
 const capabilityLabels = {
-    dues: 'Dues',
-    pay_dues: 'Pay dues',
-    receipts: 'Receipts',
-    report_absence: 'Report absence',
+    fees_and_receipts: 'Fees & receipts',
+    report_absence: 'Attendance',
     faq: 'FAQs',
     talk_to_school: 'Talk to school',
     tour_booking: 'Book a tour',
@@ -154,7 +152,7 @@ async function loadChildren() {
         const publicId = hash.slice(4);
         const match = (payload.data ?? []).find((child) => child.child_public_id === publicId);
         if (match) {
-            openChildMenu(match, 'pay_dues');
+            openChildMenu(match, 'fees_and_receipts');
         }
     }
 }
@@ -209,25 +207,33 @@ async function runCapability(child, capability) {
     const id = child.enrollment_id;
 
     try {
-        if (capability === 'dues') {
-            const response = await api(`/children/${id}/fees`);
-            if (!(await ensureAuth(response))) return;
-            const data = await response.json();
-            panel.innerHTML = `<p>Balance due: ₹${data.balance_inr}</p>`;
-            return;
-        }
-
-        if (capability === 'pay_dues') {
-            const fees = await api(`/children/${id}/fees`);
-            if (!(await ensureAuth(fees))) return;
-            const feeData = await fees.json();
-            if ((feeData.balance_paise ?? 0) <= 0) {
-                panel.innerHTML = '<p>No dues right now.</p>';
-                return;
-            }
+        if (capability === 'fees_and_receipts') {
+            const feesRes = await api(`/children/${id}/fees`);
+            if (!(await ensureAuth(feesRes))) return;
+            const feeData = await feesRes.json();
+            const balancePaise = feeData.balance_paise ?? Math.round(parseFloat(feeData.balance_inr ?? '0') * 100);
+            const receiptsRes = await api(`/children/${id}/receipts`);
+            if (!(await ensureAuth(receiptsRes))) return;
+            const receiptPayload = await receiptsRes.json();
+            const receiptRows = (receiptPayload.data ?? receiptPayload.receipts ?? [])
+                .map((receipt) => {
+                    const receiptId = receipt.id ?? receipt.receipt_id;
+                    const label = receipt.receipt_number ?? receipt.receipt_id ?? receiptId;
+                    const amount = receipt.amount_inr ?? receipt.amount ?? '';
+                    const pdf = receiptId ? `<a class="text-sky-400" href="/api/v1/receipts/${receiptId}/pdf" target="_blank">PDF</a>` : '';
+                    return `<li class="mb-1 flex justify-between gap-2"><span>${label} ${amount !== '' ? `· ₹${amount}` : ''}</span>${pdf}</li>`;
+                })
+                .join('');
+            const payBlock =
+                balancePaise > 0
+                    ? `
+                <p class="mb-2">Balance due: ₹${feeData.balance_inr ?? (balancePaise / 100).toFixed(2)}</p>
+                <button data-pay type="button" class="mb-4 rounded-lg bg-emerald-600 px-3 py-2 text-sm">Pay with Razorpay (test)</button>`
+                    : '<p class="mb-4 text-slate-400">No dues right now.</p>';
             panel.innerHTML = `
-                <p class="mb-2">Amount due: ₹${feeData.balance_inr}</p>
-                <button data-pay type="button" class="rounded-lg bg-emerald-600 px-3 py-2 text-sm">Pay with Razorpay (test)</button>
+                ${payBlock}
+                <p class="mb-2 font-medium text-slate-200">Receipts</p>
+                ${receiptRows ? `<ul>${receiptRows}</ul>` : '<p>No receipts yet.</p>'}
             `;
             panel.querySelector('[data-pay]')?.addEventListener('click', async () => {
                 const intentRes = await api(`/children/${id}/payments/intent`, { method: 'POST', body: '{}' });
@@ -242,46 +248,13 @@ async function runCapability(child, capability) {
                     showError(error, 'Payment confirmation failed.');
                     return;
                 }
-                panel.innerHTML = '<p class="text-emerald-400">Payment recorded. Thank you.</p>';
+                runCapability(child, 'fees_and_receipts');
             });
-            return;
-        }
-
-        if (capability === 'receipts') {
-            const response = await api(`/children/${id}/receipts`);
-            if (!(await ensureAuth(response))) return;
-            const data = await response.json();
-            const rows = (data.data ?? data.receipts ?? [])
-                .map((receipt) => {
-                    const receiptId = receipt.id ?? receipt.receipt_id;
-                    const label = receipt.receipt_number ?? receipt.receipt_id ?? receiptId;
-                    const amount = receipt.amount_inr ?? receipt.amount ?? '';
-                    const pdf = receiptId ? `<a class="text-sky-400" href="/api/v1/receipts/${receiptId}/pdf" target="_blank">PDF</a>` : '';
-                    return `<li class="mb-1 flex justify-between gap-2"><span>${label} ${amount !== '' ? `· ₹${amount}` : ''}</span>${pdf}</li>`;
-                })
-                .join('');
-            panel.innerHTML = rows ? `<ul>${rows}</ul>` : '<p>No receipts yet.</p>';
             return;
         }
 
         if (capability === 'report_absence') {
-            panel.innerHTML = `
-                <label class="mb-2 block">Date <input data-leave-date type="date" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-                <label class="mb-2 block">Note <input data-leave-note type="text" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-                <button data-leave-submit type="button" class="rounded-lg bg-sky-600 px-3 py-2">Submit</button>
-            `;
-            panel.querySelector('[data-leave-submit]')?.addEventListener('click', async () => {
-                const response = await api(`/children/${id}/leave`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        leave_date: panel.querySelector('[data-leave-date]')?.value,
-                        note: panel.querySelector('[data-leave-note]')?.value,
-                    }),
-                });
-                panel.innerHTML = response.ok
-                    ? '<p class="text-emerald-400">Absence submitted for staff confirmation.</p>'
-                    : '<p class="text-red-400">Could not submit absence.</p>';
-            });
+            await renderAttendancePanel(child, panel, error);
             return;
         }
 
@@ -449,6 +422,118 @@ async function boot() {
     } else {
         renderLogin();
     }
+}
+
+function localDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+}
+
+function shiftLocalDate(days) {
+    const date = new Date();
+    date.setDate(date.getDate() + days);
+
+    return localDate(date);
+}
+
+async function renderAttendancePanel(child, panel, error, fromValue = null, toValue = null) {
+    const id = child.enrollment_id;
+    fromValue = fromValue || shiftLocalDate(-14);
+    toValue = toValue || shiftLocalDate(14);
+    const today = localDate();
+
+    const [attendanceResponse, leaveResponse] = await Promise.all([
+        api(`/children/${id}/attendance?from=${fromValue}&to=${toValue}`),
+        api(`/children/${id}/leave`),
+    ]);
+    if (!(await ensureAuth(attendanceResponse)) || !(await ensureAuth(leaveResponse))) {
+        return;
+    }
+    const data = await attendanceResponse.json();
+    const leaveData = await leaveResponse.json();
+
+    const dayRows = (data.days ?? [])
+        .map((day) => `<li class="flex justify-between gap-2 border-b border-slate-800 py-1"><span>${day.date}</span><span class="text-slate-300">${labelAttendance(day)}</span></li>`)
+        .join('');
+    const requestRows = (leaveData.data ?? data.leave_requests ?? [])
+        .map((leave) => {
+            const range = leave.leave_until && leave.leave_until !== leave.leave_date
+                ? `${leave.leave_date} – ${leave.leave_until}`
+                : leave.leave_date;
+            return `<li class="mb-1">${range} · ${leave.status}${leave.note ? ` · ${leave.note}` : ''}</li>`;
+        })
+        .join('');
+
+    panel.innerHTML = `
+        <p class="mb-2 font-medium">Attendance</p>
+        <label class="mb-2 block">From <input data-report-from type="date" value="${fromValue}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">To <input data-report-to type="date" value="${toValue}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <button data-report-load type="button" class="mb-3 rounded-lg bg-slate-700 px-3 py-2 text-sm">Show these dates</button>
+        <ul class="mb-4 max-h-56 overflow-y-auto text-sm">${dayRows || '<li>No days in this range.</li>'}</ul>
+        <p class="mb-2 font-medium">Absence requests</p>
+        <ul class="mb-4 text-sm">${requestRows || '<li>No absence requests yet.</li>'}</ul>
+        <p class="mb-2 font-medium">Report absence</p>
+        <label class="mb-2 block">From <input data-leave-from type="date" value="${today}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">To <input data-leave-until type="date" value="${today}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">Note <input data-leave-note type="text" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <button data-leave-submit type="button" class="rounded-lg bg-sky-600 px-3 py-2">Submit request</button>
+        <p class="mt-2 text-xs text-slate-500">One request can cover several days. The class teacher accepts or rejects it.</p>
+    `;
+
+    panel.querySelector('[data-report-load]')?.addEventListener('click', async () => {
+        const nextFrom = panel.querySelector('[data-report-from]')?.value;
+        const nextTo = panel.querySelector('[data-report-to]')?.value;
+        if (!nextFrom || !nextTo) {
+            showError(error, 'Choose both dates for the attendance report.');
+            return;
+        }
+        await renderAttendancePanel(child, panel, error, nextFrom, nextTo);
+    });
+
+    panel.querySelector('[data-leave-submit]')?.addEventListener('click', async () => {
+        const leaveFrom = panel.querySelector('[data-leave-from]')?.value;
+        const leaveUntil = panel.querySelector('[data-leave-until]')?.value || leaveFrom;
+        if (!leaveFrom) {
+            showError(error, 'Choose the first day away.');
+            return;
+        }
+        const submit = await api(`/children/${id}/leave`, {
+            method: 'POST',
+            body: JSON.stringify({
+                leave_from: leaveFrom,
+                leave_until: leaveUntil,
+                note: panel.querySelector('[data-leave-note]')?.value,
+            }),
+        });
+        if (!submit.ok) {
+            const payload = await submit.json().catch(() => ({}));
+            showError(error, payload.message ?? 'Could not submit absence.');
+            return;
+        }
+        await renderAttendancePanel(
+            child,
+            panel,
+            error,
+            panel.querySelector('[data-report-from]')?.value,
+            panel.querySelector('[data-report-to]')?.value,
+        );
+    });
+}
+
+function labelAttendance(day) {
+    if (day.leave_status === 'pending') {
+        return 'Absence pending';
+    }
+    if (day.status === 'leave' || day.leave_status === 'confirmed') {
+        return 'Informed leave';
+    }
+    if (day.status === 'pending_leave') {
+        return 'Absence pending';
+    }
+    return day.status ?? 'unmarked';
 }
 
 boot();

@@ -20,6 +20,26 @@ class SaveProfilePhoto
     private const int MAX_EDGE = 800;
 
     /**
+     * Whether this save should write a new framed photo.
+     *
+     * An unchanged frame leaves the picture already on file alone.
+     *
+     * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
+     */
+    public function needsSave(User $user, ?UploadedFile $photo, ?array $crop): bool
+    {
+        if ($photo !== null) {
+            return true;
+        }
+
+        if ($crop === null) {
+            return false;
+        }
+
+        return !$this->cropMatchesStored($user, $crop);
+    }
+
+    /**
      * @param  array{x: int, y: int, size: int, rotation?: int}|null  $crop
      *
      * @throws ValidationException
@@ -40,7 +60,9 @@ class SaveProfilePhoto
             $originalPath = 'profile-photos/originals/'.Str::random(40).'.'.$this->extensionOf($previousDisplay);
             Storage::disk($disk)->copy($previousDisplay, $originalPath);
         } else {
-            return;
+            throw ValidationException::withMessages([
+                'profilePhoto' => 'The photo file is missing. Upload the picture again.',
+            ]);
         }
 
         if (!is_string($originalPath) || $originalPath === '') {
@@ -80,10 +102,12 @@ class SaveProfilePhoto
             $contents = (string) file_get_contents($photo->getRealPath());
             $extension = $this->extensionOf($photo->getClientOriginalName());
         } else {
-            $path = $user->profile_photo_original_path ?: $user->profile_photo_path;
+            $path = $user->storedProfilePhotoPath(preferOriginal: true);
 
-            if (!is_string($path) || !Storage::disk($this->disk())->exists($path)) {
-                return;
+            if ($path === null) {
+                throw ValidationException::withMessages([
+                    'profilePhoto' => 'The photo file is missing. Upload the picture again.',
+                ]);
             }
 
             $contents = (string) Storage::disk($this->disk())->get($path);
@@ -289,6 +313,23 @@ class SaveProfilePhoto
         $y = min(max(0, $y), max(0, $height - $size));
 
         return ['x' => $x, 'y' => $y, 'size' => $size, 'rotation' => $rotation];
+    }
+
+    /**
+     * @param  array{x: int, y: int, size: int, rotation?: int}  $crop
+     */
+    private function cropMatchesStored(User $user, array $crop): bool
+    {
+        $stored = $user->profile_photo_crop;
+
+        if (!is_array($stored) || !isset($stored['x'], $stored['y'], $stored['size'])) {
+            return false;
+        }
+
+        return (int) $stored['x'] === $crop['x']
+            && (int) $stored['y'] === $crop['y']
+            && (int) $stored['size'] === $crop['size']
+            && (int) ($stored['rotation'] ?? 0) === (int) ($crop['rotation'] ?? 0);
     }
 
     /**

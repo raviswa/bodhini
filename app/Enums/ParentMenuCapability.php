@@ -7,15 +7,13 @@ namespace App\Enums;
  */
 enum ParentMenuCapability: string
 {
-    case Dues = 'dues';
-    case Receipts = 'receipts';
+    case FeesAndReceipts = 'fees_and_receipts';
     case ReportAbsence = 'report_absence';
     case Faq = 'faq';
     case TalkToSchool = 'talk_to_school';
     case TourBooking = 'tour_booking';
     case Announcements = 'announcements';
     case EditChildDetails = 'edit_child_details';
-    case PayDues = 'pay_dues';
     case UpdateHealth = 'update_health';
     case ManagePickups = 'manage_pickups';
     case ReferFriend = 'refer_friend';

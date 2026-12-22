@@ -680,6 +680,11 @@ enum AuditAction: string
     case StudentFeeReceiptIssued = 'student_fee_receipt.issued';
 
     /**
+     * Campus programme fee receipt print layout was saved.
+     */
+    case FeeReceiptPrintSettingSaved = 'fee_receipt_print_setting.saved';
+
+    /**
      * A learner was given a place in a programme, or a place changed state.
      */
     case ProgramParticipationChanged = 'program.participation_changed';
@@ -1043,6 +1048,7 @@ enum AuditAction: string
             self::ProgrammeFeeTemplateSaved => 'Programme fee template saved',
             self::StudentFeeLedgerPosted => 'Programme fee ledger posted',
             self::StudentFeeReceiptIssued => 'Programme fee receipt issued',
+            self::FeeReceiptPrintSettingSaved => 'Fee receipt print layout saved',
             self::ProgramParticipationChanged => 'Programme place changed',
             self::GraduationPlanChanged => 'Graduation plan changed',
             self::GraduationExemptionChanged => 'Graduation excusal changed',

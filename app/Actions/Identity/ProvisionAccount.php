@@ -28,7 +28,7 @@ class ProvisionAccount
         $data = Validator::make($input, [
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', new_email_rule(), 'max:100'],
-            'photo' => ['nullable', 'mimes:jpg,jpeg,png', 'max:3000'],
+            'photo' => ['nullable', 'mimes:jpg,jpeg,png', 'max:12288'],
             'school_id' => ['required', 'exists:schools,id'],
             'birthday' => ['nullable', 'date_format:Y-m-d', 'before:today'],
             'address' => ['nullable', 'string', 'max:255'],

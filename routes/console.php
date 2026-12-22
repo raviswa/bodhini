@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AdvanceAcademicCalendar;
+use App\Console\Commands\ApplyConfirmedGuardianLeave;
 use App\Console\Commands\CheckBackup;
 use App\Console\Commands\CreateBackup;
 use App\Console\Commands\EndLeaversAccess;
@@ -47,6 +48,8 @@ Schedule::command(EndLeaversAccess::class)->dailyAt('00:15')->withoutOverlapping
 
 // Automatic advancement only opens periods. Closure requires confirmation.
 Schedule::command(AdvanceAcademicCalendar::class)->dailyAt('00:30')->withoutOverlapping()->onOneServer();
+
+Schedule::command(ApplyConfirmedGuardianLeave::class)->dailyAt('00:45')->withoutOverlapping()->onOneServer();
 
 Schedule::command(GenerateUpcomingAcademicCycles::class)->weeklyOn(1, '01:00')->withoutOverlapping()->onOneServer();
 

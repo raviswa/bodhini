@@ -2,13 +2,15 @@
 
 namespace App\Actions\Autom8;
 
-use App\Enums\StudentGuardianLeaveStatus;
+use App\Actions\ParentApi\RecordGuardianLeaveRequest;
 use App\Models\School;
 use App\Models\StudentGuardianLeaveRequest;
 use App\Models\StudentRecord;
 
 class RecordAutom8StudentLeaveRequest
 {
+    public function __construct(private RecordGuardianLeaveRequest $recordLeave) {}
+
     public function record(
         School $school,
         StudentRecord $enrollment,
@@ -16,17 +18,20 @@ class RecordAutom8StudentLeaveRequest
         string $guardianPhone,
         string $leaveDate,
         ?string $note,
+        ?string $leaveUntil = null,
     ): StudentGuardianLeaveRequest {
-        return StudentGuardianLeaveRequest::query()->firstOrCreate(
-            ['external_event_id' => $externalEventId],
-            [
-                'school_id' => $school->id,
-                'student_record_id' => $enrollment->id,
-                'guardian_phone' => $guardianPhone,
-                'leave_date' => $leaveDate,
-                'note' => $note,
-                'status' => StudentGuardianLeaveStatus::Pending,
-            ],
+        if ((int) $enrollment->school_id !== (int) $school->id) {
+            throw new \InvalidArgumentException('child_not_in_campus');
+        }
+
+        return $this->recordLeave->record(
+            $enrollment,
+            $leaveDate,
+            $leaveUntil,
+            $note,
+            $guardianPhone,
+            $externalEventId,
+            enforceWindow: false,
         );
     }
 }

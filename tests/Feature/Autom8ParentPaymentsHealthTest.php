@@ -174,9 +174,9 @@ class Autom8ParentPaymentsHealthTest extends TestCase
         $this->assertSame(0, StudentHealthRecord::query()->where('student_record_id', $enrollment->id)->count());
     }
 
-    public function test_menu_capability_enum_has_pay_dues_and_update_health(): void
+    public function test_menu_capability_enum_has_fees_and_receipts_and_update_health(): void
     {
-        $this->assertSame('pay_dues', ParentMenuCapability::PayDues->value);
+        $this->assertSame('fees_and_receipts', ParentMenuCapability::FeesAndReceipts->value);
         $this->assertSame('update_health', ParentMenuCapability::UpdateHealth->value);
     }
 }

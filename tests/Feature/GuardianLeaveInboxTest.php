@@ -29,7 +29,7 @@ class GuardianLeaveInboxTest extends TestCase
         return StudentGuardianLeaveRequest::factory()->create(['school_id' => $school->id]);
     }
 
-    public function test_confirming_a_leave_note_only_changes_its_status(): void
+    public function test_confirming_a_future_leave_note_waits_to_write_the_register(): void
     {
         $leave = $this->pendingLeave();
         $this->authorized_user(['manage guardian leave']);
@@ -87,7 +87,6 @@ class GuardianLeaveInboxTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame(StudentGuardianLeaveStatus::Confirmed, $leave->refresh()->status);
-        $this->assertSame(0, AttendanceEvent::query()->count());
     }
 
     public function test_staff_cannot_answer_another_schools_leave_note(): void

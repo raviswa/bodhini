@@ -1,91 +1,19 @@
 {{-- The identity and contact details of a person. The caller passes $controlClasses and $photoUrl. --}}
-@php
-    $previewUrl = $photoUrl;
-    $cropSourceUrl = $cropSourceUrl ?? $photoUrl;
-    $hasStoredPhoto = $hasStoredPhoto ?? false;
-
-    try {
-        if ($profilePhoto && method_exists($profilePhoto, 'temporaryUrl')) {
-            $previewUrl = $profilePhoto->temporaryUrl();
-            $cropSourceUrl = $previewUrl;
-        }
-    } catch (\Throwable) {
-        $previewUrl = $photoUrl;
-    }
-
-    $showCropper = $hasStoredPhoto || (bool) $profilePhoto;
-@endphp
 <div class="grid gap-4 md:grid-cols-2">
     <div class="md:col-span-2">
-        @if ($showCropper)
-            <div
-                class="flex flex-col gap-4"
-                wire:key="profile-photo-cropper-{{ md5($cropSourceUrl) }}"
-                x-data="profilePhotoCropper({
-                    src: @js($cropSourceUrl),
-                    cropX: @js($profilePhotoCropX),
-                    cropY: @js($profilePhotoCropY),
-                    cropSize: @js($profilePhotoCropSize),
-                    cropRotation: @js($profilePhotoCropRotation),
-                    syncOnReady: @js((bool) $profilePhoto || $profilePhotoCropSize !== null),
-                })"
-            >
-                <div class="mx-auto w-full max-w-64">
-                    <div
-                        class="relative aspect-square w-full cursor-grab touch-none overflow-hidden rounded-full border bg-muted active:cursor-grabbing"
-                        x-ref="frame"
-                        x-on:pointerdown="startDrag($event)"
-                        x-on:pointermove="drag($event)"
-                        x-on:pointerup="stopDrag($event)"
-                        x-on:pointercancel="stopDrag($event)"
-                        x-on:wheel.prevent="zoomBy($event.deltaY > 0 ? -0.1 : 0.1)"
-                    >
-                        <img
-                            x-ref="photo"
-                            src="{{ $cropSourceUrl }}"
-                            alt=""
-                            draggable="false"
-                            class="pointer-events-none absolute max-w-none select-none"
-                            x-on:load="ready()"
-                            x-bind:style="imageStyle"
-                        >
-                    </div>
-                    <p class="mt-2 text-center text-xs text-muted-foreground">Drag to reposition. Pinch, scroll, or use the buttons to zoom. Rotate by degrees to straighten the photo.</p>
-                </div>
-                <div class="min-w-0">
-                    <label for="profile-photo" class="text-sm text-muted-foreground">Profile picture</label>
-                    <input id="profile-photo" type="file" accept="image/jpeg,image/png" wire:model="profilePhoto" class="mt-1 block w-full text-sm file:mr-3 file:h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm" {{ field_error_bindings('profilePhoto') }}>
-                    <p wire:loading wire:target="profilePhoto" class="mt-1 text-sm text-muted-foreground">Uploading…</p>
-                    <x-field-error name="profilePhoto" class="mt-1" />
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="zoomBy(-0.1)" aria-label="Zoom out">Zoom out</button>
-                        <label for="profile-photo-zoom" class="sr-only">Zoom</label>
-                        <input id="profile-photo-zoom" type="range" min="1" x-bind:max="maxZoom" step="0.05" class="h-11 min-w-0 flex-1" x-model.number="zoom" x-on:input="applyZoom()">
-                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="zoomBy(0.1)" aria-label="Zoom in">Zoom in</button>
-                    </div>
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="rotateBy(-90)" aria-label="Rotate left 90 degrees">Rotate left</button>
-                        <label for="profile-photo-rotation" class="sr-only">Angle</label>
-                        <input id="profile-photo-rotation" type="range" min="-180" max="180" step="1" class="h-11 min-w-0 flex-1" x-model.number="rotation" x-on:input="applyRotation()">
-                        <button type="button" class="inline-flex h-11 items-center rounded-md border border-input bg-background px-3 text-sm" x-on:click="rotateBy(90)" aria-label="Rotate right 90 degrees">Rotate right</button>
-                        <label for="profile-photo-rotation-degrees" class="sr-only">Angle in degrees</label>
-                        <input id="profile-photo-rotation-degrees" type="number" min="-180" max="180" step="1" class="h-11 w-20 rounded-md border border-input bg-background px-2 text-sm" x-model.number="rotation" x-on:change="applyRotation()">
-                        <span class="text-sm text-muted-foreground">degrees</span>
-                    </div>
-                    <x-field-error name="profilePhotoCropRotation" class="mt-1" />
-                </div>
-            </div>
-        @else
-            <div class="flex items-center gap-4">
-                <img src="{{ $previewUrl }}" alt="" class="size-16 shrink-0 rounded-full border object-cover">
-                <div class="min-w-0 flex-1">
-                    <label for="profile-photo" class="text-sm text-muted-foreground">Profile picture</label>
-                    <input id="profile-photo" type="file" accept="image/jpeg,image/png" wire:model="profilePhoto" class="mt-1 block w-full text-sm file:mr-3 file:h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:text-sm" {{ field_error_bindings('profilePhoto') }}>
-                    <p wire:loading wire:target="profilePhoto" class="mt-1 text-sm text-muted-foreground">Uploading…</p>
-                    <x-field-error name="profilePhoto" class="mt-1" />
-                </div>
-            </div>
-        @endif
+        @include('livewire.partials.profile-photo-cropper', [
+            'photoModel' => 'profilePhoto',
+            'uploadedPhoto' => $profilePhoto,
+            'photoUrl' => $photoUrl,
+            'cropSourceUrl' => $cropSourceUrl ?? $photoUrl,
+            'hasStoredPhoto' => $hasStoredPhoto ?? false,
+            'photoFileMissing' => $photoFileMissing ?? false,
+            'cropX' => $profilePhotoCropX,
+            'cropY' => $profilePhotoCropY,
+            'cropSize' => $profilePhotoCropSize,
+            'cropRotation' => $profilePhotoCropRotation,
+            'photoError' => 'profilePhoto',
+        ])
     </div>
 
     <div>

@@ -172,14 +172,104 @@ class ProfilePhotoCropTest extends TestCase
         $this->authorized_user(['update student']);
 
         Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->set('name', 'Kept learner')
             ->set('profilePhoto', $this->twoTonePhoto())
             ->set('profilePhotoCropX', 150)
             ->set('profilePhotoCropY', 0)
             ->set('profilePhotoCropSize', 100)
             ->call('save')
-            ->assertHasErrors('profilePhoto');
+            ->assertHasErrors('profilePhoto')
+            ->assertSee('The profile picture frame sits outside the photo.');
 
+        $this->assertSame('Kept learner', $student->user->fresh()->name);
         $this->assertNull($student->user->fresh()->profile_photo_path);
+    }
+
+    public function test_a_missing_photo_file_asks_for_the_picture_again(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $student->user->forceFill(['profile_photo_path' => 'profile-photos/missing.jpg'])->save();
+        $this->authorized_user(['update student']);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user->fresh()])
+            ->assertSee('The photo file is missing. Upload the picture again.')
+            ->assertDontSee('Zoom in');
+    }
+
+    public function test_a_phone_sized_photo_under_twelve_megabytes_is_accepted(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $this->authorized_user(['update student']);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->set('profilePhoto', UploadedFile::fake()->image('phone.jpg', 200, 120)->size(4000))
+            ->set('profilePhotoCropX', 0)
+            ->set('profilePhotoCropY', 0)
+            ->set('profilePhotoCropSize', 120)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($student->user->fresh()->profile_photo_path);
+    }
+
+    public function test_saving_other_details_leaves_a_framed_photo_alone(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $this->authorized_user(['update student']);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->set('profilePhoto', $this->twoTonePhoto())
+            ->set('profilePhotoCropX', 0)
+            ->set('profilePhotoCropY', 0)
+            ->set('profilePhotoCropSize', 100)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->user->refresh();
+        $path = $student->user->profile_photo_path;
+        $original = $student->user->profile_photo_original_path;
+        $contents = Storage::disk('public')->get($path);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user->fresh()])
+            ->set('name', 'Renamed learner')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $student->user->refresh();
+        $this->assertSame($path, $student->user->profile_photo_path);
+        $this->assertSame($original, $student->user->profile_photo_original_path);
+        $this->assertSame($contents, Storage::disk('public')->get($path));
+        $this->assertSame('Renamed learner', $student->user->name);
+        $this->assertSame(Storage::disk('public')->url($path), $student->user->profile_photo_url);
+    }
+
+    public function test_an_existing_framed_photo_stays_available_when_the_original_file_is_gone(): void
+    {
+        Storage::fake('public');
+        $student = StudentRecord::factory()->create();
+        $path = UploadedFile::fake()->image('child.jpg', 120, 120)->store('profile-photos', 'public');
+        $student->user->forceFill([
+            'profile_photo_path' => $path,
+            'profile_photo_original_path' => 'profile-photos/originals/missing.jpg',
+        ])->save();
+        $this->authorized_user(['update student']);
+
+        $student->user->refresh();
+        $this->assertTrue($student->user->hasProfilePhotoFile());
+        $this->assertSame(Storage::disk('public')->url($path), $student->user->profile_photo_url);
+
+        Livewire::test(EditStudentForm::class, ['student' => $student->user])
+            ->assertSee('Zoom in')
+            ->assertDontSee('The photo file is missing. Upload the picture again.')
+            ->set('name', 'Renamed learner')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame($path, $student->user->fresh()->profile_photo_path);
+        $this->assertTrue(Storage::disk('public')->exists($path));
     }
 
     public function test_saving_other_details_leaves_an_unframed_photo_alone(): void

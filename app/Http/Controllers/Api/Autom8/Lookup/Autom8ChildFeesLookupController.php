@@ -117,7 +117,7 @@ class Autom8ChildFeesLookupController extends Controller
         }
 
         if ($payload['payment_methods'] === []) {
-            $payload['pay_instructions'] = 'Open the Bodhini parent app and choose Pay dues to pay this balance online.';
+            $payload['pay_instructions'] = 'Open the Bodhini parent app, choose Fees & receipts, and pay your balance online.';
             $payload['pwa_pay_path'] = '/v1/app#pay='.$childId;
         }
 

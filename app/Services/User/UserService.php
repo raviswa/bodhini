@@ -154,12 +154,10 @@ class UserService
             }
         }
 
-        $this->ensureProfilePhotoCrop($user, $record);
-
         $user = $this->updateUserProfileInformationAction->update($user, [
             'name' => $record['name'],
             'email' => $record['email'],
-            'photo' => $record['profile_photo'] ?? null,
+            'photo' => null,
             'birthday' => $record['birthday'] ?? null,
             'address' => $record['address'] ?? null,
             'address_line_2' => $record['address_line_2'] ?? null,
@@ -205,16 +203,15 @@ class UserService
     {
         $photo = $record['profile_photo'] ?? null;
         $crop = $this->cropFromRecord($record['profile_photo_crop'] ?? null);
+        $user = $user->fresh() ?? $user;
 
-        if (!$photo instanceof UploadedFile && $crop === null) {
+        $photo = $photo instanceof UploadedFile ? $photo : null;
+
+        if (!$this->saveProfilePhoto->needsSave($user, $photo, $crop)) {
             return;
         }
 
-        $this->saveProfilePhoto->save(
-            $user->fresh() ?? $user,
-            $photo instanceof UploadedFile ? $photo : null,
-            $crop,
-        );
+        $this->saveProfilePhoto->save($user, $photo, $crop);
     }
 
     /**

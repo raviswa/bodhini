@@ -22,14 +22,18 @@ class StudentGuardianLeaveRequestFactory extends Factory
     public function definition(): array
     {
         $school = School::factory()->create();
+        $leaveDate = now()->addDay()->toDateString();
 
         return [
             'school_id' => $school->id,
             'student_record_id' => StudentRecord::factory()->create(['school_id' => $school->id])->id,
+            'assigned_teacher_id' => null,
             'guardian_phone' => '+9199'.fake()->numerify('########'),
-            'leave_date' => now()->addDay()->toDateString(),
+            'leave_date' => $leaveDate,
+            'leave_until' => $leaveDate,
             'note' => 'Fever',
             'status' => StudentGuardianLeaveStatus::Pending,
+            'register_applied_through' => null,
             'external_event_id' => (string) Str::ulid(),
         ];
     }

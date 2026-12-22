@@ -4,17 +4,13 @@ namespace App\Services\ParentApi;
 
 use App\Enums\ParentMenuCapability;
 use App\Models\StudentRecord;
-use App\Services\Finance\StudentFeeBalance;
 
 /**
  * Shared menu rows for Autom8 WhatsApp and the Parent PWA.
  */
 class ParentMenuCapabilities
 {
-    public function __construct(
-        private ParentPickupAccess $pickups,
-        private StudentFeeBalance $balances,
-    ) {}
+    public function __construct(private ParentPickupAccess $pickups) {}
 
     /**
      * @param  list<string>  $programmeTypes
@@ -26,10 +22,6 @@ class ParentMenuCapabilities
 
         if (!$this->pickups->campusHasPickupVerification($enrollment)) {
             $capabilities = $this->without($capabilities, ParentMenuCapability::ManagePickups);
-        }
-
-        if ($this->balances->owedPaise($enrollment) <= 0) {
-            $capabilities = $this->without($capabilities, ParentMenuCapability::PayDues);
         }
 
         if ($programmeTypes === [] && !$channelCanAnnounce) {

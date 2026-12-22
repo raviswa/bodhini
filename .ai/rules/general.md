@@ -9,6 +9,9 @@ paths:
 ## Quality gates run in CI
 .github/workflows/laravel-tests.yml runs Pint, Larastan, `composer audit`, and the test suite. Keep them green: run `vendor/bin/sail bin pint` and `vendor/bin/sail php vendor/bin/phpstan analyse` before finishing. pint.json is the laravel preset with `not_operator_with_successor_space` off (`!$x`, not `! $x`). phpstan-baseline.neon holds ~200 legacy typing errors; fix errors, never extend the baseline.
 
+## Local implementation loop
+During implementation, do not run the full test suite. Run only the test files that cover the changed behaviour. Verify the reported user-facing defect in the browser or on the live flow; a green targeted test is not enough when the user has already pointed out a defect those tests missed. Run `npm run build` once at the end of the frontend work, not after every edit. Run the full suite only after the user has tested the functionalities and asked for it. On this Windows checkout, run Artisan, tests, Pint, and PHPStan with `docker compose exec -T laravel.test`, not `vendor/bin/sail`.
+
 ## MySQL binds a foreign key to the index that leads with its column
 Adding `index(['academic_year_id', 'position'])` makes MySQL use that index for
 the `academic_year_id` foreign key and drop the single-column one. A later

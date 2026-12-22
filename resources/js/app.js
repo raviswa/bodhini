@@ -45,11 +45,35 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         init() {
             this.$nextTick(() => {
                 const photo = this.$refs.photo;
+                const frame = this.$refs.frame;
+
+                if (frame && typeof ResizeObserver !== "undefined") {
+                    this.frameObserver = new ResizeObserver(() => this.measureFrame());
+                    this.frameObserver.observe(frame);
+                }
 
                 if (photo?.complete && photo.naturalWidth > 0) {
                     this.ready();
                 }
             });
+        },
+
+        measureFrame() {
+            const frame = this.$refs.frame;
+
+            if (!frame || this.naturalWidth === 0) {
+                return;
+            }
+
+            const nextSize = frame.clientWidth || 192;
+
+            if (nextSize === this.frameSize) {
+                return;
+            }
+
+            this.frameSize = nextSize;
+            this.clamp();
+            this.sync(false);
         },
 
         ready() {
@@ -102,8 +126,18 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
             };
         },
 
+        finite(value, fallback = 0) {
+            const number = Number(value);
+
+            return Number.isFinite(number) ? number : fallback;
+        },
+
+        safeZoom(value = this.zoom) {
+            return Math.min(this.maxZoom, Math.max(1, this.finite(value, 1)));
+        },
+
         normalizedRotation(value = this.rotation) {
-            let degrees = Math.round(Number(value) || 0) % 360;
+            let degrees = Math.round(this.finite(value, 0)) % 360;
 
             if (degrees > 180) {
                 degrees -= 360;
@@ -179,7 +213,9 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         },
 
         scale() {
-            return this.coverScale() * this.zoom;
+            const scale = this.coverScale() * this.safeZoom();
+
+            return Number.isFinite(scale) && scale > 0 ? scale : 1;
         },
 
         center() {
@@ -189,10 +225,18 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         },
 
         restoreCrop(cropX, cropY, cropSize) {
-            const scale = this.frameSize / cropSize;
-            this.zoom = Math.min(this.maxZoom, Math.max(1, scale / this.coverScale()));
-            this.offsetX = -cropX * this.scale();
-            this.offsetY = -cropY * this.scale();
+            const size = this.finite(cropSize, 0);
+
+            if (size < 1) {
+                this.zoom = 1;
+                this.center();
+                return;
+            }
+
+            const scale = this.frameSize / size;
+            this.zoom = this.safeZoom(scale / this.coverScale());
+            this.offsetX = -this.finite(cropX, 0) * this.scale();
+            this.offsetY = -this.finite(cropY, 0) * this.scale();
             this.clamp();
         },
 
@@ -214,14 +258,13 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         },
 
         clamp() {
-            if (this.zoom < 1) {
-                this.zoom = 1;
-            }
+            this.zoom = this.safeZoom();
+            this.rotation = this.normalizedRotation();
 
             const minX = this.frameSize - this.naturalWidth * this.scale();
             const minY = this.frameSize - this.naturalHeight * this.scale();
-            this.offsetX = Math.min(0, Math.max(minX, this.offsetX));
-            this.offsetY = Math.min(0, Math.max(minY, this.offsetY));
+            this.offsetX = Math.min(0, Math.max(minX, this.finite(this.offsetX, 0)));
+            this.offsetY = Math.min(0, Math.max(minY, this.finite(this.offsetY, 0)));
 
             if (this.frameCovered(this.scale(), this.offsetX, this.offsetY)) {
                 return;
@@ -332,14 +375,15 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
         },
 
         zoomTo(nextZoom) {
-            const previousScale = this.lastScale || this.scale();
-            this.zoom = Math.min(this.maxZoom, Math.max(1, Number(nextZoom) || 1));
+            const previousScale = Number.isFinite(this.lastScale) && this.lastScale > 0 ? this.lastScale : this.scale();
+            this.zoom = this.safeZoom(nextZoom);
             this.repositionAfterZoom(previousScale);
         },
 
         repositionAfterZoom(previousScale) {
-            const centreX = (this.frameSize / 2 - this.offsetX) / previousScale;
-            const centreY = (this.frameSize / 2 - this.offsetY) / previousScale;
+            const scale = Number.isFinite(previousScale) && previousScale > 0 ? previousScale : this.scale();
+            const centreX = (this.frameSize / 2 - this.finite(this.offsetX, 0)) / scale;
+            const centreY = (this.frameSize / 2 - this.finite(this.offsetY, 0)) / scale;
             this.offsetX = this.frameSize / 2 - centreX * this.scale();
             this.offsetY = this.frameSize / 2 - centreY * this.scale();
             this.clamp();
@@ -349,8 +393,16 @@ window.profilePhotoCropper = function profilePhotoCropper(config) {
 
         sync(commit = true) {
             const scale = this.scale();
+            const width = this.naturalWidth * scale;
+            const height = this.naturalHeight * scale;
             this.lastScale = scale;
-            this.imageStyle = `width:${this.naturalWidth * scale}px;height:${this.naturalHeight * scale}px;left:${this.offsetX}px;top:${this.offsetY}px;`;
+
+            if (![width, height, this.offsetX, this.offsetY].every((value) => Number.isFinite(value))) {
+                this.imageStyle = "";
+                return;
+            }
+
+            this.imageStyle = `width:${width}px;height:${height}px;left:${this.offsetX}px;top:${this.offsetY}px;max-width:none;max-height:none;`;
 
             if (this.naturalWidth === 0 || !commit || !this.commitCrop || !this.$wire) {
                 return;

@@ -14,6 +14,7 @@ use App\Models\Organization;
 use App\Models\School;
 use App\Models\StaffLeaveRequest;
 use App\Models\StaffProfile;
+use App\Models\StudentGuardianLeaveRequest;
 use App\Models\StudentHealthRecord;
 use App\Models\StudentRecord;
 use App\Models\SupportPlan;
@@ -157,7 +158,7 @@ class Menu extends Component
                 'text' => 'Guardian leave',
                 'icon' => 'calendar-x',
                 'route' => 'guardian-leave.index',
-                'can' => 'manage guardian leave',
+                'visible' => $user->can('viewAny', StudentGuardianLeaveRequest::class),
             ],
             [
                 'type' => 'menu-item',
@@ -421,6 +422,12 @@ class Menu extends Component
                         'icon' => 'receipt',
                         'route' => 'fee-invoices.index',
                         'visible' => !$user->isPortalOnly() && $user->can('read fee invoice'),
+                    ],
+                    [
+                        'text' => 'Fee receipt printing',
+                        'icon' => 'printer',
+                        'route' => 'fee-receipt-print-settings.edit',
+                        'visible' => !$user->isPortalOnly() && $user->can('manage programme fee template'),
                     ],
                     [
                         'text' => 'Budgets',
