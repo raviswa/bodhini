@@ -36,13 +36,16 @@
                         <x-id-card-preview :face="$design['preview']" size="tile" />
                     </span>
                     <span class="block text-sm font-medium">{{ $design['name'] }}</span>
+                    @if (($design['layout'] ?? '') === 'classic')
+                        <span class="mt-0.5 block text-xs text-muted-foreground">{{ $design['motif_label'] }}</span>
+                    @endif
                 </button>
             @endforeach
         </div>
         <x-field-error name="designKey" class="mt-1" />
     </div>
 
-    @if ($selectedLayout === 'classic')
+    @if (($selectedMotif ?? '') === 'campus')
         <fieldset>
             <legend class="mb-1 text-sm font-medium">Pattern</legend>
             <p class="mb-3 text-xs text-muted-foreground">Corner triangles and the bottom stripe apply to the campus layout.</p>

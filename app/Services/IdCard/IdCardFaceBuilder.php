@@ -60,6 +60,7 @@ class IdCardFaceBuilder
             'template' => $template,
             'design_key' => $template->design_key,
             'layout' => $design['layout'],
+            'motif' => $design['motif'],
             'orientation' => $template->orientation->value,
             'pattern' => ($template->pattern ?? IdCardPattern::Corners)->value,
             'colours' => $colours,

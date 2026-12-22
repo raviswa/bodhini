@@ -50,6 +50,7 @@ class IdCardPreviewFace
         return [
             'design_key' => $design['key'],
             'layout' => $design['layout'],
+            'motif' => $design['motif'],
             'orientation' => $orientation,
             'pattern' => $options['pattern'] ?? IdCardPattern::Corners->value,
             'colours' => $colours,

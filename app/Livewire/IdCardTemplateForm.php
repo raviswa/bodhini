@@ -215,7 +215,7 @@ class IdCardTemplateForm extends Component
         ]);
 
         $patternPreviews = [];
-        if ($selected['layout'] === 'classic') {
+        if ($selected['motif'] === 'campus') {
             foreach (IdCardPattern::cases() as $choice) {
                 $patternPreviews[] = [
                     'value' => $choice->value,
@@ -233,6 +233,7 @@ class IdCardTemplateForm extends Component
         return view('livewire.id-card-template-form', [
             'designOptions' => $designOptions,
             'selectedLayout' => $selected['layout'],
+            'selectedMotif' => $selected['motif'],
             'selectedPreview' => $selectedPreview,
             'patternPreviews' => $patternPreviews,
             'school' => $school,

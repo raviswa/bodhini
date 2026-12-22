@@ -347,6 +347,9 @@ class IdCardPrintTest extends TestCase
             ->assertSee('Landscape')
             ->assertSee('Layout')
             ->assertSee('Campus')
+            ->assertSee('Ribbon')
+            ->assertSee('A shape')
+            ->assertSee('V shape')
             ->assertSee('Card preview')
             ->assertSee('Sample child')
             ->assertSee('No photo')
@@ -367,6 +370,9 @@ class IdCardPrintTest extends TestCase
             ->assertSet('designKey', 'landscape-campus')
             ->call('selectPattern', 'stripe')
             ->assertSet('pattern', 'stripe')
+            ->call('selectDesign', 'landscape-coral')
+            ->assertDontSee('Corner triangles')
+            ->assertSee('Ribbon')
             ->call('selectDesign', 'landscape-band')
             ->assertDontSee('Corner triangles')
             ->set('primary', '#7C2D12')
@@ -554,6 +560,40 @@ class IdCardPrintTest extends TestCase
         $this->assertContains('landscape-campus', $keys);
         $this->assertContains('portrait-band', $keys);
         $this->assertContains('landscape-ledger', $keys);
+
+        $designs = app(IdCardDesignCatalog::class);
+        $this->assertSame('ribbon', $designs->get('portrait-coral')['motif']);
+        $this->assertSame('a-frame', $designs->get('portrait-teal')['motif']);
+        $this->assertSame('vee', $designs->get('portrait-indigo')['motif']);
+        $this->assertSame('twin-ribbon', $designs->get('portrait-forest')['motif']);
+        $this->assertSame('diamond', $designs->get('portrait-slate')['motif']);
+        $this->assertSame('sunburst', $designs->get('portrait-sun')['motif']);
+    }
+
+    public function test_colour_families_print_distinct_motifs(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['print id cards']);
+
+        foreach ([
+            'portrait-campus' => 'id-card-motif-campus',
+            'portrait-coral' => 'id-card-motif-ribbon',
+            'portrait-teal' => 'id-card-motif-a-frame',
+            'portrait-indigo' => 'id-card-motif-vee',
+            'portrait-forest' => 'id-card-motif-twin-ribbon',
+            'portrait-slate' => 'id-card-motif-diamond',
+            'portrait-sun' => 'id-card-motif-sunburst',
+        ] as $designKey => $marker) {
+            $face = app(IdCardPreviewFace::class)->build($school, [
+                'design_key' => $designKey,
+                'orientation' => 'portrait',
+                'pattern' => 'corners',
+            ]);
+
+            $html = view('prints.id-cards.face', ['face' => $face])->render();
+            $this->assertStringContainsString($marker, $html);
+            $this->assertSame('classic', $face['layout']);
+        }
     }
 
     public function test_new_layouts_print_campus_details_and_keep_colour_overrides(): void

@@ -2,7 +2,6 @@
     /** @var array $face */
     $c = $face['colours'];
     $isLandscape = ($face['orientation'] ?? 'landscape') === 'landscape';
-    $pattern = $face['pattern'] ?? 'corners';
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
 @endphp
@@ -18,12 +17,7 @@
     line-height: 1.15;
     position: relative;
 ">
-    @if ($pattern === 'corners')
-        <div style="position: absolute; top: 0; left: 0; width: 0; height: 0; border-top: 7mm solid {{ $c['secondary'] }}; border-right: 7mm solid transparent;"></div>
-        <div style="position: absolute; top: 0; right: 0; width: 0; height: 0; border-top: 7mm solid {{ $c['secondary'] }}; border-left: 7mm solid transparent;"></div>
-        <div style="position: absolute; bottom: 0; left: 0; width: 0; height: 0; border-bottom: 7mm solid {{ $c['secondary'] }}; border-right: 7mm solid transparent;"></div>
-        <div style="position: absolute; bottom: 0; right: 0; width: 0; height: 0; border-bottom: 7mm solid {{ $c['secondary'] }}; border-left: 7mm solid transparent;"></div>
-    @endif
+    @include('prints.id-cards.partials.classic-motif', ['face' => $face])
 
     @if ($isLandscape)
         <div style="padding: 2.2mm 3.2mm 1.8mm; display: table; width: 100%; box-sizing: border-box;">
@@ -71,7 +65,4 @@
         </div>
     @endif
 
-    @if ($pattern === 'stripe')
-        <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 2.2mm; background: {{ $c['secondary'] }};"></div>
-    @endif
 </div>
