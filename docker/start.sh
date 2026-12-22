@@ -21,8 +21,11 @@ fi
 
 php artisan migrate --force --no-interaction
 php artisan db:seed --class=Database\\Seeders\\WorldSeeder --force --no-interaction
+mkdir -p /app/storage/app/public/profile-photos/originals /app/storage/app/public/schools
 # Public disk logos/uploads need public/storage → storage/app/public.
 php artisan storage:link --force --no-interaction
+# A deploy can replace the container disk. Put kept photos and logos back.
+php artisan skuul:restore-public-files --no-interaction
 # Fail the deploy when a known Postgres chain break still lives in the queries.
 php artisan skuul:smoke-queries --no-interaction
 php -r "echo 'PHP memory_limit='.ini_get('memory_limit').PHP_EOL;"

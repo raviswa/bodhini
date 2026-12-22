@@ -18,6 +18,7 @@ use App\Events\AccountStatusChanged;
 use App\Exceptions\DemoAccountLocked;
 use App\Exceptions\DemoChangeRefused;
 use App\Exceptions\DemoDeletionRefused;
+use App\Filesystem\DurableLocalAdapter;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureFeatureIsEnabled;
 use App\Http\Middleware\RequireActiveSchool;
@@ -44,6 +45,7 @@ use App\Services\Modules\ModuleRegistry;
 use App\Services\Modules\ModuleSupportOverride;
 use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
+use App\Services\Storage\DurablePublicFileStore;
 use App\Services\Subscription\ManualSubscriptionGateway;
 use DateTimeInterface;
 use Illuminate\Auth\Events\Registered;
@@ -51,16 +53,22 @@ use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Filesystem\LocalFilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Validator as BaseValidator;
 use Laravel\Fortify\Fortify;
 use Laravel\Jetstream\Jetstream;
+use League\Flysystem\Filesystem as Flysystem;
+use League\Flysystem\Local\LocalFilesystemAdapter as LocalAdapter;
+use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
+use League\Flysystem\Visibility;
 use Livewire\Component;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleComponents\ComponentContext;
@@ -156,6 +164,33 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(100);
+
+        Storage::extend('durable', function ($app, array $config) {
+            $visibility = PortableVisibilityConverter::fromArray(
+                $config['permissions'] ?? [],
+                $config['directory_visibility'] ?? $config['visibility'] ?? Visibility::PRIVATE
+            );
+
+            $adapter = new DurableLocalAdapter(
+                $config['root'],
+                $app->make(DurablePublicFileStore::class),
+                $visibility,
+                $config['lock'] ?? LOCK_EX,
+                LocalAdapter::DISALLOW_LINKS
+            );
+
+            $flysystem = new Flysystem($adapter, array_filter([
+                'directory_visibility' => $config['directory_visibility'] ?? null,
+                'disable_asserts' => $config['disable_asserts'] ?? null,
+                'retain_visibility' => $config['retain_visibility'] ?? null,
+                'temporary_url' => $config['temporary_url'] ?? null,
+                'url' => $config['url'] ?? null,
+                'visibility' => $config['visibility'] ?? null,
+            ], fn (mixed $value): bool => $value !== null));
+
+            return (new LocalFilesystemAdapter($flysystem, $adapter, $config))
+                ->diskName('public');
+        });
 
         // Global roles use the reserved Spatie system team and grant only
         // permissions assigned to their role.
