@@ -3,10 +3,13 @@
 namespace App\Livewire;
 
 use App\Actions\IdCard\SaveIdCardTemplate;
+use App\Enums\IdCardOrientation;
+use App\Enums\IdCardPattern;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\IdCardTemplate;
 use App\Services\IdCard\IdCardDesignCatalog;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Component;
 
@@ -17,7 +20,11 @@ class IdCardTemplateForm extends Component
 {
     use DispatchesStatusNotifications;
 
-    public string $designKey = 'landscape-coral';
+    public string $designKey = 'portrait-campus';
+
+    public string $orientation = 'portrait';
+
+    public string $pattern = 'corners';
 
     public string $name = 'Default card';
 
@@ -31,11 +38,17 @@ class IdCardTemplateForm extends Component
 
     public string $background = '';
 
-    public bool $showBloodGroup = false;
+    public bool $showLogo = true;
+
+    public bool $showBloodGroup = true;
 
     public bool $showAdmissionNumber = true;
 
     public bool $showRoleOrProgramme = true;
+
+    public bool $showGuardianDetails = true;
+
+    public bool $showAcademicYear = true;
 
     public string $backPhone = '';
 
@@ -58,6 +71,7 @@ class IdCardTemplateForm extends Component
         }
 
         $design = $designs->get($this->designKey);
+        $this->orientation = $design['orientation']->value;
         $this->applyDesignColours($design['colours']);
         $this->backPhone = (string) ($school->phone ?? '');
         $this->backText = 'If found, please return to the campus office.';
@@ -69,21 +83,37 @@ class IdCardTemplateForm extends Component
         $this->applyDesignColours($design['colours']);
     }
 
+    public function updatedOrientation(string $value): void
+    {
+        $suffix = (string) preg_replace('/^(landscape|portrait)-/', '', $this->designKey);
+        $candidate = $value.'-'.$suffix;
+        $designs = app(IdCardDesignCatalog::class);
+
+        if (in_array($candidate, $designs->keys(), true)) {
+            $this->designKey = $candidate;
+        }
+    }
+
     public function save(SaveIdCardTemplate $save, IdCardDesignCatalog $designs): void
     {
         Gate::authorize('create', IdCardTemplate::class);
 
         $this->validate([
             'designKey' => ['required', 'in:'.implode(',', $designs->keys())],
+            'orientation' => ['required', Rule::enum(IdCardOrientation::class)],
+            'pattern' => ['required', Rule::enum(IdCardPattern::class)],
             'name' => ['required', 'string', 'max:120'],
             'primary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'secondary' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'accent' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'text' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'background' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'showLogo' => ['boolean'],
             'showBloodGroup' => ['boolean'],
             'showAdmissionNumber' => ['boolean'],
             'showRoleOrProgramme' => ['boolean'],
+            'showGuardianDetails' => ['boolean'],
+            'showAcademicYear' => ['boolean'],
             'backPhone' => ['nullable', 'string', 'max:40'],
             'backText' => ['nullable', 'string', 'max:500'],
         ], [], [
@@ -101,7 +131,6 @@ class IdCardTemplateForm extends Component
             'background' => $this->background !== '' ? strtoupper($this->background) : null,
         ];
 
-        // Only store overrides that differ from the packed design defaults.
         $overrides = [];
         foreach ($colours as $key => $value) {
             if ($value !== null && strtoupper($design['colours'][$key]) !== $value) {
@@ -111,11 +140,16 @@ class IdCardTemplateForm extends Component
 
         $save->save(current_school(), [
             'design_key' => $this->designKey,
+            'orientation' => $this->orientation,
+            'pattern' => $this->pattern,
             'name' => $this->name,
             'colours' => $overrides === [] ? null : $overrides,
+            'show_logo' => $this->showLogo,
             'show_blood_group' => $this->showBloodGroup,
             'show_admission_number' => $this->showAdmissionNumber,
             'show_role_or_programme' => $this->showRoleOrProgramme,
+            'show_guardian_details' => $this->showGuardianDetails,
+            'show_academic_year' => $this->showAcademicYear,
             'back_phone' => $this->backPhone !== '' ? $this->backPhone : null,
             'back_text' => $this->backText !== '' ? $this->backText : null,
         ], auth()->user());
@@ -125,21 +159,33 @@ class IdCardTemplateForm extends Component
 
     public function render(IdCardDesignCatalog $designs): View
     {
+        $school = current_school();
+
         return view('livewire.id-card-template-form', [
-            'designOptions' => $designs->all(),
+            'designOptions' => array_values(array_filter(
+                $designs->all(),
+                fn (array $design): bool => $design['orientation']->value === $this->orientation,
+            )),
+            'school' => $school,
+            'hasSchoolLogo' => filled($school->logo_path),
         ]);
     }
 
     private function fillFromTemplate(IdCardTemplate $template, IdCardDesignCatalog $designs): void
     {
         $this->designKey = $template->design_key;
+        $this->orientation = $template->orientation->value;
+        $this->pattern = ($template->pattern ?? IdCardPattern::Corners)->value;
         $this->name = $template->name;
         $design = $designs->get($template->design_key);
         $merged = array_merge($design['colours'], $template->colours ?? []);
         $this->applyDesignColours($merged);
+        $this->showLogo = $template->show_logo ?? true;
         $this->showBloodGroup = $template->show_blood_group;
         $this->showAdmissionNumber = $template->show_admission_number;
         $this->showRoleOrProgramme = $template->show_role_or_programme;
+        $this->showGuardianDetails = $template->show_guardian_details ?? true;
+        $this->showAcademicYear = $template->show_academic_year ?? true;
         $this->backPhone = (string) ($template->back_phone ?? '');
         $this->backText = (string) ($template->back_text ?? '');
     }

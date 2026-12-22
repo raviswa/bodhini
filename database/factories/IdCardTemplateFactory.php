@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\IdCardOrientation;
+use App\Enums\IdCardPattern;
 use App\Models\IdCardTemplate;
 use App\Models\Organization;
 use App\Models\School;
@@ -30,9 +31,13 @@ class IdCardTemplateFactory extends Factory
             'name' => 'Default card',
             'is_default' => true,
             'colours' => null,
-            'show_blood_group' => false,
+            'pattern' => IdCardPattern::Corners,
+            'show_logo' => true,
+            'show_blood_group' => true,
             'show_admission_number' => true,
             'show_role_or_programme' => true,
+            'show_guardian_details' => true,
+            'show_academic_year' => true,
             'back_phone' => $school->phone,
             'back_text' => 'If found, please return to the campus office.',
         ];

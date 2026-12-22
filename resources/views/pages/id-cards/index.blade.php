@@ -11,7 +11,7 @@
         @can('create', App\Models\IdCardTemplate::class)
             <april:card>
                 <slot:title>Card template</slot:title>
-                <slot:description>Pick one of the twelve packed designs and override colours for this campus.</slot:description>
+                <slot:description>Choose a card design, portrait or landscape, and the campus colours. Printed details come from this school and its children.</slot:description>
                 <slot:content>
                     @livewire('id-card-template-form')
                 </slot:content>

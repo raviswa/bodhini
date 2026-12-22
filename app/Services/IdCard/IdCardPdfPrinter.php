@@ -20,7 +20,6 @@ class IdCardPdfPrinter
 
     public function __construct(
         private IdCardFaceBuilder $faces,
-        private IdCardDesignCatalog $designs,
     ) {}
 
     /**
@@ -32,7 +31,6 @@ class IdCardPdfPrinter
             throw new InvalidArgumentException('Choose at least one card to print.');
         }
 
-        $design = $this->designs->get($template->design_key);
         $faces = [];
 
         foreach ($items as $item) {
@@ -43,18 +41,18 @@ class IdCardPdfPrinter
             );
         }
 
-        $paper = $this->cr80Paper($design['orientation']);
+        $paper = $this->cr80Paper($template->orientation);
 
         return PrintService::download(
             'prints.id-cards.sheet',
             [
                 'faces' => $faces,
-                'orientation' => $design['orientation']->value,
+                'orientation' => $template->orientation->value,
             ],
             $filename,
             [
                 'paper' => $paper,
-                'orientation' => $design['orientation']->value,
+                'orientation' => $template->orientation->value,
                 'title' => $filename,
             ],
         );

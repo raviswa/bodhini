@@ -9,6 +9,7 @@ use App\Actions\IdCard\ResolveIdCredential;
 use App\Enums\AuditAction;
 use App\Enums\IdCredentialStatus;
 use App\Enums\IdCredentialSubjectType;
+use App\Models\School;
 use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Services\IdCard\IdCardDesignCatalog;
@@ -144,7 +145,7 @@ class IdCredentialTest extends TestCase
     public function test_a_token_from_another_campus_does_not_resolve_when_scoped(): void
     {
         $school = $this->workingSchool();
-        $other = \App\Models\School::factory()->create();
+        $other = School::factory()->create();
         $this->authorized_user(['issue id cards']);
         $student = StudentRecord::factory()->create(['school_id' => $school->id]);
 
@@ -159,13 +160,13 @@ class IdCredentialTest extends TestCase
         $this->assertNotNull(app(ResolveIdCredential::class)->resolve($issued['token'], $school->id));
     }
 
-    public function test_the_design_catalog_has_six_landscape_and_six_portrait_templates(): void
+    public function test_the_design_catalog_has_matching_landscape_and_portrait_templates(): void
     {
         $designs = app(IdCardDesignCatalog::class)->all();
 
-        $this->assertCount(12, $designs);
-        $this->assertCount(6, array_filter($designs, fn (array $design): bool => $design['orientation']->value === 'landscape'));
-        $this->assertCount(6, array_filter($designs, fn (array $design): bool => $design['orientation']->value === 'portrait'));
+        $this->assertCount(34, $designs);
+        $this->assertCount(17, array_filter($designs, fn (array $design): bool => $design['orientation']->value === 'landscape'));
+        $this->assertCount(17, array_filter($designs, fn (array $design): bool => $design['orientation']->value === 'portrait'));
         $this->assertArrayHasKey('primary', $designs[0]['colours']);
         $this->assertArrayHasKey('background', $designs[0]['colours']);
     }

@@ -8,15 +8,24 @@
         html, body {
             margin: 0;
             padding: 0;
-        }
-        .id-card:last-child {
-            page-break-after: auto;
+            font-size: 8pt;
+            line-height: 1.15;
+            background: #ffffff;
         }
     </style>
 </head>
 <body>
 @foreach ($faces as $face)
-    @include('prints.id-cards.face', ['face' => $face])
+    <div style="page-break-after: always;">
+        @include('prints.id-cards.face', ['face' => $face])
+    </div>
+    @if ($loop->last)
+        @include('prints.id-cards.back', ['face' => $face])
+    @else
+        <div style="page-break-after: always;">
+            @include('prints.id-cards.back', ['face' => $face])
+        </div>
+    @endif
 @endforeach
 </body>
 </html>

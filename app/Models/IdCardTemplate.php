@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\IdCardOrientation;
+use App\Enums\IdCardPattern;
 use App\Traits\InSchool;
 use Database\Factories\IdCardTemplateFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * @property array{primary?: string, secondary?: string, accent?: string, text?: string, background?: string}|null $colours
  * @property IdCardOrientation $orientation
+ * @property IdCardPattern $pattern
  */
 class IdCardTemplate extends Model
 {
@@ -21,6 +23,17 @@ class IdCardTemplate extends Model
     use HasFactory;
 
     use InSchool;
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'pattern' => 'corners',
+        'show_logo' => true,
+        'show_blood_group' => true,
+        'show_guardian_details' => true,
+        'show_academic_year' => true,
+    ];
 
     /** @var list<string> */
     protected $fillable = [
@@ -31,9 +44,13 @@ class IdCardTemplate extends Model
         'name',
         'is_default',
         'colours',
+        'pattern',
+        'show_logo',
         'show_blood_group',
         'show_admission_number',
         'show_role_or_programme',
+        'show_guardian_details',
+        'show_academic_year',
         'back_phone',
         'back_text',
     ];
@@ -47,9 +64,13 @@ class IdCardTemplate extends Model
             'orientation' => IdCardOrientation::class,
             'is_default' => 'boolean',
             'colours' => 'array',
+            'pattern' => IdCardPattern::class,
+            'show_logo' => 'boolean',
             'show_blood_group' => 'boolean',
             'show_admission_number' => 'boolean',
             'show_role_or_programme' => 'boolean',
+            'show_guardian_details' => 'boolean',
+            'show_academic_year' => 'boolean',
         ];
     }
 

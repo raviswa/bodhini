@@ -9,7 +9,11 @@ use App\Actions\Identity\UpdateGuardianLink;
 use App\Enums\AuditAction;
 use App\Enums\GuardianConsentKind;
 use App\Enums\IdCardOrientation;
+use App\Enums\IdCardPattern;
 use App\Enums\IdCredentialSubjectType;
+use App\Livewire\IdCardTemplateForm;
+use App\Models\IdCardTemplate;
+use App\Models\StudentHealthRecord;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Services\IdCard\IdCardDesignCatalog;
@@ -20,6 +24,7 @@ use App\Services\Print\PrintService;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class IdCardPrintTest extends TestCase
@@ -46,6 +51,8 @@ class IdCardPrintTest extends TestCase
         $this->assertSame('portrait-teal', $template->design_key);
         $this->assertSame(IdCardOrientation::Portrait, $template->orientation);
         $this->assertSame('#0D9488', $template->colours['primary']);
+        $this->assertSame(IdCardPattern::Corners, $template->pattern);
+        $this->assertTrue($template->show_logo);
         $this->assertTrue($template->is_default);
         $this->assertDatabaseHas('audit_events', [
             'action' => AuditAction::IdCardTemplateSaved->value,
@@ -71,6 +78,7 @@ class IdCardPrintTest extends TestCase
         $response->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
         $this->assertStringStartsWith('%PDF', $response->getContent());
+        $this->assertSame(2, $this->pdfPageCount($response->getContent()));
         $this->assertDatabaseHas('id_credentials', [
             'subject_id' => $student->id,
             'school_id' => $school->id,
@@ -244,6 +252,158 @@ class IdCardPrintTest extends TestCase
         $this->assertSame($student->user->name, $face['person_name']);
     }
 
+    public function test_face_builder_includes_parent_health_and_campus_details(): void
+    {
+        $school = $this->workingSchool();
+        $school->forceFill([
+            'address' => '7 Venkateswara Nagar Main Rd',
+            'city' => 'Chennai',
+            'state' => 'Tamil Nadu',
+            'postal_code' => '600087',
+            'phone' => '9884341413',
+        ])->save();
+
+        $office = $this->authorized_user(['issue id cards', 'print id cards']);
+        $student = StudentRecord::factory()->create(['school_id' => $school->id]);
+
+        $mother = User::factory()->create(['name' => 'Latha Rameshkumar', 'phone' => '9940700692']);
+        $father = User::factory()->create(['name' => 'Rameshkumar Kandasamy', 'phone' => '9940700693']);
+        foreach ([$mother, $father] as $guardian) {
+            $guardian->assignRole('parent');
+            $guardian->parentRecord()->create(['user_id' => $guardian->id]);
+            app(ChangeGuardianLink::class)->link($guardian, $student->user, auth()->user());
+        }
+        app(UpdateGuardianLink::class)->update($mother, $student->user, ['relationship' => 'Mother', 'is_fee_payer' => true], auth()->user());
+        app(UpdateGuardianLink::class)->update($father, $student->user, ['relationship' => 'Father'], auth()->user());
+
+        StudentHealthRecord::query()->create([
+            'school_id' => $school->id,
+            'student_record_id' => $student->id,
+            'blood_group' => 'O Positive',
+            'emergency_contact_name' => 'Latha Rameshkumar',
+            'emergency_contact_phone' => '9940700692',
+        ]);
+
+        $template = app(SaveIdCardTemplate::class)->save($school, [
+            'design_key' => 'portrait-campus',
+            'orientation' => 'portrait',
+            'pattern' => 'corners',
+            'show_blood_group' => true,
+            'show_guardian_details' => true,
+            'show_academic_year' => true,
+            'show_logo' => true,
+        ], auth()->user());
+
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        $face = app(IdCardFaceBuilder::class)->build(
+            $issued['credential'],
+            $template,
+            ['token' => $issued['token']],
+        );
+
+        $this->assertSame('Latha Rameshkumar', $face['mother_name']);
+        $this->assertSame('Rameshkumar Kandasamy', $face['father_name']);
+        $this->assertSame('9940700692', $face['guardian_phone']);
+        $this->assertSame('O Positive', $face['blood_group']);
+        $this->assertSame('9940700692', $face['emergency_contact']);
+        $this->assertSame('corners', $face['pattern']);
+        $this->assertSame('portrait', $face['orientation']);
+        $this->assertStringContainsString('Chennai', (string) $face['school_address']);
+        $this->assertNotNull($face['academic_year']);
+
+        $html = view('prints.id-cards.sheet', [
+            'faces' => [$face],
+            'orientation' => 'portrait',
+        ])->render();
+
+        $this->assertStringContainsString('M. Name', $html);
+        $this->assertStringContainsString('Latha Rameshkumar', $html);
+        $this->assertStringContainsString('In case of an Emergency', $html);
+        $this->assertStringContainsString('Blood Group - O Positive', $html);
+        $this->assertStringContainsString('If found please return to', $html);
+        $this->assertStringContainsString('Authorize Signature', $html);
+    }
+
+    public function test_template_form_offers_orientation_pattern_and_logo(): void
+    {
+        $this->workingSchool();
+        $this->authorized_user(['print id cards']);
+
+        Livewire::test(IdCardTemplateForm::class)
+            ->assertSee('Orientation')
+            ->assertSee('Portrait')
+            ->assertSee('Landscape')
+            ->assertSee('Pattern')
+            ->assertSee('Corner triangles')
+            ->assertSee('Show school logo')
+            ->assertSee('Primary')
+            ->assertSee('Secondary')
+            ->assertSee('Accent')
+            ->assertSee('Preschool bands')
+            ->assertSee('Corner shapes')
+            ->set('orientation', 'landscape')
+            ->assertSet('designKey', 'landscape-campus')
+            ->set('pattern', 'stripe')
+            ->set('designKey', 'landscape-band')
+            ->set('primary', '#7C2D12')
+            ->set('secondary', '#FDE68A')
+            ->set('accent', '#0F766E')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('id_card_templates', [
+            'school_id' => $this->workingSchool()->id,
+            'orientation' => 'landscape',
+            'pattern' => 'stripe',
+            'design_key' => 'landscape-band',
+        ]);
+
+        $saved = IdCardTemplate::query()
+            ->where('school_id', $this->workingSchool()->id)
+            ->where('is_default', true)
+            ->first();
+
+        $this->assertSame('#7C2D12', $saved?->colours['primary'] ?? null);
+        $this->assertSame('#FDE68A', $saved?->colours['secondary'] ?? null);
+        $this->assertSame('#0F766E', $saved?->colours['accent'] ?? null);
+    }
+
+    public function test_saved_orientation_overrides_the_packed_design(): void
+    {
+        $school = $this->workingSchool();
+        $office = $this->authorized_user(['print id cards', 'issue id cards']);
+
+        $template = app(SaveIdCardTemplate::class)->save($school, [
+            'design_key' => 'landscape-coral',
+            'orientation' => 'portrait',
+            'pattern' => 'none',
+        ], auth()->user());
+
+        $this->assertSame(IdCardOrientation::Portrait, $template->orientation);
+        $this->assertSame(IdCardPattern::None, $template->pattern);
+
+        $student = StudentRecord::factory()->create(['school_id' => $school->id]);
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        $pdf = app(IdCardPdfPrinter::class)->download(
+            $template,
+            [['credential' => $issued['credential'], 'token' => $issued['token']]],
+        )->getContent();
+
+        $this->assertSame(2, $this->pdfPageCount((string) $pdf));
+    }
+
     public function test_dompdf_renders_an_indic_name_sample_without_error(): void
     {
         $school = $this->workingSchool();
@@ -285,13 +445,87 @@ class IdCardPrintTest extends TestCase
 
         $this->assertStringStartsWith('%PDF', $pdf);
         $this->assertGreaterThan(500, strlen($pdf));
+        $this->assertSame(2, $this->pdfPageCount($pdf));
     }
 
     public function test_design_catalog_keys_are_unique(): void
     {
         $keys = app(IdCardDesignCatalog::class)->keys();
 
-        $this->assertCount(12, $keys);
-        $this->assertCount(12, array_unique($keys));
+        $this->assertCount(34, $keys);
+        $this->assertCount(34, array_unique($keys));
+        $this->assertContains('portrait-campus', $keys);
+        $this->assertContains('landscape-campus', $keys);
+        $this->assertContains('portrait-band', $keys);
+        $this->assertContains('landscape-ledger', $keys);
+    }
+
+    public function test_new_layouts_print_campus_details_and_keep_colour_overrides(): void
+    {
+        $school = $this->workingSchool();
+        $school->forceFill(['name' => 'Bodhini Campus'])->save();
+        $this->authorized_user(['issue id cards', 'print id cards']);
+
+        $user = User::factory()->create(['name' => 'Asha Raman']);
+        $student = StudentRecord::factory()->create([
+            'school_id' => $school->id,
+            'user_id' => $user->id,
+        ]);
+
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        foreach (['portrait-band', 'portrait-blobs', 'landscape-ledger', 'portrait-panel', 'landscape-wave', 'landscape-slash', 'portrait-crest'] as $designKey) {
+            $template = app(SaveIdCardTemplate::class)->save($school, [
+                'design_key' => $designKey,
+                'colours' => [
+                    'primary' => '#7C2D12',
+                    'secondary' => '#FDE68A',
+                    'accent' => '#0F766E',
+                ],
+            ], auth()->user());
+
+            $face = app(IdCardFaceBuilder::class)->build(
+                $issued['credential'],
+                $template,
+                ['token' => $issued['token']],
+            );
+
+            $this->assertSame('#7C2D12', $face['colours']['primary']);
+            $this->assertSame('#FDE68A', $face['colours']['secondary']);
+            $this->assertSame('#0F766E', $face['colours']['accent']);
+            $this->assertNotSame('classic', $face['layout']);
+
+            $html = view('prints.id-cards.sheet', [
+                'faces' => [$face],
+                'orientation' => $face['orientation'],
+            ])->render();
+
+            $this->assertStringContainsString('Bodhini Campus', $html);
+            $this->assertStringContainsString('Asha Raman', $html);
+            $this->assertStringContainsString('#7C2D12', $html);
+            $this->assertStringNotContainsString('LOREM IPSUM', $html);
+            $this->assertStringNotContainsString('NAME SURNAME', $html);
+            $this->assertStringNotContainsString('FREE HINDI DESIGN', $html);
+            $this->assertStringNotContainsString('SCHOOL NAME', $html);
+
+            $pdf = app(IdCardPdfPrinter::class)->download(
+                $template,
+                [['credential' => $issued['credential'], 'token' => $issued['token']]],
+            )->getContent();
+
+            $this->assertSame(2, $this->pdfPageCount((string) $pdf), $designKey);
+        }
+    }
+
+    private function pdfPageCount(string $pdf): int
+    {
+        preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf, $matches);
+
+        return count($matches[0]);
     }
 }
