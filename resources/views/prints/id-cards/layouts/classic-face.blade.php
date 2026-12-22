@@ -13,7 +13,7 @@
     color: {{ $c['text'] }};
     box-sizing: border-box;
     overflow: hidden;
-    font-family: DejaVu Sans, sans-serif;
+    font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif;
     font-size: 8pt;
     line-height: 1.15;
     position: relative;
@@ -35,7 +35,7 @@
     ">
         <div style="display: table-cell; vertical-align: middle; width: 10mm;">
             @if (!empty($face['school_logo_data_uri']))
-                <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: {{ $isLandscape ? '7.5mm' : '8mm' }}; width: auto; max-width: 10mm; background: #ffffff;">
+                <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: {{ $isLandscape ? '7.5mm' : '8mm' }}; width: auto; max-width: 10mm;">
             @endif
         </div>
         <div style="display: table-cell; vertical-align: middle; padding-left: 1.5mm;">
@@ -57,7 +57,7 @@
                     <div style="width: 17.5mm; height: 22mm; background: {{ $c['secondary'] }}; border: 0.3mm dashed {{ $c['primary'] }}; text-align: center; font-size: 6pt; padding-top: 8mm; box-sizing: border-box;">No photo</div>
                 @endif
             </div>
-            <div style="display: table-cell; vertical-align: middle; padding-left: 2mm; padding-right: 1.5mm;">
+            <div style="display: table-cell; vertical-align: middle; padding-left: 2mm;">
                 <div style="font-size: 8.5pt; font-weight: bold; line-height: 1.15;">{{ $face['person_name'] }}</div>
                 @if ($face['show_role_or_programme'] && $face['role_or_programme'])
                     <div style="font-size: 6.5pt; margin-top: 0.6mm;"><span style="color: {{ $c['primary'] }};">Class</span> {{ $face['role_or_programme'] }}</div>
@@ -77,13 +77,6 @@
                     <div style="font-size: 5.5pt; margin-top: 0.4mm;">No. {{ $face['admission_or_staff_number'] }}</div>
                 @endif
                 <div style="font-size: 5.5pt; margin-top: 0.3mm;">{{ $face['card_number'] }}</div>
-            </div>
-            <div style="display: table-cell; vertical-align: middle; text-align: right; width: 18mm;">
-                @if ($face['qr_data_uri'])
-                    <img src="{{ $face['qr_data_uri'] }}" alt="QR" style="width: 17mm; height: 17mm;">
-                @else
-                    <div style="width: 17mm; height: 17mm; border: 0.3mm dashed {{ $c['primary'] }}; font-size: 5pt; text-align: center; padding-top: 5.5mm; box-sizing: border-box;">QR at issue</div>
-                @endif
             </div>
         </div>
     @else
@@ -116,14 +109,6 @@
                 <div style="font-size: 5.5pt; margin-top: 0.35mm;">No. {{ $face['admission_or_staff_number'] }}</div>
             @endif
             <div style="font-size: 5.5pt; margin-top: 0.25mm;">{{ $face['card_number'] }}</div>
-        </div>
-
-        <div style="margin-top: 1.6mm; text-align: center;">
-            @if ($face['qr_data_uri'])
-                <img src="{{ $face['qr_data_uri'] }}" alt="QR" style="width: 15mm; height: 15mm;">
-            @else
-                <div style="width: 15mm; height: 15mm; margin: 0 auto; border: 0.3mm dashed {{ $c['primary'] }}; font-size: 5pt; text-align: center; padding-top: 4.5mm; box-sizing: border-box;">QR at issue</div>
-            @endif
         </div>
     @endif
 

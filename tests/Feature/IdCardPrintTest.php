@@ -324,10 +324,13 @@ class IdCardPrintTest extends TestCase
 
         $this->assertStringContainsString('M. Name', $html);
         $this->assertStringContainsString('Latha Rameshkumar', $html);
-        $this->assertStringContainsString('In case of an Emergency', $html);
-        $this->assertStringContainsString('Blood Group - O Positive', $html);
-        $this->assertStringContainsString('If found please return to', $html);
-        $this->assertStringContainsString('Authorize Signature', $html);
+        $this->assertStringContainsString('Emergency contact', $html);
+        $this->assertStringContainsString('9940700692', $html);
+        $this->assertStringContainsString('If found, please return to the school office.', $html);
+        $this->assertStringContainsString('Authorised signatory', $html);
+        $this->assertStringContainsString('Scan to verify', $html);
+        $this->assertStringContainsString('Noto Sans', $html);
+        $this->assertStringNotContainsString('QR at issue', $html);
     }
 
     public function test_template_form_offers_orientation_pattern_and_logo(): void
@@ -339,21 +342,28 @@ class IdCardPrintTest extends TestCase
             ->assertSee('Orientation')
             ->assertSee('Portrait')
             ->assertSee('Landscape')
+            ->assertSee('Layout')
+            ->assertSee('Campus')
             ->assertSee('Pattern')
             ->assertSee('Corner triangles')
             ->assertSee('Show school logo')
+            ->assertSee('Remove logo background')
             ->assertSee('Primary')
             ->assertSee('Secondary')
             ->assertSee('Accent')
             ->assertSee('Preschool bands')
             ->assertSee('Corner shapes')
+            ->assertSee('Wave bands')
+            ->assertSee('Crest header')
             ->set('orientation', 'landscape')
             ->assertSet('designKey', 'landscape-campus')
             ->set('pattern', 'stripe')
-            ->set('designKey', 'landscape-band')
+            ->call('selectDesign', 'landscape-band')
+            ->assertDontSee('Corner triangles')
             ->set('primary', '#7C2D12')
             ->set('secondary', '#FDE68A')
             ->set('accent', '#0F766E')
+            ->set('removeLogoBackground', 'yes')
             ->call('save')
             ->assertHasNoErrors();
 
@@ -362,6 +372,7 @@ class IdCardPrintTest extends TestCase
             'orientation' => 'landscape',
             'pattern' => 'stripe',
             'design_key' => 'landscape-band',
+            'remove_logo_background' => true,
         ]);
 
         $saved = IdCardTemplate::query()
@@ -399,6 +410,42 @@ class IdCardPrintTest extends TestCase
         $pdf = app(IdCardPdfPrinter::class)->download(
             $template,
             [['credential' => $issued['credential'], 'token' => $issued['token']]],
+        )->getContent();
+
+        $this->assertSame(2, $this->pdfPageCount((string) $pdf));
+    }
+
+    public function test_reprint_without_a_passed_token_still_prints_a_verification_qr(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['issue id cards', 'print id cards']);
+        $student = StudentRecord::factory()->create(['school_id' => $school->id]);
+        $template = app(SaveIdCardTemplate::class)->save($school, [
+            'design_key' => 'portrait-campus',
+            'orientation' => 'portrait',
+        ], auth()->user());
+
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        $this->assertSame($issued['token'], $issued['credential']->fresh()->printableToken());
+
+        $face = app(IdCardFaceBuilder::class)->build(
+            $issued['credential']->fresh(),
+            $template,
+            ['token' => $issued['credential']->fresh()->printableToken()],
+        );
+
+        $this->assertNotNull($face['qr_data_uri']);
+        $this->assertStringContainsString('/c/'.$issued['token'], (string) $face['public_url']);
+
+        $pdf = app(IdCardPdfPrinter::class)->download(
+            $template,
+            [['credential' => $issued['credential']->fresh()]],
         )->getContent();
 
         $this->assertSame(2, $this->pdfPageCount((string) $pdf));
@@ -446,6 +493,10 @@ class IdCardPrintTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
         $this->assertGreaterThan(500, strlen($pdf));
         $this->assertSame(2, $this->pdfPageCount($pdf));
+        $this->assertTrue(
+            str_contains($pdf, 'NotoSansTamil') || str_contains($pdf, 'Noto Sans Tamil'),
+            'Tamil ID card text should embed Noto Sans Tamil.',
+        );
     }
 
     public function test_design_catalog_keys_are_unique(): void
@@ -512,6 +563,8 @@ class IdCardPrintTest extends TestCase
             $this->assertStringNotContainsString('NAME SURNAME', $html);
             $this->assertStringNotContainsString('FREE HINDI DESIGN', $html);
             $this->assertStringNotContainsString('SCHOOL NAME', $html);
+            $this->assertStringContainsString('Scan to verify', $html);
+            $this->assertStringContainsString('Noto Sans', $html);
 
             $pdf = app(IdCardPdfPrinter::class)->download(
                 $template,

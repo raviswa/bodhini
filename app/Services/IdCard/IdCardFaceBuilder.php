@@ -27,6 +27,7 @@ class IdCardFaceBuilder
         private IdCardDesignCatalog $designs,
         private CredentialQrCode $qrCodes,
         private IdCredentialToken $tokens,
+        private SchoolLogoProcessor $logos,
     ) {}
 
     /**
@@ -53,6 +54,7 @@ class IdCardFaceBuilder
             : null;
 
         $showLogo = $template->show_logo ?? true;
+        $removeLogoBackground = (bool) ($template->remove_logo_background ?? false);
 
         return [
             'template' => $template,
@@ -62,7 +64,8 @@ class IdCardFaceBuilder
             'pattern' => ($template->pattern ?? IdCardPattern::Corners)->value,
             'colours' => $colours,
             'school_name' => $school->name,
-            'school_logo_data_uri' => $showLogo ? $this->fileDataUri($school->logo_path) : null,
+            'school_logo_data_uri' => $showLogo ? $this->logos->dataUri($school->logo_path, $removeLogoBackground) : null,
+            'remove_logo_background' => $removeLogoBackground,
             'school_address' => $this->schoolAddress($school),
             'school_phone' => $template->back_phone ?: $school->phone,
             'academic_year' => $subject['academic_year'],
@@ -323,14 +326,32 @@ class IdCardFaceBuilder
 
     private function schoolAddress(School $school): string
     {
-        $line = collect([
-            $school->address,
-            $school->city,
-            $school->state,
-        ])->filter()->implode(', ');
+        $parts = [];
+        $address = trim((string) $school->address);
 
-        if (filled($school->postal_code)) {
-            return $line !== '' ? $line.' - '.$school->postal_code : (string) $school->postal_code;
+        if ($address !== '') {
+            $parts[] = $address;
+        }
+
+        foreach ([$school->city, $school->state] as $part) {
+            $value = trim((string) $part);
+
+            if ($value === '') {
+                continue;
+            }
+
+            $haystack = mb_strtolower(implode(', ', $parts));
+
+            if (!str_contains($haystack, mb_strtolower($value))) {
+                $parts[] = $value;
+            }
+        }
+
+        $line = implode(', ', $parts);
+        $postalCode = trim((string) $school->postal_code);
+
+        if ($postalCode !== '' && !str_contains($line, $postalCode)) {
+            return $line !== '' ? $line.' - '.$postalCode : $postalCode;
         }
 
         return $line;

@@ -4,10 +4,10 @@
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
 @endphp
-<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: DejaVu Sans, sans-serif; position: relative;">
+<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif; position: relative;">
     <div style="background: {{ $c['primary'] }}; color: #ffffff; padding: {{ $isLandscape ? '1.6mm 3mm 2.2mm' : '2mm 3mm 2.4mm' }}; text-align: center;">
         @if (!empty($face['school_logo_data_uri']))
-            <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 6.5mm; width: auto; max-width: 11mm; background: #ffffff;">
+            <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 6.5mm; width: auto; max-width: 11mm;">
         @endif
         <div style="font-size: 7.5pt; font-weight: bold;">{{ $face['school_name'] }}</div>
     </div>

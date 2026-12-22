@@ -4,7 +4,7 @@
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
 @endphp
-<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: DejaVu Sans, sans-serif; position: relative;">
+<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif; position: relative;">
     <div style="position: absolute; top: 0; left: 0; width: 16mm; height: 12mm; background: {{ $c['primary'] }}; border-radius: 0 0 12mm 0;"></div>
     <div style="position: absolute; top: 0; left: 10mm; width: 10mm; height: 8mm; background: {{ $c['secondary'] }}; border-radius: 0 0 8mm 0;"></div>
     <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 5mm; background: {{ $c['primary'] }};"></div>

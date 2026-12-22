@@ -4,7 +4,7 @@
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
 @endphp
-<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['primary'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: DejaVu Sans, sans-serif; position: relative;">
+<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['primary'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif; position: relative;">
     <div style="background: #ffffff; padding: {{ $isLandscape ? '1.4mm 3mm 1.2mm' : '2mm 3mm 1.6mm' }};">
         @include('prints.id-cards.partials.school-mark', ['face' => $face, 'c' => $c, 'markColour' => $c['primary'], 'markSize' => '8pt'])
     </div>

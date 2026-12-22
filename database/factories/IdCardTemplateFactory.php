@@ -33,6 +33,7 @@ class IdCardTemplateFactory extends Factory
             'colours' => null,
             'pattern' => IdCardPattern::Corners,
             'show_logo' => true,
+            'remove_logo_background' => false,
             'show_blood_group' => true,
             'show_admission_number' => true,
             'show_role_or_programme' => true,

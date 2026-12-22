@@ -6,7 +6,7 @@
     $panel = '#ffffff';
     $panelText = '#1F2937';
 @endphp
-<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: DejaVu Sans, sans-serif; position: relative;">
+<div class="id-card" style="width: {{ $cardWidth }}; height: {{ $cardHeight }}; background: {{ $c['background'] }}; color: {{ $c['text'] }}; overflow: hidden; font-family: 'Noto Sans', 'Noto Sans Tamil', sans-serif; position: relative;">
     <div style="padding: {{ $isLandscape ? '2mm 3mm 1mm' : '2.4mm 3mm 1mm' }}; text-align: center;">
         <div style="font-size: {{ $isLandscape ? '8.5pt' : '9pt' }}; font-weight: bold; color: {{ $c['text'] }};">{{ $face['school_name'] }}</div>
         @if (!empty($face['show_academic_year']) && !empty($face['academic_year']))

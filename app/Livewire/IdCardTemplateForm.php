@@ -8,6 +8,7 @@ use App\Enums\IdCardPattern;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\IdCardTemplate;
 use App\Services\IdCard\IdCardDesignCatalog;
+use App\Services\IdCard\SchoolLogoProcessor;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -39,6 +40,8 @@ class IdCardTemplateForm extends Component
     public string $background = '';
 
     public bool $showLogo = true;
+
+    public string $removeLogoBackground = 'no';
 
     public bool $showBloodGroup = true;
 
@@ -77,6 +80,12 @@ class IdCardTemplateForm extends Component
         $this->backText = 'If found, please return to the campus office.';
     }
 
+    public function selectDesign(string $designKey): void
+    {
+        $this->designKey = $designKey;
+        $this->updatedDesignKey($designKey);
+    }
+
     public function updatedDesignKey(string $value): void
     {
         $design = app(IdCardDesignCatalog::class)->get($value);
@@ -109,6 +118,7 @@ class IdCardTemplateForm extends Component
             'text' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'background' => ['nullable', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'showLogo' => ['boolean'],
+            'removeLogoBackground' => ['required', 'in:yes,no'],
             'showBloodGroup' => ['boolean'],
             'showAdmissionNumber' => ['boolean'],
             'showRoleOrProgramme' => ['boolean'],
@@ -117,7 +127,8 @@ class IdCardTemplateForm extends Component
             'backPhone' => ['nullable', 'string', 'max:40'],
             'backText' => ['nullable', 'string', 'max:500'],
         ], [], [
-            'designKey' => 'design',
+            'designKey' => 'layout',
+            'removeLogoBackground' => 'remove logo background',
             'backPhone' => 'back of card phone',
             'backText' => 'back of card text',
         ]);
@@ -145,6 +156,7 @@ class IdCardTemplateForm extends Component
             'name' => $this->name,
             'colours' => $overrides === [] ? null : $overrides,
             'show_logo' => $this->showLogo,
+            'remove_logo_background' => $this->removeLogoBackground === 'yes',
             'show_blood_group' => $this->showBloodGroup,
             'show_admission_number' => $this->showAdmissionNumber,
             'show_role_or_programme' => $this->showRoleOrProgramme,
@@ -157,17 +169,21 @@ class IdCardTemplateForm extends Component
         $this->notify('The ID card template was saved.');
     }
 
-    public function render(IdCardDesignCatalog $designs): View
+    public function render(IdCardDesignCatalog $designs, SchoolLogoProcessor $logos): View
     {
         $school = current_school();
+        $selected = $designs->get($this->designKey);
+        $preview = $logos->preview($school->logo_path);
 
         return view('livewire.id-card-template-form', [
             'designOptions' => array_values(array_filter(
                 $designs->all(),
                 fn (array $design): bool => $design['orientation']->value === $this->orientation,
             )),
+            'selectedLayout' => $selected['layout'],
             'school' => $school,
             'hasSchoolLogo' => filled($school->logo_path),
+            'logoPreview' => $preview,
         ]);
     }
 
@@ -181,6 +197,7 @@ class IdCardTemplateForm extends Component
         $merged = array_merge($design['colours'], $template->colours ?? []);
         $this->applyDesignColours($merged);
         $this->showLogo = $template->show_logo ?? true;
+        $this->removeLogoBackground = ($template->remove_logo_background ?? false) ? 'yes' : 'no';
         $this->showBloodGroup = $template->show_blood_group;
         $this->showAdmissionNumber = $template->show_admission_number;
         $this->showRoleOrProgramme = $template->show_role_or_programme;

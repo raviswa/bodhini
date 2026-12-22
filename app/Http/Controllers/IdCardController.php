@@ -99,9 +99,12 @@ class IdCardController extends Controller
         $token = $validated['token'] ?? null;
         $items = $credentials->map(function (IdCredential $credential) use ($token, $credentials): array {
             $item = ['credential' => $credential];
+            $printable = is_string($token) && $token !== '' && $credentials->count() === 1
+                ? $token
+                : $credential->printableToken();
 
-            if (is_string($token) && $token !== '' && $credentials->count() === 1) {
-                $item['token'] = $token;
+            if (is_string($printable) && $printable !== '') {
+                $item['token'] = $printable;
             }
 
             return $item;

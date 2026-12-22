@@ -34,10 +34,11 @@ class IdCardPdfPrinter
         $faces = [];
 
         foreach ($items as $item) {
+            $token = $item['token'] ?? $item['credential']->printableToken();
             $faces[] = $this->faces->build(
                 $item['credential'],
                 $template,
-                isset($item['token']) ? ['token' => $item['token']] : null,
+                is_string($token) && $token !== '' ? ['token' => $token] : null,
             );
         }
 

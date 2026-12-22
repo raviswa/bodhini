@@ -19,17 +19,30 @@
         </div>
     </div>
 
-    <div class="grid gap-4 md:grid-cols-2">
-        <div>
-            <label class="mb-1 block text-sm font-medium" for="id-card-design">Design</label>
-            <select id="id-card-design" wire:model.live="designKey" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('designKey') }}>
-                @foreach ($designOptions as $design)
-                    <option value="{{ $design['key'] }}">{{ $design['name'] }}</option>
-                @endforeach
-            </select>
-            <p class="mt-1 text-xs text-muted-foreground">The layout stays the same. Printed names, class, parents, and school details come from this campus.</p>
-            <x-field-error name="designKey" class="mt-1" />
+    <div>
+        <p class="mb-1 text-sm font-medium">Layout</p>
+        <p class="mb-3 text-xs text-muted-foreground">Choose a card layout. Printed names, class, parents, and school details come from this campus.</p>
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            @foreach ($designOptions as $design)
+                <button
+                    type="button"
+                    wire:click="selectDesign('{{ $design['key'] }}')"
+                    class="rounded-md border p-3 text-left {{ $designKey === $design['key'] ? 'border-primary ring-2 ring-primary' : 'border-gray-300' }}"
+                    aria-pressed="{{ $designKey === $design['key'] ? 'true' : 'false' }}"
+                >
+                    <span class="mb-2 flex h-8 overflow-hidden rounded" aria-hidden="true">
+                        <span class="flex-[2]" style="background: {{ $design['colours']['primary'] }}"></span>
+                        <span class="flex-1" style="background: {{ $design['colours']['secondary'] }}"></span>
+                        <span class="flex-1" style="background: {{ $design['colours']['accent'] }}"></span>
+                    </span>
+                    <span class="block text-sm font-medium">{{ $design['name'] }}</span>
+                </button>
+            @endforeach
         </div>
+        <x-field-error name="designKey" class="mt-1" />
+    </div>
+
+    @if ($selectedLayout === 'classic')
         <div>
             <label class="mb-1 block text-sm font-medium" for="id-card-pattern">Pattern</label>
             <select id="id-card-pattern" wire:model.live="pattern" class="w-full rounded-md border-gray-300 shadow-sm" {{ field_error_bindings('pattern') }}>
@@ -40,7 +53,7 @@
             <x-field-error name="pattern" class="mt-1" />
             <p class="mt-1 text-xs text-muted-foreground">Corner triangles and the bottom stripe apply to the campus layout.</p>
         </div>
-    </div>
+    @endif
 
     <div>
         <p class="mb-2 text-sm font-medium">School colours</p>
@@ -82,10 +95,37 @@
             <input type="checkbox" wire:model="showLogo" class="rounded border-gray-300">
             Show school logo
         </label>
-        <div class="mt-3 flex items-center gap-3">
+
+        <fieldset class="mt-4">
+            <legend class="mb-2 text-sm font-medium">Remove logo background</legend>
+            <div class="flex flex-wrap gap-4">
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="radio" wire:model.live="removeLogoBackground" value="no" class="border-gray-300">
+                    No
+                </label>
+                <label class="flex items-center gap-2 text-sm">
+                    <input type="radio" wire:model.live="removeLogoBackground" value="yes" class="border-gray-300">
+                    Yes
+                </label>
+            </div>
+            <p class="mt-2 text-xs text-muted-foreground">Yes keeps the original file, trims the white padding, and prints the inner emblem. Check the preview, because not every logo is circular.</p>
+            <x-field-error name="removeLogoBackground" class="mt-1" />
+        </fieldset>
+
+        <div class="mt-3 flex flex-wrap items-start gap-6">
             @if ($hasSchoolLogo)
-                <img src="{{ $school->logo_url }}" alt="School logo" class="h-12 w-12 rounded-full object-cover">
-                <p class="text-sm text-muted-foreground">The logo comes from campus details.</p>
+                <div>
+                    <p class="mb-1 text-xs text-gray-600">Current logo</p>
+                    <img src="{{ $logoPreview['original'] ?? $school->logo_url }}" alt="Current school logo" class="h-16 w-16 object-contain">
+                </div>
+                <div>
+                    <p class="mb-1 text-xs text-gray-600">After background removal</p>
+                    @if (!empty($logoPreview['processed']))
+                        <img src="{{ $logoPreview['processed'] }}" alt="School logo with background removed" class="h-16 w-16 object-contain">
+                    @else
+                        <p class="text-sm text-amber-700">The logo could not be processed.</p>
+                    @endif
+                </div>
             @else
                 <p class="text-sm text-amber-700">No school logo is on file yet.</p>
             @endif

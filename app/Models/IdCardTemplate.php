@@ -30,6 +30,7 @@ class IdCardTemplate extends Model
     protected $attributes = [
         'pattern' => 'corners',
         'show_logo' => true,
+        'remove_logo_background' => false,
         'show_blood_group' => true,
         'show_guardian_details' => true,
         'show_academic_year' => true,
@@ -46,6 +47,7 @@ class IdCardTemplate extends Model
         'colours',
         'pattern',
         'show_logo',
+        'remove_logo_background',
         'show_blood_group',
         'show_admission_number',
         'show_role_or_programme',
@@ -66,6 +68,7 @@ class IdCardTemplate extends Model
             'colours' => 'array',
             'pattern' => IdCardPattern::class,
             'show_logo' => 'boolean',
+            'remove_logo_background' => 'boolean',
             'show_blood_group' => 'boolean',
             'show_admission_number' => 'boolean',
             'show_role_or_programme' => 'boolean',

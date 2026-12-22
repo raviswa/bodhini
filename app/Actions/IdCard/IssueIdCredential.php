@@ -46,11 +46,13 @@ class IssueIdCredential
         ?User $actor = null,
     ): array {
         $actor ??= auth()->user();
-        $organizationId = $school->organization_id;
+        $organization = $school->organization;
 
-        if ($organizationId === null) {
+        if ($organization === null) {
             throw new RuntimeException('A campus must belong to an organization before ID cards can be issued.');
         }
+
+        $organizationId = $organization->id;
 
         $this->assertSubjectBelongsToSchool($subjectType, $subjectId, $school->id);
 
@@ -77,6 +79,7 @@ class IssueIdCredential
                 'subject_type' => $subjectType,
                 'subject_id' => $subjectId,
                 'token_hash' => $pair['hash'],
+                'token_ciphertext' => encrypt($pair['token']),
                 'status' => IdCredentialStatus::Active,
                 'card_number' => $cardNumber,
                 'issued_at' => now(),

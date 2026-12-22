@@ -11,7 +11,7 @@
         @can('create', App\Models\IdCardTemplate::class)
             <april:card>
                 <slot:title>Card template</slot:title>
-                <slot:description>Choose a card design, portrait or landscape, and the campus colours. Printed details come from this school and its children.</slot:description>
+                <slot:description>Choose a card layout, portrait or landscape, and the campus colours. Printed details come from this school and its children.</slot:description>
                 <slot:content>
                     @livewire('id-card-template-form')
                 </slot:content>
@@ -133,7 +133,7 @@
         <april:card>
             <slot:title>Active cards</slot:title>
             <slot:description>
-                Reprint without a QR code uses the saved face only. The scan token is shown once, when the card is issued.
+                Printed cards include a QR code that opens the verification page.
             </slot:description>
             <slot:content>
                 @if (!$template)

@@ -24,7 +24,14 @@ class IdCredential extends Model
 {
     /** @use HasFactory<IdCredentialFactory> */
     use HasFactory;
+
     use InSchool;
+
+    /** @var list<string> */
+    protected $hidden = [
+        'token_hash',
+        'token_ciphertext',
+    ];
 
     /** @var list<string> */
     protected $fillable = [
@@ -33,6 +40,7 @@ class IdCredential extends Model
         'subject_type',
         'subject_id',
         'token_hash',
+        'token_ciphertext',
         'status',
         'card_number',
         'issued_at',
@@ -106,5 +114,20 @@ class IdCredential extends Model
     public function isScannable(): bool
     {
         return $this->status->isScannable();
+    }
+
+    public function printableToken(): ?string
+    {
+        if (!is_string($this->token_ciphertext) || $this->token_ciphertext === '') {
+            return null;
+        }
+
+        try {
+            $token = decrypt($this->token_ciphertext);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return is_string($token) && $token !== '' ? $token : null;
     }
 }

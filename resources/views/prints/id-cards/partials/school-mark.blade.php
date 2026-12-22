@@ -5,7 +5,7 @@
 <div style="display: table; width: 100%;">
     <div style="display: table-cell; vertical-align: middle; width: 10mm;">
         @if (!empty($face['school_logo_data_uri']))
-            <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 8mm; width: auto; max-width: 10mm; background: #ffffff;">
+            <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 8mm; width: auto; max-width: 10mm;">
         @endif
     </div>
     <div style="display: table-cell; vertical-align: middle; padding-left: 1.5mm; color: {{ $markColour }};">
