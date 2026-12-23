@@ -3,14 +3,19 @@
 namespace App\Services\ParentApi;
 
 use App\Enums\ParentMenuCapability;
+use App\Enums\PortalArea;
 use App\Models\StudentRecord;
+use App\Services\Portal\PortalAccess;
 
 /**
  * Shared menu rows for Autom8 WhatsApp and the Parent PWA.
  */
 class ParentMenuCapabilities
 {
-    public function __construct(private ParentPickupAccess $pickups) {}
+    public function __construct(
+        private ParentPickupAccess $pickups,
+        private PortalAccess $portal,
+    ) {}
 
     /**
      * @param  list<string>  $programmeTypes
@@ -26,6 +31,10 @@ class ParentMenuCapabilities
 
         if ($programmeTypes === [] && !$channelCanAnnounce) {
             $capabilities = $this->without($capabilities, ParentMenuCapability::Announcements);
+        }
+
+        if (!$this->portal->areaIsOpen(PortalArea::Requests, $enrollment->school_id)) {
+            $capabilities = $this->without($capabilities, ParentMenuCapability::FamilyRequests);
         }
 
         return $capabilities;

@@ -66,6 +66,9 @@ return [
         'attendance_checked_out',
         'announcement_broadcast',
         'tour_confirmation',
+        'leave_decision',
+        'injury_parent_note',
+        'family_request_answered',
         'test_message',
     ],
 ];

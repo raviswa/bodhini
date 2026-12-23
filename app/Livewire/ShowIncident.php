@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Actions\Discipline\AddIncidentNote;
 use App\Actions\Discipline\ReportIncident;
+use App\Actions\Discipline\ReviewIncidentParentNote;
 use App\Enums\IncidentStatus;
 use App\Exceptions\InvalidValueException;
 use App\Models\Incident;
@@ -43,12 +44,61 @@ class ShowIncident extends Component
 
     public bool $noteIsRestricted = true;
 
+    public string $parentNote = '';
+
+    public string $parentNoteFeedback = '';
+
     public function mount(Incident $incident): void
     {
         Gate::authorize('view', $incident);
 
         $this->incident = $incident;
         $this->nextStatus = $incident->status->allowedNext()[0]->value ?? '';
+        $this->parentNote = (string) $incident->parent_note;
+    }
+
+    /**
+     * Keep a draft note for parents without sending it.
+     */
+    public function saveParentNote(ReviewIncidentParentNote $review): void
+    {
+        Gate::authorize('update', $this->incident);
+
+        $this->validate([
+            'parentNote' => ['required', 'string', 'max:1000'],
+        ], [], ['parentNote' => 'parent note']);
+
+        try {
+            $this->incident = $review->draft($this->incident, $this->parentNote, auth()->user());
+        } catch (InvalidValueException $exception) {
+            $this->addError('parentNote', $exception->getMessage());
+
+            return;
+        }
+
+        $this->parentNoteFeedback = 'Draft saved. Parents have not been told.';
+    }
+
+    /**
+     * Review the parent note and send it to the injured child's guardians.
+     */
+    public function sendParentNote(ReviewIncidentParentNote $review): void
+    {
+        Gate::authorize('update', $this->incident);
+
+        $this->validate([
+            'parentNote' => ['required', 'string', 'max:1000'],
+        ], [], ['parentNote' => 'parent note']);
+
+        try {
+            $this->incident = $review->review($this->incident, $this->parentNote, auth()->user());
+        } catch (InvalidValueException $exception) {
+            $this->addError('parentNote', $exception->getMessage());
+
+            return;
+        }
+
+        $this->parentNoteFeedback = 'The reviewed note was sent to the parents.';
     }
 
     /**
@@ -175,12 +225,14 @@ class ShowIncident extends Component
             'reportedBy:id,name',
             'assignedTo:id,name',
             'notes.writtenBy:id,name',
+            'parentNoteReviewedBy:id,name',
         ]);
 
         $canUpdate = auth()->user()->can('update', $this->incident);
 
         return view('livewire.show-incident', [
             'canUpdate' => $canUpdate,
+            'canShareParentNote' => $this->incident->category->canShareParentNote() && !$this->incident->is_restricted,
             'nextStatuses' => $this->incident->status->allowedNext(),
             'staff' => $canUpdate ? $this->schoolWorkers() : collect(),
             'notes' => $this->incident->notes

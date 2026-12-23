@@ -61,6 +61,9 @@
                                     <div class="flex flex-wrap gap-2">
                                         <april:button type="button" size="sm" wire:click="checkIn({{ $row['student']->id }})">Check in</april:button>
                                         <april:button type="button" size="sm" variant="secondary" wire:click="checkOut({{ $row['student']->id }})">Check out</april:button>
+                                        @if ($day === null || $day->status === \App\Enums\AttendanceDayStatus::NotRecorded)
+                                            <april:button type="button" size="sm" variant="outline" wire:click="markAbsent({{ $row['student']->id }})">Absent</april:button>
+                                        @endif
                                     </div>
                                 @endcan
                             </td>

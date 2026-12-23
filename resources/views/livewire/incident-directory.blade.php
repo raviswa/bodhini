@@ -1,6 +1,6 @@
 <div class="space-y-6">
     <april:card>
-        <slot:title>Behaviour records and safeguarding concerns</slot:title>
+        <slot:title>Behaviour, injury, and safeguarding cases</slot:title>
         <slot:description>
             {{ $openCount }} {{ Str::plural('case', $openCount) }} still {{ $openCount === 1 ? 'needs' : 'need' }} work.
             A safeguarding case is readable only by the people who handle it, so this list may be shorter than the school's.

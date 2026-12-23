@@ -6,6 +6,7 @@ use App\Enums\StudentFeeLedgerEntryType;
 use App\Traits\InSchool;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use RuntimeException;
@@ -95,6 +96,14 @@ class StudentFeeLedgerEntry extends Model
     public function participation(): BelongsTo
     {
         return $this->belongsTo(ProgramParticipation::class, 'program_participation_id');
+    }
+
+    /**
+     * @return HasMany<StudentFeeLedgerEntry, $this>
+     */
+    public function reversals(): HasMany
+    {
+        return $this->hasMany(self::class, 'reversal_of_id');
     }
 
     /**

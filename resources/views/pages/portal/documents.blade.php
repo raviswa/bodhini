@@ -10,7 +10,13 @@
 @section('content')
     <div class="space-y-6">
         <div>
-            <p class="text-sm text-muted-foreground">Published documents for {{ $studentRecord->user?->name ?? $studentRecord->admission_number }} at {{ $studentRecord->school->name }}.</p>
+            <p class="text-sm text-muted-foreground">
+                @if (auth()->user()?->namesPortalChild($studentRecord))
+                    Published documents for {{ $studentRecord->user?->name ?? $studentRecord->admission_number }} at {{ $studentRecord->school->name }}.
+                @else
+                    Published documents at {{ $studentRecord->school->name }}.
+                @endif
+            </p>
         </div>
 
         <april:card>

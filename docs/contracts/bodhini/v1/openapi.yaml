@@ -591,6 +591,139 @@ paths:
                 $ref: '#/components/schemas/ReceiptList'
         '401':
           $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/leave:
+    get:
+      tags: [Lookup]
+      operationId: lookupLeave
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: Guardian leave requests and whether staff accepted or declined them. Requires step-up.
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [Lookup]
+      operationId: submitLeave
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '201':
+          description: Pending guardian leave request.
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/injury-notes:
+    get:
+      tags: [Lookup]
+      operationId: lookupInjuryNotes
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: Staff-reviewed parent notes on injury cases. Safeguarding cases are never included. Requires step-up.
+        '401':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}/family-requests:
+    get:
+      tags: [Lookup]
+      operationId: lookupFamilyRequests
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '200':
+          description: Family requests and the school's answers. Requires step-up.
+        '401':
+          $ref: '#/components/responses/Error'
+    post:
+      tags: [Lookup]
+      operationId: submitFamilyRequest
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      responses:
+        '201':
+          description: Family request sent to the school.
+        '401':
+          $ref: '#/components/responses/Error'
   /v1/autom8/verification:
     post:
       tags: [Lookup]
@@ -840,6 +973,9 @@ components:
             - attendance_checked_in
             - attendance_checked_out
             - announcement_broadcast
+            - leave_decision
+            - injury_parent_note
+            - family_request_answered
             - tour_confirmation
             - test_message
         template_slug:
@@ -1098,6 +1234,24 @@ components:
                 type: array
                 items:
                   $ref: '#/components/schemas/ProgrammeType'
+              menu_capabilities:
+                type: array
+                items:
+                  type: string
+                  enum:
+                    - fees_and_receipts
+                    - report_absence
+                    - leave_requests
+                    - injury_notes
+                    - family_requests
+                    - faq
+                    - talk_to_school
+                    - tour_booking
+                    - announcements
+                    - edit_child_details
+                    - update_health
+                    - manage_pickups
+                    - refer_friend
     AttendanceSummary:
       type: object
       required: [child_id, date, status]
@@ -1110,6 +1264,14 @@ components:
         status:
           type: string
           enum: [present, absent, leave, unmarked]
+        checked_in_at:
+          type: string
+          format: date-time
+          nullable: true
+        checked_out_at:
+          type: string
+          format: date-time
+          nullable: true
     FeeBalance:
       type: object
       required: [child_id, currency, balance]
@@ -1125,6 +1287,26 @@ components:
         as_of:
           type: string
           format: date-time
+        extended_hours_charges:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              date:
+                type: string
+                format: date
+                nullable: true
+              amount:
+                type: string
+              amount_paise:
+                type: integer
+              description:
+                type: string
+              minutes_billed:
+                type: integer
+                nullable: true
     ReceiptList:
       type: object
       required: [child_id, receipts]
@@ -1227,6 +1409,9 @@ components:
             - attendance_checked_in
             - attendance_checked_out
             - announcement
+            - leave_decision
+            - injury_parent_note
+            - family_request_answered
             - tour_confirmation
             - test_message
         language:

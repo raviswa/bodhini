@@ -33,6 +33,7 @@ class RecordAttendance
     public function __construct(
         private SchoolCalendar $calendar,
         private CourseOfferingRoster $roster,
+        private QueueAttendanceWhatsapp $whatsapp,
     ) {}
 
     /**
@@ -119,6 +120,28 @@ class RecordAttendance
                     'reason' => $reason,
                     'changed_by' => $actor === null ? auth()->id() : $actor->id,
                 ]);
+            }
+
+            if (
+                $status === AttendanceStatus::Absent
+                && $previous !== AttendanceStatus::Absent
+                && $record->register_key === 'daily'
+                && $source !== 'guardian_leave'
+            ) {
+                DB::afterCommit(function () use ($enrollment, $record): void {
+                    $school = $enrollment->school;
+
+                    if ($school === null) {
+                        return;
+                    }
+
+                    $this->whatsapp->absent(
+                        $enrollment,
+                        $school,
+                        $record->attended_on->toDateString(),
+                        $record->attended_on->format('j M Y'),
+                    );
+                });
             }
 
             return $record;

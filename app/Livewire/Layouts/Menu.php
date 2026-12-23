@@ -68,7 +68,7 @@ class Menu extends Component
                 'route' => 'dashboard',
             ],
             ...($portalEnrollment === null ? [] : [
-                ['header' => $readsSeveralEnrollments && $portalEnrollment->user !== null && !$portalEnrollment->user->is($user) ? $portalEnrollment->user->name : 'My school'],
+                ['header' => $this->portalHeader($user, $portalEnrollment, $readsSeveralEnrollments)],
                 ...$this->portalAreaItems($portalEnrollment),
                 ...(!$readsSeveralEnrollments ? [] : [[
                     'type' => 'menu-item',
@@ -575,6 +575,23 @@ class Menu extends Component
         }
 
         return $items;
+    }
+
+    /**
+     * Name the family section of the sidebar.
+     *
+     * A guardian with several children sees the chosen child's name. Staff
+     * who are also guardians keep the family pages, but the staff sidebar
+     * does not put a child's name in the navigation.
+     */
+    private function portalHeader(User $user, StudentRecord $portalEnrollment, bool $readsSeveralEnrollments): string
+    {
+        $namesTheChild = $readsSeveralEnrollments
+            && $portalEnrollment->user !== null
+            && !$portalEnrollment->user->is($user)
+            && $user->namesPortalChild($portalEnrollment);
+
+        return $namesTheChild ? (string) $portalEnrollment->user->name : 'My school';
     }
 
     /**

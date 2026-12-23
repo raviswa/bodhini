@@ -27,6 +27,10 @@
             <april:button-link href="{{ route('schools.setup', [$school, 'details']) }}" :variant="$setupChecklist['required_remaining'] > 0 ? 'default' : 'outline'" class="h-11">Continue guided setup</april:button-link>
         </div>
 
+        <section aria-label="App appearance" class="rounded-xl border p-6">
+            <livewire:school-appearance />
+        </section>
+
         <x-school-setup-checklist :checklist="$setupChecklist" />
 
         @can('manage platform')

@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @class(['dark' => school_appearance()->value === 'dark']) data-school-theme="{{ school_appearance()->value }}" style="color-scheme: {{ school_appearance()->value }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $schoolName }} · ID card</title>
+    <x-partials.theme-script />
     <style>
         body {
             margin: 0;
@@ -32,6 +33,13 @@
         .muted {
             color: #64748B;
             font-size: 0.95rem;
+        }
+        html.dark body {
+            background: linear-gradient(160deg, #1c1917 0%, #09090b 45%, #042f2e 100%);
+            color: #f4f4f5;
+        }
+        html.dark .muted {
+            color: #a1a1aa;
         }
     </style>
 </head>

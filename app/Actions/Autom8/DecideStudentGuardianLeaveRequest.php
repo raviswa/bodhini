@@ -22,6 +22,7 @@ class DecideStudentGuardianLeaveRequest
     public function __construct(
         private RecordAuditEvent $auditor,
         private ApplyConfirmedGuardianLeaveToRegister $applyRegister,
+        private QueueGuardianWhatsapp $whatsapp,
     ) {}
 
     public function confirm(StudentGuardianLeaveRequest $request, ?User $actor = null): StudentGuardianLeaveRequest
@@ -61,7 +62,35 @@ class DecideStudentGuardianLeaveRequest
                 $this->applyRegister->apply($locked, $actor);
             }
 
-            return $locked->refresh();
+            $decided = $locked->refresh();
+
+            DB::afterCommit(function () use ($decided): void {
+                $this->notifyGuardians($decided);
+            });
+
+            return $decided;
         });
+    }
+
+    private function notifyGuardians(StudentGuardianLeaveRequest $leave): void
+    {
+        $leave->loadMissing('studentRecord.user');
+        $enrollment = $leave->studentRecord;
+
+        if ($enrollment === null) {
+            return;
+        }
+
+        $decision = $leave->status === StudentGuardianLeaveStatus::Confirmed ? 'accepted' : 'declined';
+
+        $this->whatsapp->queue(
+            $enrollment,
+            'leave_decision',
+            [
+                'leave_date' => $leave->rangeLabel(),
+                'decision' => $decision,
+            ],
+            'leave_decision:'.$leave->id.':'.$leave->status->value,
+        );
     }
 }

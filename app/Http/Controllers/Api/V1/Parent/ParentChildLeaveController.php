@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Api\V1\Parent;
 use App\Actions\ParentApi\RecordParentLeaveRequest;
 use App\Exceptions\InvalidValueException;
 use App\Http\Controllers\Controller;
-use App\Models\StudentGuardianLeaveRequest;
 use App\Models\StudentRecord;
 use App\Services\ParentApi\GuardianChildAccess;
+use App\Services\ParentApi\ParentMenuLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,24 +18,13 @@ class ParentChildLeaveController extends Controller
         Request $request,
         StudentRecord $studentRecord,
         GuardianChildAccess $access,
+        ParentMenuLookup $menu,
     ): JsonResponse {
         abort_unless($access->guardianCanViewEnrollment($request->user(), $studentRecord), 404);
 
-        $leaves = StudentGuardianLeaveRequest::query()
-            ->where('student_record_id', $studentRecord->id)
-            ->orderByDesc('leave_date')
-            ->limit(50)
-            ->get();
-
         return response()->json([
             'enrollment_id' => $studentRecord->id,
-            'data' => $leaves->map(fn (StudentGuardianLeaveRequest $leave): array => [
-                'id' => $leave->id,
-                'leave_date' => $leave->leave_date->toDateString(),
-                'leave_until' => $leave->leave_until->toDateString(),
-                'note' => $leave->note,
-                'status' => $leave->status->value,
-            ]),
+            'data' => $menu->leaveRequests($studentRecord),
         ]);
     }
 

@@ -1,12 +1,12 @@
 {{-- Use plain markup and CSS so error pages do not depend on Livewire or database access. --}}
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => school_appearance(false)->value === 'dark']) data-school-theme="{{ school_appearance(false)->value }}" style="color-scheme: {{ school_appearance(false)->value }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="robots" content="noindex">
         <title>@yield('title') · {{ config('app.name', 'Bodhini') }}</title>
-        <x-partials.theme-script />
+        <x-partials.theme-script :lookup="false" />
         @vite('resources/css/app.css')
     </head>
     <body class="min-h-screen bg-background text-foreground antialiased">

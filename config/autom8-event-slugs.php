@@ -37,6 +37,18 @@ return [
         'category_intent' => 'utility',
         'variables' => ['guardian_name', 'headline', 'body'],
     ],
+    'leave_decision' => [
+        'category_intent' => 'utility',
+        'variables' => ['guardian_name', 'child_first_name', 'campus_name', 'leave_date', 'decision'],
+    ],
+    'injury_parent_note' => [
+        'category_intent' => 'utility',
+        'variables' => ['guardian_name', 'child_first_name', 'campus_name', 'date', 'parent_note'],
+    ],
+    'family_request_answered' => [
+        'category_intent' => 'utility',
+        'variables' => ['guardian_name', 'child_first_name', 'campus_name', 'subject', 'response'],
+    ],
     'tour_confirmation' => [
         'category_intent' => 'utility',
         'variables' => ['guardian_name', 'campus_name', 'tour_at'],

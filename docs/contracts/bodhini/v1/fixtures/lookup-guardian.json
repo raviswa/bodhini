@@ -21,6 +21,9 @@
         "menu_capabilities": [
           "fees_and_receipts",
           "report_absence",
+          "leave_requests",
+          "injury_notes",
+          "family_requests",
           "faq",
           "talk_to_school",
           "tour_booking",

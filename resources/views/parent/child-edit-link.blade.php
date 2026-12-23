@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" @class(['dark' => school_appearance()->value === 'dark']) data-school-theme="{{ school_appearance()->value }}" style="color-scheme: {{ school_appearance()->value }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Update child details</title>
+    <x-partials.theme-script />
     <style>
         body { font-family: system-ui, sans-serif; margin: 0; background: #f6f7f9; color: #111; }
         main { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
@@ -16,6 +17,13 @@
         .ok { background: #ecfdf5; color: #065f46; padding: 0.75rem; border-radius: 0.5rem; margin-bottom: 1rem; }
         .err { background: #fef2f2; color: #991b1b; padding: 0.75rem; border-radius: 0.5rem; margin-bottom: 1rem; }
         .hint { font-size: 0.8rem; color: #6b7280; margin-top: -0.4rem; margin-bottom: 0.75rem; }
+        html.dark body { background: #09090b; color: #fafafa; }
+        html.dark p.lead, html.dark .hint { color: #a1a1aa; }
+        html.dark .card { background: #18181b; border-color: #3f3f46; }
+        html.dark input, html.dark textarea, html.dark select { background: #09090b; color: #fafafa; border-color: #3f3f46; }
+        html.dark button { background: #fafafa; color: #18181b; }
+        html.dark .ok { background: #064e3b; color: #d1fae5; }
+        html.dark .err { background: #7f1d1d; color: #fee2e2; }
     </style>
 </head>
 <body>

@@ -46,7 +46,7 @@ class Autom8ChildAttendanceLookupController extends Controller
         return response()->json([
             'child_id' => $childId,
             'date' => $date,
-            'status' => $attendance->status($enrollment, $date),
+            ...$attendance->summary($enrollment, $date),
         ]);
     }
 }

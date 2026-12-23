@@ -142,7 +142,11 @@ class TenantWhatsappChannel extends Model
     {
         $workflows = $this->enabled_workflows ?? [];
 
-        return (bool) ($workflows[$slug] ?? false);
+        if (array_key_exists($slug, $workflows)) {
+            return (bool) $workflows[$slug];
+        }
+
+        return in_array($slug, config('autom8.default_workflow_slugs', []), true);
     }
 
     /**

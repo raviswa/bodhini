@@ -2,6 +2,7 @@
 
 namespace App\Actions\Portal;
 
+use App\Actions\Autom8\QueueGuardianWhatsapp;
 use App\Enums\PortalArea;
 use App\Enums\PortalRequestStatus;
 use App\Enums\PortalRequestType;
@@ -20,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 class SubmitPortalRequest
 {
-    public function __construct(private PortalAccess $access) {}
+    public function __construct(
+        private PortalAccess $access,
+        private QueueGuardianWhatsapp $whatsapp,
+    ) {}
 
     /**
      * Send a request about one student.
@@ -154,7 +158,56 @@ class SubmitPortalRequest
 
             $request->save();
 
+            if (in_array($status, [PortalRequestStatus::Answered, PortalRequestStatus::Declined], true)) {
+                DB::afterCommit(function () use ($request): void {
+                    $this->notifyFamily($request);
+                });
+            }
+
             return $request;
         });
+    }
+
+    private function notifyFamily(PortalRequest $request): void
+    {
+        $request->loadMissing(['studentRecord.user', 'requestedBy']);
+        $enrollment = $request->studentRecord;
+
+        if ($enrollment === null) {
+            return;
+        }
+
+        $guardians = $this->whatsapp->guardians($enrollment);
+        $requester = $request->requestedBy;
+
+        if ($requester !== null) {
+            $asked = array_values(array_filter(
+                $guardians,
+                fn (User $guardian): bool => $guardian->is($requester),
+            ));
+
+            if ($asked !== []) {
+                $guardians = $asked;
+            }
+        }
+
+        $response = trim((string) $request->response);
+
+        if ($response === '') {
+            $response = $request->status === PortalRequestStatus::Declined
+                ? 'The school declined this request.'
+                : 'The school answered this request.';
+        }
+
+        $this->whatsapp->queue(
+            $enrollment,
+            'family_request_answered',
+            [
+                'subject' => (string) $request->subject,
+                'response' => $response,
+            ],
+            'family_request_answered:'.$request->id.':'.$request->status->value,
+            $guardians,
+        );
     }
 }

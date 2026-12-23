@@ -1,7 +1,9 @@
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-10">
     @php
         $controlClasses = 'h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-        $learner = $studentRecord->user?->name ?? 'your child';
+        $learner = auth()->user()?->namesPortalChild($studentRecord)
+            ? ($studentRecord->user?->name ?? 'your child')
+            : 'this enrolment';
     @endphp
 
     <section aria-labelledby="ask-heading" class="flex flex-col gap-4">

@@ -1,20 +1,23 @@
 import { Livewire } from "../../vendor/livewire/livewire/dist/livewire.esm";
 import "../../vendor/yungifez/april-ui/dist/april.js";
 
-const themeStorageKey = "theme";
-const systemThemeQuery = window.matchMedia("(prefers-color-scheme: dark)");
+function schoolTheme() {
+    const theme = document.documentElement.dataset.schoolTheme;
+
+    return theme === "light" || theme === "dark" ? theme : "dark";
+}
 
 function setTheme(theme) {
-    const selectedTheme = ["light", "dark", "system"].includes(theme) ? theme : "system";
-    const isDark = selectedTheme === "dark" || (selectedTheme === "system" && systemThemeQuery.matches);
+    const selectedTheme = theme === "light" || theme === "dark" ? theme : schoolTheme();
+    const isDark = selectedTheme === "dark";
 
+    document.documentElement.dataset.schoolTheme = selectedTheme;
     document.documentElement.classList.toggle("dark", isDark);
     document.documentElement.style.colorScheme = isDark ? "dark" : "light";
-    window.localStorage.setItem(themeStorageKey, selectedTheme);
 }
 
 window.setTheme = setTheme;
-setTheme(window.localStorage.getItem(themeStorageKey) ?? "system");
+setTheme(schoolTheme());
 
 window.profilePhotoCropper = function profilePhotoCropper(config) {
     const maxZoom = 4;
@@ -583,8 +586,16 @@ window.locationFields = function locationFields(configuration) {
 };
 
 document.addEventListener("livewire:navigated", () => {
-    setTheme(window.localStorage.getItem(themeStorageKey) ?? "system");
+    setTheme(schoolTheme());
 });
+
+function applySavedSchoolAppearance(event) {
+    const detail = Array.isArray(event.detail) ? event.detail[0] : event.detail;
+    setTheme(detail?.appearance);
+}
+
+window.addEventListener("school-appearance-saved", applySavedSchoolAppearance);
+document.addEventListener("school-appearance-saved", applySavedSchoolAppearance);
 
 document.addEventListener("submit", (event) => {
     const form = event.target;
@@ -675,10 +686,5 @@ document.addEventListener("livewire:init", () => {
     });
 });
 
-systemThemeQuery.addEventListener("change", () => {
-    if (window.localStorage.getItem(themeStorageKey) === "system") {
-        setTheme("system");
-    }
-});
 
 Livewire.start();

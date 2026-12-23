@@ -150,6 +150,40 @@
         @endif
     </section>
 
+    @if ($canShareParentNote)
+        <section aria-labelledby="parent-note-heading" class="flex flex-col gap-3">
+            <h2 id="parent-note-heading" class="text-base font-semibold">Note for parents</h2>
+            <p class="text-sm text-muted-foreground">Only this reviewed note is shared with the injured child's parents. Case notes stay with staff.</p>
+
+            @if ($incident->parent_note_reviewed_at)
+                <p class="text-sm text-muted-foreground">
+                    Reviewed by {{ $incident->parentNoteReviewedBy?->name ?? 'staff' }}
+                    on {{ school_time($incident->parent_note_reviewed_at)?->format('j M Y H:i') }}
+                </p>
+                <p class="whitespace-pre-line rounded-md border border-input px-3 py-2 text-sm">{{ $incident->parent_note }}</p>
+            @elseif ($canUpdate)
+                <form wire:submit="sendParentNote" class="flex flex-col gap-3" aria-label="Note for parents">
+                    <label for="parent-note" class="sr-only">Note for parents</label>
+                    <textarea id="parent-note" wire:model="parentNote" rows="3" maxlength="1000" placeholder="What the parents should know about this injury"
+                        class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" {{ field_error_bindings('parentNote') }}></textarea>
+                    <x-field-error name="parentNote" />
+                    @if ($parentNoteFeedback !== '')
+                        <p class="text-sm text-muted-foreground" role="status">{{ $parentNoteFeedback }}</p>
+                    @endif
+                    <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
+                        <april:button type="button" variant="outline" class="h-11 w-full sm:w-auto" wire:click="saveParentNote" wire:loading.attr="disabled">Save draft</april:button>
+                        <april:button type="submit" class="h-11 w-full sm:w-auto" wire:loading.attr="disabled" wire:confirm="Send this reviewed note to the parents on WhatsApp?">Review and send to parents</april:button>
+                    </div>
+                </form>
+            @elseif (filled($incident->parent_note))
+                <p class="whitespace-pre-line text-sm">{{ $incident->parent_note }}</p>
+                <p class="text-sm text-muted-foreground">Draft. Parents have not been told.</p>
+            @else
+                <p class="text-sm text-muted-foreground">No note for parents yet.</p>
+            @endif
+        </section>
+    @endif
+
     <section aria-labelledby="notes-heading" class="flex flex-col gap-3">
         <h2 id="notes-heading" class="text-base font-semibold">Notes</h2>
         @if ($notes->isEmpty())

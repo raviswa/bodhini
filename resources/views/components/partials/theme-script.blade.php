@@ -1,19 +1,15 @@
-{{-- Apply the theme before paint to prevent a light flash in dark mode.
-    Keep the storage key and theme rules aligned with setTheme() in resources/js/app.js. --}}
+{{-- Apply the school's theme before paint to prevent a flash of the other theme.
+    Keep the theme rules aligned with setTheme() in resources/js/app.js. --}}
+@props(['lookup' => true])
+@php
+    $schoolAppearance = school_appearance((bool) $lookup)->value;
+@endphp
 <script>
     (function () {
-        var stored = null;
+        var theme = @json($schoolAppearance);
+        var isDark = theme !== 'light';
 
-        try {
-            stored = window.localStorage.getItem('theme');
-        } catch (error) {
-            stored = null;
-        }
-
-        var theme = ['light', 'dark', 'system'].indexOf(stored) !== -1 ? stored : 'system';
-        var isDark = theme === 'dark'
-            || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-
+        document.documentElement.dataset.schoolTheme = isDark ? 'dark' : 'light';
         document.documentElement.classList.toggle('dark', isDark);
         document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     })();

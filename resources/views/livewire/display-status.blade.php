@@ -36,8 +36,8 @@
                 x-show="true"
                 x-transition
                 role="alert"
-                class="pointer-events-auto relative flex w-full gap-x-3 rounded-lg border border-slate-700 bg-slate-950 p-4 text-white shadow-lg"
-                :class="notification.type === 'danger' ? 'border-red-400/70' : 'border-slate-700'"
+                class="pointer-events-auto relative flex w-full gap-x-3 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg"
+                :class="notification.type === 'danger' ? 'border-red-400/70' : 'border-border'"
             >
                 <div class="flex items-start pt-0.5">
                     <span class="flex size-4 items-center justify-center rounded-full border text-xs font-bold" x-text="notification.type === 'danger' ? '!' : '✓'"></span>

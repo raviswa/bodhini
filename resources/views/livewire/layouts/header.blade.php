@@ -32,33 +32,6 @@
             <p class="sr-only">Full screen mode</p>
         </april:button>
 
-        <april:dropdown-menu>
-            <slot:trigger>
-                <april:button aria-label="open theme selection" class="size-11 select-none justify-center" size="icon" variant="ghost"
-                    type="button">
-                    <x-lucide-sun class="h-4 w-4 dark:hidden" />
-                    <x-lucide-moon class="hidden h-4 w-4 dark:block" />
-                </april:button>
-            </slot:trigger>
-            <slot:content class="w-40">
-                <april:dropdown-menu-item aria-label="Select light theme" size="sm" type="button"
-                    class="w-full justify-start focus-visible:outline-hidden" x-on:click="setTheme('light')">
-                    <x-lucide-sun class="mr-2 h-4 w-4" />
-                    <p class="text-sm">Light</p>
-                </april:dropdown-menu-item>
-                <april:dropdown-menu-item aria-label="Select dark theme" size="sm" type="button"
-                    class="w-full justify-start focus-visible:outline-hidden" x-on:click="setTheme('dark')">
-                    <x-lucide-moon class="mr-2 h-4 w-4" />
-                    <p class="text-sm">Dark</p>
-                </april:dropdown-menu-item>
-                <april:dropdown-menu-item aria-label="Set theme based on system preference" size="sm" type="button"
-                    class="w-full justify-start focus-visible:outline-hidden" x-on:click="setTheme('system')">
-                    <x-lucide-monitor class="mr-2 h-4 w-4" />
-                    <p class="text-sm">System</p>
-                </april:dropdown-menu-item>
-            </slot:content>
-        </april:dropdown-menu>
-
         <april:dropdown-menu x-teleport="body">
             <slot:trigger>
                 <april:button variant="ghost" size="none" class="ml-1 flex h-11 select-none items-center gap-2 rounded-md px-2">

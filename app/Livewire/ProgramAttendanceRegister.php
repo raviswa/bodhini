@@ -64,6 +64,11 @@ class ProgramAttendanceRegister extends Component
         $this->mark($studentRecordId, AttendanceEventType::CheckOut, $record);
     }
 
+    public function markAbsent(int $studentRecordId, RecordProgramAttendance $record): void
+    {
+        $this->mark($studentRecordId, AttendanceEventType::MarkAbsent, $record);
+    }
+
     public function render(): View
     {
         $program = $this->selectedProgram();
@@ -180,6 +185,23 @@ class ProgramAttendanceRegister extends Component
 
         $student = StudentRecord::query()->inSchool()->findOrFail($studentRecordId);
         $at = Carbon::parse($this->attendedOn)->setTimeFrom(now());
+
+        if ($type === AttendanceEventType::MarkAbsent) {
+            $arrived = AttendanceDay::query()
+                ->inSchool()
+                ->where('subject_type', 'student_record')
+                ->where('subject_id', $student->id)
+                ->where('program_id', $program->id)
+                ->whereDate('attended_on', $at->toDateString())
+                ->whereNotNull('first_in_at')
+                ->exists();
+
+            if ($arrived) {
+                $this->feedback = 'This child has already checked in today.';
+
+                return;
+            }
+        }
 
         $types = $this->family === 'core'
             ? ProgramType::dayProgrammeAttendanceTypes()

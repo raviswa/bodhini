@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SchoolAppearance;
 use App\Enums\SchoolMembershipStatus;
 use Database\Factories\SchoolFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -36,7 +37,7 @@ class School extends Model
 
     protected $fillable = [
         'organization_id', 'operating_entity_id', 'billing_group_id', 'name', 'address', 'country', 'state', 'city',
-        'postal_code', 'timezone', 'code', 'initials', 'phone', 'email', 'logo_path', 'setup_details_completed_at',
+        'postal_code', 'timezone', 'code', 'initials', 'phone', 'email', 'logo_path', 'appearance', 'setup_details_completed_at',
     ];
 
     /**
@@ -44,6 +45,7 @@ class School extends Model
      */
     protected $casts = [
         'setup_details_completed_at' => 'datetime',
+        'appearance' => SchoolAppearance::class,
     ];
 
     protected static function booted(): void
@@ -51,6 +53,20 @@ class School extends Model
         static::creating(static function (School $school): void {
             $school->public_id ??= (string) Str::ulid();
         });
+    }
+
+    /**
+     * The appearance this campus chose for the app.
+     */
+    public function chosenAppearance(): SchoolAppearance
+    {
+        $appearance = $this->getAttribute('appearance');
+
+        if ($appearance instanceof SchoolAppearance) {
+            return $appearance;
+        }
+
+        return SchoolAppearance::tryFrom((string) $appearance) ?? SchoolAppearance::default();
     }
 
     /**

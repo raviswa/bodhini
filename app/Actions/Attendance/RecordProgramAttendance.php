@@ -18,6 +18,7 @@ use App\Services\Attendance\AttendanceEngine;
 use App\Services\Attendance\LegacyProgramAttendanceMirror;
 use App\Services\Attendance\ProgrammeAttendanceResolver;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -31,6 +32,7 @@ class RecordProgramAttendance
         private RecordAuditEvent $recordAuditEvent,
         private LegacyProgramAttendanceMirror $legacyMirror,
         private ConsumeSessionPackSession $consumeSessionPack,
+        private QueueAttendanceWhatsapp $whatsapp,
     ) {}
 
     /**
@@ -109,6 +111,13 @@ class RecordProgramAttendance
         );
 
         $this->legacyMirror->sync($result['day']);
+
+        if ($result['event']->wasRecentlyCreated) {
+            $event = $result['event'];
+            DB::afterCommit(function () use ($event): void {
+                $this->whatsapp->forProgrammeEvent($event);
+            });
+        }
 
         if ($eventType === AttendanceEventType::CheckIn) {
             $participation = $resolved['participation'];

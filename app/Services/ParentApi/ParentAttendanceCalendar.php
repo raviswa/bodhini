@@ -67,11 +67,17 @@ class ParentAttendanceCalendar
             $leave = $this->leaveForDay($leaves, $on);
             $status = $this->statusForDay($daily->get($on), $programmeDays->get($on), $leave);
 
+            $programme = $programmeDays->get($on);
+            $checkedIn = $programme?->pluck('first_in_at')->filter()->sort()->first();
+            $checkedOut = $programme?->pluck('last_out_at')->filter()->sort()->last();
+
             $days[] = [
                 'date' => $on,
                 'status' => $status,
                 'leave_status' => $leave?->status->value,
                 'leave_note' => $leave?->note,
+                'checked_in_at' => $checkedIn?->toIso8601String(),
+                'checked_out_at' => $checkedOut?->toIso8601String(),
             ];
 
             $cursor->addDay();
@@ -87,6 +93,11 @@ class ParentAttendanceCalendar
                 'leave_until' => $leave->leave_until->toDateString(),
                 'note' => $leave->note,
                 'status' => $leave->status->value,
+                'decision' => match ($leave->status) {
+                    StudentGuardianLeaveStatus::Confirmed => 'accepted',
+                    StudentGuardianLeaveStatus::Rejected => 'declined',
+                    default => 'pending',
+                },
             ])->values()->all(),
         ];
     }

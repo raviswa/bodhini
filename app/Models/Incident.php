@@ -31,6 +31,9 @@ class Incident extends Model
         'is_restricted',
         'summary',
         'description',
+        'parent_note',
+        'parent_note_reviewed_at',
+        'parent_note_reviewed_by',
         'location',
         'occurred_at',
         'academic_year_id',
@@ -58,6 +61,7 @@ class Incident extends Model
         'status' => IncidentStatus::class,
         'is_restricted' => 'boolean',
         'occurred_at' => 'datetime',
+        'parent_note_reviewed_at' => 'datetime',
     ];
 
     /**
@@ -155,6 +159,27 @@ class Incident extends Model
     public function reportedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reported_by');
+    }
+
+    /**
+     * Get the staff member who reviewed the note for parents.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function parentNoteReviewedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'parent_note_reviewed_by');
+    }
+
+    /**
+     * Check if parents may be told about this case.
+     */
+    public function parentNoteIsShared(): bool
+    {
+        return $this->category->canShareParentNote()
+            && !$this->is_restricted
+            && $this->parent_note_reviewed_at !== null
+            && trim((string) $this->parent_note) !== '';
     }
 
     /**

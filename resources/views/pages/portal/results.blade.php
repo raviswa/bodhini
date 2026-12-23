@@ -10,7 +10,11 @@
 @section('content')
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-5">
         <p class="text-sm text-muted-foreground">
-            The approved result of each course of {{ $studentRecord->user?->name }} · {{ $studentRecord->school?->name }}.
+            @if (auth()->user()?->namesPortalChild($studentRecord))
+                The approved result of each course of {{ $studentRecord->user?->name }} · {{ $studentRecord->school?->name }}.
+            @else
+                The approved result of each course · {{ $studentRecord->school?->name }}.
+            @endif
             A mark the school is still checking is not shown.
         </p>
 

@@ -14,6 +14,7 @@ use App\Services\Autom8\Autom8LookupChildResolver;
 use App\Services\Autom8\Autom8LookupVerification;
 use App\Services\Autom8\RecordParentLookupAudit;
 use App\Services\Finance\StudentFeeBalance;
+use App\Services\ParentApi\ParentMenuLookup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -27,6 +28,7 @@ class Autom8ChildFeesLookupController extends Controller
         Autom8LookupChildResolver $children,
         Autom8LookupVerification $verification,
         StudentFeeBalance $balances,
+        ParentMenuLookup $menu,
         RecordParentLookupAudit $audit,
         CreateFeePaymentOrder $createOrder,
         IssueFeePaymentQr $issueQr,
@@ -57,6 +59,7 @@ class Autom8ChildFeesLookupController extends Controller
             'balance' => (string) round($owedPaise / 100, 2),
             'as_of' => now()->toIso8601String(),
             'payment_methods' => [],
+            'extended_hours_charges' => $menu->extendedHoursCharges($enrollment),
         ];
 
         if ($owedPaise <= 0) {

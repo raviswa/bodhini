@@ -29,10 +29,17 @@
                     <div class="flex flex-col gap-3 p-6">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                                <p class="font-medium">{{ $enrollment->user?->name }}</p>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ $enrollment->admission_number }} &middot; {{ $enrollment->status->label() }}
-                                </p>
+                                @if (auth()->user()?->namesPortalChild($enrollment))
+                                    <p class="font-medium">{{ $enrollment->user?->name }}</p>
+                                    <p class="text-sm text-muted-foreground">
+                                        {{ $enrollment->admission_number }} &middot; {{ $enrollment->status->label() }}
+                                    </p>
+                                @else
+                                    <p class="font-medium">{{ $enrollment->admission_number ?: 'Enrolment' }}</p>
+                                    <p class="text-sm text-muted-foreground">
+                                        {{ $enrollment->status->label() }}
+                                    </p>
+                                @endif
                             </div>
                             <april:badge variant="secondary">{{ $campusName }}</april:badge>
                         </div>

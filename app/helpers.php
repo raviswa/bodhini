@@ -3,6 +3,7 @@
 use App\Enums\Feature;
 use App\Enums\InstructionalModel;
 use App\Enums\RosterMode;
+use App\Enums\SchoolAppearance;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\Organization;
@@ -39,6 +40,16 @@ if (!function_exists('current_school')) {
     function current_school(): ?School
     {
         return school_context()->school();
+    }
+}
+
+if (!function_exists('school_appearance')) {
+    /**
+     * Get the light or dark appearance chosen for this request's school.
+     */
+    function school_appearance(bool $queryDatabase = true): SchoolAppearance
+    {
+        return SchoolAppearance::current($queryDatabase);
     }
 }
 

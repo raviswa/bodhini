@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => school_appearance()->value === 'dark']) data-school-theme="{{ school_appearance()->value }}" style="color-scheme: {{ school_appearance()->value }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="{{ school_appearance()->value === 'dark' ? '#0f172a' : '#f8fafc' }}">
     <link rel="manifest" href="{{ asset('parent-manifest.webmanifest') }}">
     <title>Family — {{ config('app.name') }}</title>
+    <x-partials.theme-script />
     @vite(['resources/css/parent-pwa.css', 'resources/js/parent-pwa.js'])
 </head>
 <body class="parent-pwa">

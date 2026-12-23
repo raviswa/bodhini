@@ -10,7 +10,9 @@
 @section('content')
     <div class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold tracking-tight text-foreground md:text-3xl">{{ $studentRecord->user?->name }}</h2>
+            <h2 class="text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+                {{ auth()->user()?->namesPortalChild($studentRecord) ? $studentRecord->user?->name : ($studentRecord->admission_number ?: 'Account statement') }}
+            </h2>
             <p class="mt-1 text-sm text-muted-foreground">{{ $studentRecord->school?->name }} · Read-only account statement</p>
         </div>
 

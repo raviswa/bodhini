@@ -18,6 +18,7 @@ use App\Enums\ResultApprovalStatus;
 use App\Enums\Role;
 use App\Enums\TimetableStatus;
 use App\Exceptions\InvalidValueException;
+use App\Livewire\Layouts\Menu;
 use App\Models\AttendanceRecord;
 use App\Models\CourseOffering;
 use App\Models\Notice;
@@ -37,6 +38,7 @@ use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -525,6 +527,78 @@ class PortalTest extends TestCase
             ->assertOk()
             ->assertDontSee('My school')
             ->assertDontSee('portal/enrollments/', false);
+    }
+
+    public function test_staff_who_are_also_guardians_do_not_see_a_childs_name_in_the_sidebar(): void
+    {
+        features()->enable(Feature::Portal);
+        $first = $this->enrollment();
+        $second = $this->enrollment();
+        $staff = $this->guardianOf($first);
+        $staff->parentRecord->students()->syncWithoutDetaching($second->user);
+        school_context()->set($this->workingSchool(), remember: false);
+        $staff->assignRole(Role::Admin);
+        $staff->assignRole(Role::Parent);
+
+        $childNames = User::query()
+            ->whereIn('id', [$first->user_id, $second->user_id])
+            ->pluck('name')
+            ->all();
+
+        $this->actingAs($staff->fresh());
+
+        /** @var list<array<string, mixed>> $menu */
+        $menu = Livewire::test(Menu::class)->get('menu');
+        $headers = collect($menu)->pluck('header')->filter()->values()->all();
+
+        $this->assertContains('My school', $headers);
+        foreach ($childNames as $childName) {
+            $this->assertNotContains($childName, $headers);
+        }
+
+        $routes = collect($menu)->pluck('route')->filter()->values()->all();
+        $this->assertContains('portal.attendance.show', $routes);
+        $this->assertContains('portal.overview', $routes);
+
+        $childName = (string) User::query()->findOrFail($first->user_id)->name;
+
+        foreach ([
+            route('portal.overview'),
+            route('portal.attendance.show', $first),
+            route('portal.requests.index', $first),
+            route('portal.documents.index', $first),
+            route('portal.timetable.show', $first),
+            route('portal.results.index', $first),
+            route('portal.programmes.index', $first),
+            route('portal.invoices.index', $first),
+            route('portal.calendar.index', $first),
+        ] as $url) {
+            $this->get($url)->assertOk()->assertDontSee($childName);
+        }
+
+        $this->get(route('portal.requests.index', $first))
+            ->assertOk()
+            ->assertSee('Send a message about this enrolment. The school will read and answer it.');
+    }
+
+    public function test_guardians_with_several_children_still_see_the_chosen_childs_name_in_the_sidebar(): void
+    {
+        features()->enable(Feature::Portal);
+        $first = $this->enrollment();
+        $second = $this->enrollment();
+        $guardian = $this->guardianOf($first);
+        $guardian->parentRecord->students()->syncWithoutDetaching($second->user);
+        school_context()->set($this->workingSchool(), remember: false);
+        $guardian->assignRole(Role::Parent);
+
+        $this->actingAs($guardian->fresh());
+
+        /** @var list<array<string, mixed>> $menu */
+        $menu = Livewire::test(Menu::class)->get('menu');
+        $headers = collect($menu)->pluck('header')->filter()->values()->all();
+
+        $this->assertContains(User::query()->findOrFail($first->user_id)->name, $headers);
+        $this->assertNotContains('My school', $headers);
     }
 
     public function test_only_a_published_timetable_reaches_the_family(): void

@@ -20,6 +20,7 @@ use App\Console\Commands\RemindOpenFeePaymentOrders;
 use App\Console\Commands\RetryUpiRefunds;
 use App\Console\Commands\SendAcademicCalendarReminders;
 use App\Console\Commands\SendBirthdayReminders;
+use App\Console\Commands\SendDayProgrammeAbsentAlerts;
 use App\Console\Commands\SweepFeePaymentOrderHolds;
 use App\Console\Commands\SweepLateUpiPayments;
 use App\Http\Controllers\HealthController;
@@ -56,6 +57,7 @@ Schedule::command(GenerateUpcomingAcademicCycles::class)->weeklyOn(1, '01:00')->
 Schedule::command(SendAcademicCalendarReminders::class)->dailyAt('07:15')->withoutOverlapping()->onOneServer();
 
 Schedule::command(SendBirthdayReminders::class)->dailyAt('06:00')->withoutOverlapping()->onOneServer();
+Schedule::command(SendDayProgrammeAbsentAlerts::class)->everyFifteenMinutes()->between('7:00', '18:00')->withoutOverlapping()->onOneServer();
 
 Schedule::command(PostRecurringProgrammeFees::class)->monthlyOn(1, '02:15')->withoutOverlapping()->onOneServer();
 

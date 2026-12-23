@@ -71,6 +71,11 @@ enum AuditAction: string
     case SchoolSetupAcknowledged = 'school_setup.acknowledged';
 
     /**
+     * A school chose the light or dark appearance for the app.
+     */
+    case SchoolAppearanceSaved = 'school.appearance_saved';
+
+    /**
      * An enrollment moved between states.
      */
     case EnrollmentStatusChanged = 'enrollment.status_changed';
@@ -453,6 +458,16 @@ enum AuditAction: string
      * A note was added to a case.
      */
     case IncidentNoteAdded = 'incident.note_added';
+
+    /**
+     * A draft note for parents was saved on an injury case.
+     */
+    case IncidentParentNoteDrafted = 'incident.parent_note_drafted';
+
+    /**
+     * A staff member reviewed and sent the parent note on an injury case.
+     */
+    case IncidentParentNoteReviewed = 'incident.parent_note_reviewed';
 
     /**
      * An academic year or academic period was opened, closed, or reopened.
@@ -921,6 +936,7 @@ enum AuditAction: string
             self::AccountInvitationRevoked => 'Invitation revoked',
             self::AccountPasswordChanged => 'Account password changed',
             self::SchoolSetupAcknowledged => 'School setup acknowledged',
+            self::SchoolAppearanceSaved => 'School appearance saved',
             self::EnrollmentStatusChanged => 'Enrollment status changed',
             self::EnrollmentPlaced => 'Student placed in a class',
             self::EnrollmentCampusChanged => 'Enrollment moved to another campus',
@@ -1001,6 +1017,8 @@ enum AuditAction: string
             self::IncidentReported => 'Case recorded',
             self::IncidentStatusChanged => 'Case status changed',
             self::IncidentNoteAdded => 'Case note added',
+            self::IncidentParentNoteDrafted => 'Parent note drafted',
+            self::IncidentParentNoteReviewed => 'Parent note reviewed',
             self::AcademicPeriodStatusChanged => 'Academic period status changed',
             self::AcademicCycleGenerated => 'Academic cycle generated',
             self::AcademicCalendarSaved => 'Academic calendar saved',

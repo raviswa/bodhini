@@ -41,7 +41,7 @@
                         </div>
 
                         <p class="text-sm text-muted-foreground">
-                            {{ $studentRecord->user?->name ?? $studentRecord->admission_number }}
+                            {{ auth()->user()?->namesPortalChild($studentRecord) ? ($studentRecord->user?->name ?? $studentRecord->admission_number) : $studentRecord->admission_number }}
                         </p>
                     </div>
 

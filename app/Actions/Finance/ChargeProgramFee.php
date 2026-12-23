@@ -2,6 +2,7 @@
 
 namespace App\Actions\Finance;
 
+use App\Actions\Autom8\QueueGuardianWhatsapp;
 use App\Enums\ProgramFeeKind;
 use App\Enums\StudentFeeLedgerEntryType;
 use App\Exceptions\InvalidValueException;
@@ -27,6 +28,7 @@ class ChargeProgramFee
         private ProgramHoursStayedReader $hoursStayedReader,
         private ProgramFeeChargeAmountResolver $chargeAmounts,
         private PurchaseSessionPack $purchaseSessionPack,
+        private QueueGuardianWhatsapp $whatsapp,
     ) {}
 
     /**
@@ -65,7 +67,7 @@ class ChargeProgramFee
                 return null;
             }
 
-            return $this->postLedger->post(
+            $entry = $this->postLedger->post(
                 enrollment: $enrollment,
                 entryType: StudentFeeLedgerEntryType::Charge,
                 amountPaise: $amountPaise,
@@ -77,6 +79,27 @@ class ChargeProgramFee
                 context: $context,
                 gstMeta: $this->gstMeta($template, $amountPaise),
             );
+
+            $feeKind = $template->getAttribute('fee_kind');
+            $feeKind = $feeKind instanceof ProgramFeeKind ? $feeKind->value : (string) $feeKind;
+
+            if ($feeKind === ProgramFeeKind::HourlyExtended->value && $entry->wasRecentlyCreated && $entry->amount_paise > 0) {
+                $day = $forDay;
+
+                DB::afterCommit(function () use ($entry, $enrollment, $day): void {
+                    $this->whatsapp->queue(
+                        $enrollment,
+                        'extended_hours_charged',
+                        [
+                            'amount' => number_format($entry->amount_paise / 100, 2, '.', ''),
+                            'date' => $day->format('j M Y'),
+                        ],
+                        'extended_hours_charged:'.$entry->id,
+                    );
+                });
+            }
+
+            return $entry;
         });
     }
 

@@ -8,6 +8,9 @@ const storageKey = 'bodhini-parent-token';
 const capabilityLabels = {
     fees_and_receipts: 'Fees & receipts',
     report_absence: 'Attendance',
+    leave_requests: 'Leave',
+    injury_notes: 'Injury notes',
+    family_requests: 'Family requests',
     faq: 'FAQs',
     talk_to_school: 'Talk to school',
     tour_booking: 'Book a tour',
@@ -230,8 +233,13 @@ async function runCapability(child, capability) {
                 <p class="mb-2">Balance due: ₹${feeData.balance_inr ?? (balancePaise / 100).toFixed(2)}</p>
                 <button data-pay type="button" class="mb-4 rounded-lg bg-emerald-600 px-3 py-2 text-sm">Pay with Razorpay (test)</button>`
                     : '<p class="mb-4 text-slate-400">No dues right now.</p>';
+            const extendedRows = (feeData.extended_hours_charges ?? [])
+                .map((charge) => `<li class="mb-1 flex justify-between gap-2"><span>${escapeHtml(charge.date ?? '')} · ${escapeHtml(charge.description ?? 'Extended hours')}</span><span>₹${escapeHtml(charge.amount ?? '')}</span></li>`)
+                .join('');
             panel.innerHTML = `
                 ${payBlock}
+                <p class="mb-2 font-medium text-slate-200">Extended hours</p>
+                ${extendedRows ? `<ul class="mb-4">${extendedRows}</ul>` : '<p class="mb-4 text-slate-400">No extended-hours charges.</p>'}
                 <p class="mb-2 font-medium text-slate-200">Receipts</p>
                 ${receiptRows ? `<ul>${receiptRows}</ul>` : '<p>No receipts yet.</p>'}
             `;
@@ -255,6 +263,27 @@ async function runCapability(child, capability) {
 
         if (capability === 'report_absence') {
             await renderAttendancePanel(child, panel, error);
+            return;
+        }
+
+        if (capability === 'leave_requests') {
+            await renderLeavePanel(child, panel, error);
+            return;
+        }
+
+        if (capability === 'injury_notes') {
+            const response = await api(`/children/${id}/injury-notes`);
+            if (!(await ensureAuth(response))) return;
+            const data = await response.json();
+            const rows = (data.data ?? [])
+                .map((note) => `<div class="mb-3"><p class="font-medium">${escapeHtml(note.date ?? '')}</p><p class="whitespace-pre-line text-slate-300">${escapeHtml(note.parent_note ?? '')}</p></div>`)
+                .join('');
+            panel.innerHTML = rows || '<p>No reviewed injury notes.</p>';
+            return;
+        }
+
+        if (capability === 'family_requests') {
+            await renderFamilyRequestsPanel(child, panel, error);
             return;
         }
 
@@ -463,7 +492,7 @@ async function renderAttendancePanel(child, panel, error, fromValue = null, toVa
             const range = leave.leave_until && leave.leave_until !== leave.leave_date
                 ? `${leave.leave_date} – ${leave.leave_until}`
                 : leave.leave_date;
-            return `<li class="mb-1">${range} · ${leave.status}${leave.note ? ` · ${leave.note}` : ''}</li>`;
+            return `<li class="mb-1">${escapeHtml(range)} · ${escapeHtml(leaveDecisionLabel(leave))}${leave.note ? ` · ${escapeHtml(leave.note)}` : ''}</li>`;
         })
         .join('');
 
@@ -524,16 +553,160 @@ async function renderAttendancePanel(child, panel, error, fromValue = null, toVa
 }
 
 function labelAttendance(day) {
+    let label = day.status ?? 'unmarked';
     if (day.leave_status === 'pending') {
-        return 'Absence pending';
+        label = 'Absence pending';
+    } else if (day.status === 'leave' || day.leave_status === 'confirmed') {
+        label = 'Informed leave';
+    } else if (day.status === 'pending_leave') {
+        label = 'Absence pending';
     }
-    if (day.status === 'leave' || day.leave_status === 'confirmed') {
-        return 'Informed leave';
+    const times = [];
+    if (day.checked_in_at) {
+        times.push(`In ${clockTime(day.checked_in_at)}`);
     }
-    if (day.status === 'pending_leave') {
-        return 'Absence pending';
+    if (day.checked_out_at) {
+        times.push(`Out ${clockTime(day.checked_out_at)}`);
     }
-    return day.status ?? 'unmarked';
+    return times.length ? `${label} · ${times.join(' · ')}` : label;
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function clockTime(value) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return escapeHtml(value);
+    }
+    return escapeHtml(date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+}
+
+function leaveDecisionLabel(leave) {
+    if (leave.decision === 'accepted' || leave.status === 'confirmed') {
+        return 'Accepted';
+    }
+    if (leave.decision === 'declined' || leave.status === 'rejected') {
+        return 'Declined';
+    }
+    return 'Waiting for the school';
+}
+
+function familyRequestStatusLabel(status) {
+    return {
+        submitted: 'Sent',
+        in_review: 'Being looked at',
+        answered: 'Answered',
+        declined: 'Declined',
+        cancelled: 'Withdrawn',
+    }[status] ?? status ?? '';
+}
+
+async function renderLeavePanel(child, panel, error) {
+    const id = child.enrollment_id;
+    const today = localDate();
+    const response = await api(`/children/${id}/leave`);
+    if (!(await ensureAuth(response))) {
+        return;
+    }
+    const data = await response.json();
+    const rows = (data.data ?? [])
+        .map((leave) => {
+            const range = leave.leave_until && leave.leave_until !== leave.leave_date
+                ? `${leave.leave_date} – ${leave.leave_until}`
+                : leave.leave_date;
+            return `<li class="mb-1">${escapeHtml(range)} · ${escapeHtml(leaveDecisionLabel(leave))}${leave.note ? ` · ${escapeHtml(leave.note)}` : ''}</li>`;
+        })
+        .join('');
+
+    panel.innerHTML = `
+        <p class="mb-2 font-medium">Leave</p>
+        <ul class="mb-4 text-sm">${rows || '<li>No leave requests yet.</li>'}</ul>
+        <p class="mb-2 font-medium">Ask for leave</p>
+        <label class="mb-2 block">From <input data-leave-from type="date" value="${today}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">To <input data-leave-until type="date" value="${today}" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">Note <input data-leave-note type="text" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <button data-leave-submit type="button" class="rounded-lg bg-sky-600 px-3 py-2">Submit leave</button>
+    `;
+
+    panel.querySelector('[data-leave-submit]')?.addEventListener('click', async () => {
+        const leaveFrom = panel.querySelector('[data-leave-from]')?.value;
+        const leaveUntil = panel.querySelector('[data-leave-until]')?.value || leaveFrom;
+        if (!leaveFrom) {
+            showError(error, 'Choose the first day away.');
+            return;
+        }
+        const submit = await api(`/children/${id}/leave`, {
+            method: 'POST',
+            body: JSON.stringify({
+                leave_from: leaveFrom,
+                leave_until: leaveUntil,
+                note: panel.querySelector('[data-leave-note]')?.value,
+            }),
+        });
+        if (!submit.ok) {
+            const payload = await submit.json().catch(() => ({}));
+            showError(error, payload.message ?? 'Could not submit leave.');
+            return;
+        }
+        await renderLeavePanel(child, panel, error);
+    });
+}
+
+async function renderFamilyRequestsPanel(child, panel, error) {
+    const id = child.enrollment_id;
+    const response = await api(`/children/${id}/family-requests`);
+    if (!(await ensureAuth(response))) {
+        return;
+    }
+    if (response.status === 404) {
+        panel.innerHTML = '<p>This school does not take family requests through the parent menu.</p>';
+        return;
+    }
+    const data = await response.json();
+    const rows = (data.data ?? [])
+        .map((request) => `
+            <li class="mb-3">
+                <p class="font-medium">${escapeHtml(request.subject)} · ${escapeHtml(familyRequestStatusLabel(request.status))}</p>
+                ${request.message ? `<p class="text-slate-400">${escapeHtml(request.message)}</p>` : ''}
+                ${request.response ? `<p class="text-slate-300">School: ${escapeHtml(request.response)}</p>` : ''}
+            </li>`)
+        .join('');
+
+    panel.innerHTML = `
+        <p class="mb-2 font-medium">Family requests</p>
+        <ul class="mb-4 text-sm">${rows || '<li>No family requests yet.</li>'}</ul>
+        <label class="mb-2 block">Subject <input data-request-subject type="text" maxlength="255" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label class="mb-2 block">Message <textarea data-request-message rows="3" maxlength="2000" class="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1"></textarea></label>
+        <button data-request-submit type="button" class="rounded-lg bg-sky-600 px-3 py-2">Send request</button>
+    `;
+
+    panel.querySelector('[data-request-submit]')?.addEventListener('click', async () => {
+        const subject = panel.querySelector('[data-request-subject]')?.value?.trim();
+        if (!subject) {
+            showError(error, 'Say what you need.');
+            return;
+        }
+        const submit = await api(`/children/${id}/family-requests`, {
+            method: 'POST',
+            body: JSON.stringify({
+                subject,
+                message: panel.querySelector('[data-request-message]')?.value,
+            }),
+        });
+        if (!submit.ok) {
+            const payload = await submit.json().catch(() => ({}));
+            showError(error, payload.message ?? 'Could not send the request.');
+            return;
+        }
+        await renderFamilyRequestsPanel(child, panel, error);
+    });
 }
 
 boot();

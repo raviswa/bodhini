@@ -278,12 +278,15 @@ Ed25519. Body is `{ "state": "..." }`. `200` once, with the secrets. A second ca
 | `attendance_checked_in` | utility | |
 | `attendance_checked_out` | utility | |
 | `announcement_broadcast` | utility or marketing | Marketing requires opt-in. Rate-limited. |
+| `leave_decision` | utility | Sent after staff accept or decline guardian leave. `decision` is `accepted` or `declined`. |
+| `injury_parent_note` | utility | Sent only after staff review the parent note on an injury case. Safeguarding cases are never sent. |
+| `family_request_answered` | utility | Sent when staff answer or decline a family request. |
 | `tour_confirmation` | utility | Admissions tour. |
 | `test_message` | utility | Onboarding test. |
 
 Out of this version: mood, meals, naps, activities, photos, and any daily digest. Growth and milestone reports stay off unless a later contract adds them. The workspace flag `modules.growth_reports` defaults to false and there is no event type for it in v1.
 
-System slugs, per channel and per language: `fee_due_reminder`, `fee_receipt_issued`, `student_absent_alert`, `extended_hours_charged`, `attendance_checked_in`, `attendance_checked_out`, `announcement`, `tour_confirmation`, `test_message`. Names are not prefixed with `preschool`. An institution may replace the Meta template behind a system slug with one they created (section 6.9). The slug on `/events` does not change.
+System slugs, per channel and per language: `fee_due_reminder`, `fee_receipt_issued`, `student_absent_alert`, `extended_hours_charged`, `attendance_checked_in`, `attendance_checked_out`, `announcement`, `leave_decision`, `injury_parent_note`, `family_request_answered`, `tour_confirmation`, `test_message`. Names are not prefixed with `preschool`. An institution may replace the Meta template behind a system slug with one they created (section 6.9). The slug on `/events` does not change.
 
 ### 6.4 `POST /v1/partner/session-messages`
 
@@ -394,9 +397,14 @@ Ed25519, section 4.2, plus `X-Autom8-Channel-Id: {channel_id}`. Bodhini checks t
 
 | Call | Step-up | Returns |
 |---|---|---|
-| `GET /v1/autom8/guardians?phone=+E164` | none | `children[]` of `child_id`, `first_name`, `programme_types[]` |
-| `GET /v1/autom8/children/{child_id}/attendance?date=` | PIN or OTP | `present`, `absent`, `leave`, or `unmarked` |
-| `GET /v1/autom8/children/{child_id}/fees` | PIN or OTP | `currency=INR`, `balance` string, `as_of` |
+| `GET /v1/autom8/guardians?phone=+E164` | none | `children[]` of `child_id`, `first_name`, `programme_types[]`, `menu_capabilities[]` |
+| `GET /v1/autom8/children/{child_id}/attendance?date=` | PIN or OTP | `present`, `absent`, `leave`, or `unmarked`, plus `checked_in_at` and `checked_out_at` |
+| `GET /v1/autom8/children/{child_id}/leave` | PIN or OTP | guardian leave requests and `decision` (`pending`, `accepted`, or `declined`) |
+| `POST /v1/autom8/children/{child_id}/leave` | PIN or OTP | a pending guardian leave request |
+| `GET /v1/autom8/children/{child_id}/injury-notes` | PIN or OTP | staff-reviewed parent notes on injury cases only |
+| `GET /v1/autom8/children/{child_id}/family-requests` | PIN or OTP | family requests and the school's answers |
+| `POST /v1/autom8/children/{child_id}/family-requests` | PIN or OTP | a family request sent to the school |
+| `GET /v1/autom8/children/{child_id}/fees` | PIN or OTP | `currency=INR`, `balance` string, `as_of`, `extended_hours_charges[]` |
 | `GET /v1/autom8/children/{child_id}/receipts` | PIN or OTP | list of `receipt_id`, `amount`, `issued_at`, optional short-lived `pdf_url` |
 | `POST /v1/autom8/verification` | the check itself | `verification_token`, `expires_at`, `level` |
 
@@ -415,7 +423,8 @@ Parents talk only on WhatsApp. The bot:
 - Sends no mood, meal, nap, activity, or photo messages, and runs no daily digest job.
 - Answers FAQs from the campus knowledge base, then the org default.
 - Hands off fee and policy questions it cannot ground, and any “talk to a person” request.
-- Collects a leave request and emits `leave.requested`. It does not tell the parent the leave is approved.
+- Collects a leave request and emits `leave.requested`, or posts it to `POST /v1/autom8/children/{child_id}/leave`. It does not tell the parent the leave is approved.
+- Offers the menu rows listed in `menu_capabilities`, including `leave_requests`, `injury_notes`, and `family_requests`. Injury notes are only the staff-reviewed parent notes on injury cases.
 - Captures an unknown number that asks about admission as `lead.captured`.
 - Speaks `en`, `ta`, or `hi`, matching the template language. Customer copy is short and warm, the same tone as Autom8’s other parent-facing WhatsApp.
 

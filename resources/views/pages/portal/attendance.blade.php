@@ -24,7 +24,7 @@
 @section('content')
     <div class="space-y-6">
         <april:card>
-            <slot:title>{{ $studentRecord->user?->name ?? $studentRecord->admission_number }}</slot:title>
+            <slot:title>{{ auth()->user()?->namesPortalChild($studentRecord) ? ($studentRecord->user?->name ?? $studentRecord->admission_number) : ($studentRecord->admission_number ?: 'Attendance') }}</slot:title>
             <slot:description>The school counts only the {{ Str::plural($unit) }} it took a register. {{ ucfirst(with_indefinite_article($unit)) }} with no register does not count as an absence.</slot:description>
             <slot:content>
                 @if ($recorded === 0)

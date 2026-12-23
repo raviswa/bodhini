@@ -9,6 +9,9 @@ enum ParentMenuCapability: string
 {
     case FeesAndReceipts = 'fees_and_receipts';
     case ReportAbsence = 'report_absence';
+    case LeaveRequests = 'leave_requests';
+    case InjuryNotes = 'injury_notes';
+    case FamilyRequests = 'family_requests';
     case Faq = 'faq';
     case TalkToSchool = 'talk_to_school';
     case TourBooking = 'tour_booking';

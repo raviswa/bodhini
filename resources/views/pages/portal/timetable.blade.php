@@ -10,7 +10,11 @@
 @section('content')
     <div class="flex w-full flex-col gap-5">
         <p class="text-sm text-muted-foreground">
-            The week of {{ $studentRecord->user?->name }}, with the lessons they take · {{ $studentRecord->school?->name }}.
+            @if (auth()->user()?->namesPortalChild($studentRecord))
+                The week of {{ $studentRecord->user?->name }}, with the lessons they take · {{ $studentRecord->school?->name }}.
+            @else
+                The week of lessons · {{ $studentRecord->school?->name }}.
+            @endif
         </p>
 
         <april:card>

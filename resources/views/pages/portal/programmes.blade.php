@@ -10,7 +10,11 @@
 @section('content')
     <div class="mx-auto flex w-full max-w-4xl flex-col gap-5">
         <p class="text-sm text-muted-foreground">
-            Clubs and activities recorded for {{ $studentRecord->user?->name }} · {{ $studentRecord->school?->name }}.
+            @if (auth()->user()?->namesPortalChild($studentRecord))
+                Clubs and activities recorded for {{ $studentRecord->user?->name }} · {{ $studentRecord->school?->name }}.
+            @else
+                Clubs and activities recorded · {{ $studentRecord->school?->name }}.
+            @endif
         </p>
 
         @forelse ($participations as $participation)
