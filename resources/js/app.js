@@ -617,6 +617,11 @@ document.addEventListener("submit", (event) => {
         submitButton.disabled = true;
         submitButton.setAttribute("aria-busy", "true");
     });
+
+    // A PDF download leaves this page open, so the button must come back.
+    if (form.dataset.download === "true") {
+        window.setTimeout(() => releaseForm(form), 2500);
+    }
 }, true);
 
 function submitButtonsOf(form) {

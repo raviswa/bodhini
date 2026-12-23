@@ -40,7 +40,7 @@ class IdCredentialTest extends TestCase
         $this->assertTrue($issued['credential']->isScannable());
         $this->assertNotEmpty($issued['token']);
         $this->assertStringContainsString('/c/', $issued['public_url']);
-        $this->assertStringStartsWith('data:image/svg+xml;base64,', $issued['qr_data_uri']);
+        $this->assertStringStartsWith('data:image/png;base64,', $issued['qr_data_uri']);
         $this->assertSame(
             hash('sha256', $issued['token']),
             $issued['credential']->token_hash,

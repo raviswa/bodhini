@@ -13,7 +13,10 @@
         default => $c['background'],
     };
     $backText = $darkBack ? '#ffffff' : $c['text'];
-    $heading = $darkBack ? $c['secondary'] : $c['primary'];
+    $heading = match ($layout) {
+        'split' => $c['accent'],
+        default => $darkBack ? $c['secondary'] : $c['primary'],
+    };
     $footer = $c['accent'];
 @endphp
 <div class="id-card-back" style="
@@ -29,9 +32,9 @@
 ">
     <div style="height: {{ $isLandscape ? '2.4mm' : '3.2mm' }}; background: {{ $c['secondary'] }};"></div>
     @if ($isLandscape)
-        <div style="padding: 1.6mm 3mm 4mm; display: table; width: 100%; box-sizing: border-box;">
-            <div style="display: table-cell; width: 26mm; vertical-align: middle; text-align: center;">
-                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '17mm'])
+        <div style="padding: 1.2mm 3mm 0; display: table; width: 100%; box-sizing: border-box;">
+            <div style="display: table-cell; width: 24mm; vertical-align: middle; text-align: center;">
+                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '16mm'])
             </div>
             <div style="display: table-cell; vertical-align: middle; padding-left: 2mm;">
                 @if (!empty($face['school_logo_data_uri']))
@@ -50,16 +53,16 @@
             </div>
         </div>
     @else
-        <div style="padding: 2.4mm 3.2mm 5mm; text-align: center;">
+        <div style="padding: 1.6mm 3.2mm 0; text-align: center;">
             @if (!empty($face['school_logo_data_uri']))
-                <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 6mm; width: auto; max-width: 11mm;">
+                <img src="{{ $face['school_logo_data_uri'] }}" alt="" style="height: 5.4mm; width: auto; max-width: 11mm;">
             @endif
-            <div style="font-size: 8.5pt; font-weight: bold; color: {{ $heading }}; margin-top: 0.4mm;">{{ $face['school_name'] }}</div>
+            <div style="font-size: 8pt; font-weight: bold; color: {{ $heading }}; margin-top: 0.3mm;">{{ $face['school_name'] }}</div>
             @if (!empty($face['school_address']))
-                <div style="font-size: 6pt; margin-top: 0.25mm; line-height: 1.2;">{{ $face['school_address'] }}</div>
+                <div style="font-size: 5.8pt; margin-top: 0.2mm; line-height: 1.15;">{{ $face['school_address'] }}</div>
             @endif
-            <div style="margin-top: 1.2mm;">
-                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '20mm'])
+            <div style="margin-top: 0.8mm;">
+                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '18mm'])
             </div>
             <div style="margin-top: 1.2mm;">
                 <div style="font-size: 6.5pt; font-weight: bold; color: {{ $heading }};">Emergency contact</div>

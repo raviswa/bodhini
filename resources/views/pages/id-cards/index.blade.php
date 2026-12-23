@@ -83,13 +83,13 @@
                                         </td>
                                         <td class="py-2">
                                             @if ($learner['credential'])
-                                                <form method="POST" action="{{ route('id-cards.print') }}">
+                                                <form method="POST" action="{{ route('id-cards.print') }}" data-download="true">
                                                     @csrf
                                                     <input type="hidden" name="credential_ids[]" value="{{ $learner['credential']->id }}">
                                                     <april:button type="submit" variant="outline" class="h-9" aria-label="Reprint card for {{ $learner['name'] }}">Reprint</april:button>
                                                 </form>
                                             @elseif ($learner['has_photo'] && $learner['photo_consent'])
-                                                <form method="POST" action="{{ route('id-cards.issue-and-print') }}">
+                                                <form method="POST" action="{{ route('id-cards.issue-and-print') }}" data-download="true">
                                                     @csrf
                                                     <input type="hidden" name="subject_type" value="student_record">
                                                     <input type="hidden" name="subject_id" value="{{ $learner['student_record_id'] }}">
@@ -141,7 +141,7 @@
                 @elseif ($credentials->isEmpty())
                     <p class="text-sm text-gray-600">No active cards yet. Search for a child with a photo and issue the card from the list above.</p>
                 @else
-                    <form method="POST" action="{{ route('id-cards.print') }}" class="space-y-4">
+                    <form method="POST" action="{{ route('id-cards.print') }}" class="space-y-4" data-download="true">
                         @csrf
                         <div class="overflow-x-auto">
                             <table class="min-w-full text-sm">

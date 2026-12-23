@@ -26,7 +26,7 @@
         <div><span style="color: {{ $labelColour }};">ID</span> {{ $face['admission_or_staff_number'] }}</div>
     @endif
     @if (!empty($showEmail) && !empty($face['person_email']))
-        <div><span style="color: {{ $labelColour }};">Email</span> {{ $face['person_email'] }}</div>
+        <div style="word-wrap: break-word;"><span style="color: {{ $labelColour }};">Email</span> {{ $face['person_email'] }}</div>
     @endif
     <div>{{ $face['card_number'] }}</div>
 </div>

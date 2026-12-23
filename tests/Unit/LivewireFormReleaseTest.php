@@ -38,6 +38,14 @@ class LivewireFormReleaseTest extends TestCase
         $this->assertStringContainsString('wire:submit', $this->body('function isLivewireForm(form)'));
     }
 
+    public function test_a_download_form_is_released_after_the_file_starts(): void
+    {
+        $bundle = $this->bundle();
+
+        $this->assertStringContainsString('form.dataset.download === "true"', $bundle);
+        $this->assertStringContainsString('window.setTimeout(() => releaseForm(form), 2500);', $bundle);
+    }
+
     public function test_the_hook_is_registered_before_livewire_starts(): void
     {
         // Livewire.start() fires livewire:init, so register the listener first.

@@ -5,7 +5,7 @@
     $motif = $face['motif'] ?? 'campus';
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
-    $footerPad = $motif === 'sunburst' ? ($isLandscape ? '6mm' : '8mm') : '0';
+    $footerPad = '0';
 @endphp
 @if (in_array($motif, ['ribbon', 'twin-ribbon'], true))
     @include('prints.id-cards.partials.classic-ribbon-face', ['face' => $face])
@@ -57,9 +57,9 @@
         <div style="padding: 1.8mm 3mm 1.6mm; display: table; width: 100%; box-sizing: border-box;">
             <div style="display: table-cell; vertical-align: middle; width: 19mm;">
                 @if ($face['photo_data_uri'])
-                    <img src="{{ $face['photo_data_uri'] }}" alt="" style="width: 17.5mm; height: 22mm; object-fit: cover; border: 0.3mm solid {{ $c['primary'] }}; background: {{ $c['secondary'] }};">
+                    <img src="{{ $face['photo_data_uri'] }}" alt="" style="width: 16mm; height: 19mm; object-fit: cover; border: 0.3mm solid {{ $c['primary'] }}; background: {{ $c['secondary'] }};">
                 @else
-                    <div style="width: 17.5mm; height: 22mm; background: {{ $c['secondary'] }}; border: 0.3mm dashed {{ $c['primary'] }}; text-align: center; font-size: 6pt; padding-top: 8mm; box-sizing: border-box;">No photo</div>
+                    <div style="width: 16mm; height: 19mm; background: {{ $c['secondary'] }}; border: 0.3mm dashed {{ $c['primary'] }}; text-align: center; font-size: 6pt; padding-top: 7mm; box-sizing: border-box;">No photo</div>
                 @endif
             </div>
             <div style="display: table-cell; vertical-align: middle; padding-left: 2mm;">
@@ -87,9 +87,9 @@
     @else
         <div style="padding: 1.6mm 3.5mm 0; text-align: center;">
             @if ($face['photo_data_uri'])
-                <img src="{{ $face['photo_data_uri'] }}" alt="" style="width: 18mm; height: 22mm; object-fit: cover; border: 0.35mm solid {{ $c['primary'] }}; background: {{ $c['secondary'] }};">
+                <img src="{{ $face['photo_data_uri'] }}" alt="" style="width: 16mm; height: 18mm; object-fit: cover; border: 0.35mm solid {{ $c['primary'] }}; background: {{ $c['secondary'] }};">
             @else
-                <div style="width: 18mm; height: 22mm; margin: 0 auto; background: {{ $c['secondary'] }}; border: 0.3mm dashed {{ $c['primary'] }}; text-align: center; font-size: 6pt; padding-top: 8mm; box-sizing: border-box;">No photo</div>
+                <div style="width: 16mm; height: 18mm; margin: 0 auto; background: {{ $c['secondary'] }}; border: 0.3mm dashed {{ $c['primary'] }}; text-align: center; font-size: 6pt; padding-top: 6mm; box-sizing: border-box;">No photo</div>
             @endif
 
             <div style="margin-top: 1.1mm; font-size: 8.5pt; font-weight: bold; line-height: 1.12;">{{ $face['person_name'] }}</div>

@@ -11,7 +11,7 @@
     <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 3mm; background: {{ $c['secondary'] }};"></div>
 
     @if ($isLandscape)
-        <div style="padding: 4mm 3.5mm 5.5mm;">
+        <div style="padding: 3.2mm 3.5mm 0;">
             <div style="font-size: 8pt; font-weight: bold; color: {{ $c['accent'] }}; text-align: center;">{{ $face['school_name'] }}</div>
             <div style="margin-top: 1.2mm; display: table; width: 100%;">
                 <div style="display: table-cell; width: 20mm; vertical-align: middle; text-align: center;">
@@ -28,16 +28,16 @@
             </div>
         </div>
     @else
-        <div style="padding: 6mm 4mm 7mm; text-align: center;">
-            @include('prints.id-cards.partials.school-mark', ['face' => $face, 'c' => $c, 'markColour' => $c['accent'], 'markSize' => '8pt'])
-            <div style="margin-top: 1.4mm;">
-                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '16mm', 'photoHeight' => '18mm', 'photoBorder' => $c['primary'], 'photoRadius' => '1.5mm'])
+        <div style="padding: 4.5mm 4mm 0; text-align: center;">
+            @include('prints.id-cards.partials.school-mark', ['face' => $face, 'c' => $c, 'markColour' => $c['accent'], 'markSize' => '8pt', 'markLogoHeight' => '6.5mm'])
+            <div style="margin-top: 1mm;">
+                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '15mm', 'photoHeight' => '16mm', 'photoBorder' => $c['primary'], 'photoRadius' => '1.5mm'])
             </div>
-            <div style="margin-top: 1.1mm; font-size: 8.5pt; font-weight: bold; color: {{ $c['accent'] }};">{{ $face['person_name'] }}</div>
+            <div style="margin-top: 0.8mm; font-size: 8.5pt; font-weight: bold; color: {{ $c['accent'] }};">{{ $face['person_name'] }}</div>
             <div style="margin-top: 0.2mm; font-size: 6.5pt; font-weight: bold; color: {{ $c['primary'] }};">{{ $face['subject_label'] }}</div>
-            <div style="margin-top: 1mm; display: table; width: 100%;">
+            <div style="margin-top: 0.7mm; display: table; width: 100%;">
                 <div style="display: table-cell; vertical-align: middle; text-align: left; padding-left: 2mm;">
-                    @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '5.5pt', 'labelColour' => $c['accent']])
+                    @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '5.2pt', 'labelColour' => $c['accent']])
                 </div>
                 <div style="display: table-cell; width: 14mm; vertical-align: middle;">
                     @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '12mm'])

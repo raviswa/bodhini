@@ -11,22 +11,22 @@
     <div style="height: 1.6mm; background: {{ $c['secondary'] }};"></div>
 
     @if ($isLandscape)
-        <div style="padding: 1.6mm 2.8mm 4mm; display: table; width: 100%; box-sizing: border-box;">
-            <div style="display: table-cell; width: 20mm; vertical-align: top; text-align: center;">
-                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '17mm', 'photoHeight' => '21mm', 'photoBorder' => $c['secondary']])
-                <div style="margin-top: 1.4mm; border-top: 0.25mm solid {{ $c['text'] }}; padding-top: 0.4mm; font-size: 5.5pt;">Signature</div>
+        <div style="padding: 1.2mm 2.8mm 3.2mm; display: table; width: 100%; box-sizing: border-box;">
+            <div style="display: table-cell; width: 18mm; vertical-align: top; text-align: center;">
+                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '15mm', 'photoHeight' => '16mm', 'photoBorder' => $c['secondary']])
+                <div style="margin-top: 0.8mm; border-top: 0.25mm solid {{ $c['text'] }}; padding-top: 0.3mm; font-size: 5.5pt;">Signature</div>
             </div>
             <div style="display: table-cell; vertical-align: top; padding: 0 2mm;">
                 <div style="font-size: 8pt; font-weight: bold; color: {{ $c['accent'] }};">{{ $face['person_name'] }}</div>
-                <div style="font-size: 6pt; color: {{ $c['primary'] }}; margin-bottom: 0.5mm;">Identity card</div>
-                @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '6pt', 'labelColour' => $c['primary']])
+                <div style="font-size: 6pt; color: {{ $c['primary'] }}; margin-bottom: 0.3mm;">Identity card</div>
+                @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '5.4pt', 'labelColour' => $c['primary']])
             </div>
-            <div style="display: table-cell; width: 17mm; vertical-align: top; text-align: right;">
-                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '15mm'])
+            <div style="display: table-cell; width: 15mm; vertical-align: top; text-align: right;">
+                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '13mm'])
             </div>
         </div>
     @else
-        <div style="padding: 1.6mm 3.5mm 4mm; text-align: center;">
+        <div style="padding: 1.4mm 3.5mm 0; text-align: center;">
             @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '16mm', 'photoHeight' => '18mm', 'photoBorder' => $c['secondary']])
             <div style="margin-top: 1mm; font-size: 8.5pt; font-weight: bold; color: {{ $c['accent'] }};">{{ $face['person_name'] }}</div>
             <div style="margin-top: 1mm; display: table; width: 100%;">

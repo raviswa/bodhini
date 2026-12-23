@@ -15,29 +15,31 @@
     <div style="height: 1.6mm; background: {{ $c['secondary'] }};"></div>
 
     @if ($isLandscape)
-        <div style="padding: 1.8mm 3.2mm 4mm; display: table; width: 100%; box-sizing: border-box;">
-            <div style="display: table-cell; width: 22mm; vertical-align: middle; text-align: center;">
-                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '18mm', 'photoHeight' => '18mm', 'photoBorder' => $c['primary'], 'photoRadius' => '50%'])
+        <div style="padding: 1.2mm 3.2mm 0; display: table; width: 100%; box-sizing: border-box;">
+            <div style="display: table-cell; width: 18mm; vertical-align: middle; text-align: center;">
+                @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '15mm', 'photoHeight' => '15mm', 'photoBorder' => $c['primary'], 'photoRadius' => '50%'])
             </div>
             <div style="display: table-cell; vertical-align: middle; padding-left: 2.2mm;">
                 <div style="font-size: 8.5pt; font-weight: bold;">{{ $face['person_name'] }}</div>
-                <div style="margin-top: 0.7mm;">
-                    @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '6pt'])
+                <div style="margin-top: 0.5mm;">
+                    @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '5.4pt'])
                 </div>
             </div>
-            <div style="display: table-cell; width: 15mm; vertical-align: middle; text-align: right;">
-                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '13mm'])
+            <div style="display: table-cell; width: 14mm; vertical-align: middle; text-align: right;">
+                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '12mm'])
             </div>
         </div>
     @else
-        <div style="padding: 2.2mm 3.5mm 4mm; text-align: center;">
-            @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '16mm', 'photoHeight' => '16mm', 'photoBorder' => $c['primary'], 'photoRadius' => '50%'])
-            <div style="margin-top: 1.6mm; font-size: 8.5pt; font-weight: bold;">{{ $face['person_name'] }}</div>
-            <div style="margin-top: 1mm; text-align: left; padding: 0 2mm;">
-                @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '6pt'])
-            </div>
-            <div style="margin-top: 1.2mm;">
-                @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '12mm'])
+        <div style="padding: 1.2mm 3.5mm 0; text-align: center;">
+            @include('prints.id-cards.partials.photo', ['face' => $face, 'c' => $c, 'photoWidth' => '14mm', 'photoHeight' => '14mm', 'photoBorder' => $c['primary'], 'photoRadius' => '50%'])
+            <div style="margin-top: 1mm; font-size: 8.5pt; font-weight: bold;">{{ $face['person_name'] }}</div>
+            <div style="margin-top: 0.6mm; display: table; width: 100%;">
+                <div style="display: table-cell; vertical-align: middle; text-align: left; padding: 0 1mm 0 2mm;">
+                    @include('prints.id-cards.partials.details', ['face' => $face, 'c' => $c, 'detailSize' => '5.4pt'])
+                </div>
+                <div style="display: table-cell; width: 14mm; vertical-align: middle;">
+                    @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => '12mm'])
+                </div>
             </div>
         </div>
     @endif

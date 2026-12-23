@@ -252,6 +252,7 @@ class IdCardPrintTest extends TestCase
 
         $this->assertSame('#111111', $face['colours']['primary']);
         $this->assertNotNull($face['qr_data_uri']);
+        $this->assertStringStartsWith('data:image/png;base64,', $face['qr_data_uri']);
         $this->assertSame($student->user->name, $face['person_name']);
     }
 
@@ -608,6 +609,174 @@ class IdCardPrintTest extends TestCase
         }
     }
 
+    public function test_reprint_forms_are_marked_as_downloads(): void
+    {
+        Storage::fake('public');
+        config(['jetstream.profile_photo_disk' => 'public']);
+
+        $school = $this->workingSchool();
+        $office = $this->authorized_user(['print id cards', 'issue id cards']);
+        $user = User::factory()->create([
+            'profile_photo_path' => 'profile-photos/child.jpg',
+        ]);
+        Storage::disk('public')->put('profile-photos/child.jpg', 'fake-jpeg-bytes');
+        $student = StudentRecord::factory()->create([
+            'school_id' => $school->id,
+            'user_id' => $user->id,
+        ]);
+        $parent = User::factory()->create();
+        $parent->assignRole('parent');
+        $parent->parentRecord()->create(['user_id' => $parent->id]);
+        app(ChangeGuardianLink::class)->link($parent, $user, auth()->user());
+        app(UpdateGuardianLink::class)->recordConsent($parent, $user, GuardianConsentKind::PhotoOnId, auth()->user(), true);
+
+        app(SaveIdCardTemplate::class)->save($school, [
+            'design_key' => 'portrait-panel',
+        ], auth()->user());
+        app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        $office->get(route('id-cards.index', ['photos' => 'all']))
+            ->assertOk()
+            ->assertSee('data-download="true"', false)
+            ->assertSee('Reprint');
+    }
+
+    public function test_every_design_prints_two_pages_with_campus_details_and_a_png_qr(): void
+    {
+        Storage::fake('public');
+        config(['jetstream.profile_photo_disk' => 'public']);
+
+        $school = $this->workingSchool();
+        $school->forceFill([
+            'name' => 'Vidhya Sadhan, Valasaravakkam',
+            'address' => '7, Venkateshwara Nagar Main Road',
+            'city' => 'Chennai',
+            'state' => 'Tamil Nadu',
+            'postal_code' => '600087',
+            'phone' => '9884015001',
+        ])->save();
+
+        $this->authorized_user(['issue id cards', 'print id cards']);
+        $photoPath = 'profile-photos/print-child.jpg';
+        Storage::disk('public')->put($photoPath, $this->jpegBytes());
+        $photoHash = hash('sha256', (string) Storage::disk('public')->get($photoPath));
+
+        $user = User::factory()->create([
+            'name' => 'A. Ajith Kumar',
+            'email' => 'verylong.student.email.address@example-school.test',
+            'address' => '12, Second Cross Street, Venkateshwara Nagar',
+            'city' => 'Chennai',
+            'state' => 'Tamil Nadu',
+            'profile_photo_path' => $photoPath,
+        ]);
+        $student = StudentRecord::factory()->create([
+            'school_id' => $school->id,
+            'user_id' => $user->id,
+            'admission_number' => '26/853111',
+        ]);
+
+        $mother = User::factory()->create(['name' => 'Priyadarshini M.G.S', 'phone' => '9884015001']);
+        $father = User::factory()->create(['name' => 'Arun M', 'phone' => '9884015002']);
+        foreach ([$mother, $father] as $guardian) {
+            $guardian->assignRole('parent');
+            $guardian->parentRecord()->create(['user_id' => $guardian->id]);
+            app(ChangeGuardianLink::class)->link($guardian, $student->user, auth()->user());
+        }
+        app(UpdateGuardianLink::class)->update($mother, $student->user, ['relationship' => 'Mother', 'is_fee_payer' => true], auth()->user());
+        app(UpdateGuardianLink::class)->update($father, $student->user, ['relationship' => 'Father'], auth()->user());
+        app(UpdateGuardianLink::class)->recordConsent($mother, $student->user, GuardianConsentKind::PhotoOnId, auth()->user(), true);
+
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        foreach (app(IdCardDesignCatalog::class)->all() as $design) {
+            $template = app(SaveIdCardTemplate::class)->save($school, [
+                'design_key' => $design['key'],
+            ], auth()->user());
+
+            $face = app(IdCardFaceBuilder::class)->build(
+                $issued['credential'],
+                $template,
+                ['token' => $issued['token']],
+            );
+
+            $this->assertStringStartsWith('data:image/png;base64,', (string) $face['qr_data_uri'], $design['key']);
+            $this->assertNotNull($face['photo_data_uri'], $design['key']);
+            $this->assertSame('A. Ajith Kumar', $face['person_name'], $design['key']);
+            $this->assertSame('Priyadarshini M.G.S', $face['mother_name'], $design['key']);
+            $this->assertSame('Arun M', $face['father_name'], $design['key']);
+            $this->assertSame('26/853111', $face['admission_or_staff_number'], $design['key']);
+
+            $html = view('prints.id-cards.sheet', [
+                'faces' => [$face],
+                'orientation' => $face['orientation'],
+            ])->render();
+
+            $this->assertStringContainsString('data:image/png;base64,', $html, $design['key']);
+            $this->assertStringContainsString((string) $face['photo_data_uri'], $html, $design['key']);
+            $this->assertStringContainsString('A. Ajith Kumar', $html, $design['key']);
+            $this->assertStringContainsString('Priyadarshini M.G.S', $html, $design['key']);
+            $this->assertStringContainsString('Scan to verify', $html, $design['key']);
+            $this->assertStringNotContainsString('data:image/svg+xml', $html, $design['key']);
+
+            $pdf = app(IdCardPdfPrinter::class)->download(
+                $template,
+                [['credential' => $issued['credential'], 'token' => $issued['token']]],
+            )->getContent();
+
+            $this->assertSame(2, $this->pdfPageCount((string) $pdf), $design['key']);
+        }
+
+        $user->refresh();
+        $this->assertSame($photoPath, $user->profile_photo_path);
+        $this->assertTrue(Storage::disk('public')->exists($photoPath));
+        $this->assertSame($photoHash, hash('sha256', (string) Storage::disk('public')->get($photoPath)));
+    }
+
+    public function test_split_backs_print_the_school_name_in_a_contrasting_colour(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['print id cards']);
+
+        foreach (['portrait-split', 'landscape-split'] as $designKey) {
+            $face = app(IdCardPreviewFace::class)->build($school, [
+                'design_key' => $designKey,
+            ]);
+            $html = view('prints.id-cards.back', ['face' => $face])->render();
+
+            $this->assertStringContainsString($face['school_name'], $html, $designKey);
+            $this->assertStringContainsString('color: #14B8A6', $html, $designKey);
+            $this->assertDoesNotMatchRegularExpression('/color:\s*#0F3D4C[^>]*>'.preg_quote($face['school_name'], '/').'/', $html, $designKey);
+        }
+    }
+
+    public function test_slate_and_sun_backs_keep_header_bars_off_the_qr(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['print id cards']);
+
+        foreach (['landscape-slate', 'portrait-slate', 'landscape-sun', 'portrait-sun'] as $designKey) {
+            $face = app(IdCardPreviewFace::class)->build($school, [
+                'design_key' => $designKey,
+            ]);
+            $back = view('prints.id-cards.back', ['face' => $face])->render();
+            $front = view('prints.id-cards.face', ['face' => $face])->render();
+            $headerBar = str_starts_with($designKey, 'landscape') ? 'top: 11mm' : 'top: 12.5mm';
+
+            $this->assertStringContainsString($headerBar, $front, $designKey);
+            $this->assertStringNotContainsString($headerBar, $back, $designKey);
+        }
+    }
+
     public function test_ribbon_and_chevron_cards_print_on_one_page_each_side(): void
     {
         $school = $this->workingSchool();
@@ -703,5 +872,16 @@ class IdCardPrintTest extends TestCase
         preg_match_all('/\/Type\s*\/Page(?!s)/', $pdf, $matches);
 
         return count($matches[0]);
+    }
+
+    private function jpegBytes(): string
+    {
+        $image = imagecreatetruecolor(180, 220);
+        $fill = imagecolorallocate($image, 196, 92, 38);
+        imagefilledrectangle($image, 0, 0, 179, 219, $fill);
+        ob_start();
+        imagejpeg($image, null, 85);
+
+        return (string) ob_get_clean();
     }
 }

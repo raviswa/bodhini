@@ -25,7 +25,7 @@
     @include('prints.id-cards.partials.classic-motif', ['face' => $face, 'side' => 'back'])
 
     @if ($isLandscape)
-        <div style="padding: {{ $hasFooterMotif ? '1.6mm 3.2mm 1mm' : '2.2mm 3.2mm 1.8mm' }}; display: table; width: 100%; box-sizing: border-box;">
+        <div style="padding: {{ $hasFooterMotif ? '1.2mm 3.2mm 0' : '1.8mm 3.2mm 0' }}; display: table; width: 100%; box-sizing: border-box;">
             <div style="display: table-cell; width: 28mm; vertical-align: middle; text-align: center;">
                 @include('prints.id-cards.partials.qr', ['face' => $face, 'c' => $c, 'qrSize' => $qrSize])
             </div>

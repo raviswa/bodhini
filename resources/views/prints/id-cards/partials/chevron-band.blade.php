@@ -4,7 +4,7 @@
     $direction = $direction ?? 'down';
     $isLandscape = ($face['orientation'] ?? 'portrait') === 'landscape';
     $half = $isLandscape ? '42.6mm' : '26.9mm';
-    $peak = $isLandscape ? '5.2mm' : '7.2mm';
+    $peak = $isLandscape ? '4.4mm' : '5.6mm';
 @endphp
 @if ($direction === 'up')
     <div class="id-card-motif-a-frame" style="height: 0; border-left: {{ $half }} solid {{ $c['background'] }}; border-right: {{ $half }} solid {{ $c['background'] }}; border-bottom: {{ $peak }} solid {{ $c['primary'] }};"></div>
