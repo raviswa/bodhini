@@ -2,9 +2,17 @@
     /** @var array $face */
     $c = $face['colours'];
     $isLandscape = ($face['orientation'] ?? 'landscape') === 'landscape';
+    $motif = $face['motif'] ?? 'campus';
     $cardWidth = $isLandscape ? '85.2mm' : '53.8mm';
     $cardHeight = $isLandscape ? '53.6mm' : '85.2mm';
+    $footerPad = $motif === 'sunburst' ? ($isLandscape ? '6mm' : '8mm') : '0';
 @endphp
+@if (in_array($motif, ['ribbon', 'twin-ribbon'], true))
+    @include('prints.id-cards.partials.classic-ribbon-face', ['face' => $face])
+@elseif (in_array($motif, ['a-frame', 'vee'], true))
+    @include('prints.id-cards.partials.classic-chevron-face', ['face' => $face])
+@else
+
 <div class="id-card" style="
     width: {{ $cardWidth }};
     height: {{ $cardHeight }};
@@ -16,8 +24,9 @@
     font-size: 8pt;
     line-height: 1.15;
     position: relative;
+    padding-bottom: {{ $footerPad }};
 ">
-    @include('prints.id-cards.partials.classic-motif', ['face' => $face])
+    @include('prints.id-cards.partials.classic-motif', ['face' => $face, 'side' => 'front'])
 
     <div style="
         background: {{ $c['primary'] }};
@@ -26,6 +35,8 @@
         display: table;
         width: 100%;
         box-sizing: border-box;
+        position: relative;
+        z-index: 1;
     ">
         <div style="display: table-cell; vertical-align: middle; width: 10mm;">
             @if (!empty($face['school_logo_data_uri']))
@@ -107,3 +118,4 @@
     @endif
 
 </div>
+@endif

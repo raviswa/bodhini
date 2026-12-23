@@ -593,6 +593,44 @@ class IdCardPrintTest extends TestCase
             $html = view('prints.id-cards.face', ['face' => $face])->render();
             $this->assertStringContainsString($marker, $html);
             $this->assertSame('classic', $face['layout']);
+
+            if (in_array($designKey, ['portrait-coral', 'portrait-forest'], true)) {
+                $this->assertStringContainsString('id-card-name-ribbon', $html);
+            }
+
+            if ($designKey === 'portrait-teal') {
+                $this->assertStringContainsString('border-bottom:', $html);
+            }
+
+            if ($designKey === 'portrait-indigo') {
+                $this->assertStringContainsString('border-top:', $html);
+            }
+        }
+    }
+
+    public function test_ribbon_and_chevron_cards_print_on_one_page_each_side(): void
+    {
+        $school = $this->workingSchool();
+        $this->authorized_user(['issue id cards', 'print id cards']);
+        $student = StudentRecord::factory()->create(['school_id' => $school->id]);
+        $issued = app(IssueIdCredential::class)->issue(
+            IdCredentialSubjectType::StudentRecord,
+            $student->id,
+            $school,
+            auth()->user(),
+        );
+
+        foreach (['portrait-coral', 'landscape-coral', 'portrait-teal', 'portrait-indigo', 'portrait-forest'] as $designKey) {
+            $template = app(SaveIdCardTemplate::class)->save($school, [
+                'design_key' => $designKey,
+            ], auth()->user());
+
+            $pdf = app(IdCardPdfPrinter::class)->download(
+                $template,
+                [['credential' => $issued['credential'], 'token' => $issued['token']]],
+            )->getContent();
+
+            $this->assertSame(2, $this->pdfPageCount((string) $pdf), $designKey);
         }
     }
 
