@@ -16,6 +16,11 @@ class GuardianMarketingConsent extends Model
         'source',
         'wording_version',
         'consent_ref',
+        'form_id',
+        'captured_by',
+        'captured_at',
+        'last_delivery_status',
+        'last_delivery_at',
     ];
 
     /**
@@ -26,12 +31,27 @@ class GuardianMarketingConsent extends Model
         return [
             'opted_in_at' => 'datetime',
             'opted_out_at' => 'datetime',
+            'captured_at' => 'datetime',
+            'last_delivery_at' => 'datetime',
         ];
     }
 
     public function hasMarketingOptIn(): bool
     {
         return $this->opted_in_at !== null && $this->opted_out_at === null;
+    }
+
+    public function marketingStatus(): string
+    {
+        if ($this->opted_out_at !== null) {
+            return 'opted_out';
+        }
+
+        if ($this->opted_in_at !== null) {
+            return 'opted_in';
+        }
+
+        return 'unknown';
     }
 
     /**

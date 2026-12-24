@@ -24,14 +24,16 @@ class BeginAutom8WhatsappConnect
         User $admin,
         TenantWhatsappChannel $channel,
         ?School $campus = null,
+        string $path = 'A',
+        string $ownershipModel = 'company_owned',
     ): Autom8ConnectSession {
         if ((int) $channel->organization_id !== (int) $organization->id) {
             throw new InvalidArgumentException('Channel does not belong to this organization.');
         }
 
-        $displayName = $campus?->name ?? $organization->name;
+        $displayName = $campus !== null ? $campus->name : $organization->name;
 
-        return DB::transaction(function () use ($organization, $admin, $channel, $campus, $displayName): Autom8ConnectSession {
+        return DB::transaction(function () use ($organization, $admin, $channel, $campus, $displayName, $path, $ownershipModel): Autom8ConnectSession {
             $state = Str::random(64);
 
             $payload = [
@@ -40,6 +42,8 @@ class BeginAutom8WhatsappConnect
                 'campus_key' => $channel->campus_key,
                 'state' => $state,
                 'display_name' => $displayName,
+                'path' => $path,
+                'ownership_model' => $ownershipModel,
             ];
 
             $bodyJson = json_encode($payload, JSON_THROW_ON_ERROR);
@@ -62,21 +66,30 @@ class BeginAutom8WhatsappConnect
         });
     }
 
-    public function beginOrgDefault(Organization $organization, User $admin): Autom8ConnectSession
-    {
+    public function beginOrgDefault(
+        Organization $organization,
+        User $admin,
+        string $path = 'A',
+        string $ownershipModel = 'company_owned',
+    ): Autom8ConnectSession {
         $channel = $this->ensureChannel->forOrganizationDefault($organization);
 
-        return $this->begin($organization, $admin, $channel);
+        return $this->begin($organization, $admin, $channel, null, $path, $ownershipModel);
     }
 
-    public function beginForCampus(Organization $organization, School $campus, User $admin): Autom8ConnectSession
-    {
+    public function beginForCampus(
+        Organization $organization,
+        School $campus,
+        User $admin,
+        string $path = 'A',
+        string $ownershipModel = 'company_owned',
+    ): Autom8ConnectSession {
         if ((int) $campus->organization_id !== (int) $organization->id) {
             throw new InvalidArgumentException('Campus does not belong to this organization.');
         }
 
         $channel = $this->ensureChannel->forCampus($campus);
 
-        return $this->begin($organization, $admin, $channel, $campus);
+        return $this->begin($organization, $admin, $channel, $campus, $path, $ownershipModel);
     }
 }

@@ -74,7 +74,7 @@ class Autom8ConnectPhase2Test extends TestCase
             ->where('campus_key', TenantWhatsappChannel::ORG_CAMPUS_KEY)
             ->firstOrFail();
 
-        $this->assertSame(WhatsappChannelStatus::Connected, $channel->status);
+        $this->assertSame(WhatsappChannelStatus::Pending, $channel->status);
         $this->assertNotNull($channel->api_key);
         $this->assertNotNull($channel->webhook_secret_primary);
     }

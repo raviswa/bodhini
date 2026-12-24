@@ -3,29 +3,35 @@
 namespace App\Services\Autom8;
 
 use App\Models\Organization;
+use App\Models\ParentRecord;
 use App\Models\ProgramParticipation;
 use App\Models\StudentRecord;
 use App\Models\TenantWhatsappChannel;
 use App\Models\User;
+use App\Services\ParentApi\ParentApiPhone;
 use App\Services\ParentApi\ParentMenuCapabilities;
 use Illuminate\Support\Str;
 
 class Autom8LookupGuardianQuery
 {
-    public function __construct(private ParentMenuCapabilities $menuCapabilities) {}
+    public function __construct(
+        private ParentMenuCapabilities $menuCapabilities,
+        private ParentApiPhone $phones,
+    ) {}
 
     /**
      * @return array{phone: string, children: list<array{child_id: string, first_name: string, programme_types: list<string>, menu_capabilities: list<string>}>}|null
      */
     public function lookup(Organization $organization, TenantWhatsappChannel $channel, string $phoneE164): ?array
     {
-        $guardian = User::query()->where('phone', $phoneE164)->first();
+        $guardian = User::query()->whereIn('phone', $this->phones->variants($phoneE164))->first();
 
-        if ($guardian === null || $guardian->parentRecord === null) {
+        $parentRecord = $guardian?->parentRecord;
+        if ($guardian === null || !$parentRecord instanceof ParentRecord) {
             return null;
         }
 
-        $learnerIds = $guardian->parentRecord->students()->pluck('users.id');
+        $learnerIds = $parentRecord->students()->pluck('users.id');
 
         $schoolIds = $organization->schools()->pluck('id');
 

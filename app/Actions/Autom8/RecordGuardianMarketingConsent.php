@@ -15,6 +15,17 @@ class RecordGuardianMarketingConsent
         string $source,
         ?User $user = null,
     ): GuardianMarketingConsent {
+        $guardianSources = ['whatsapp', 'whatsapp_reply', 'guardian'];
+
+        $existing = GuardianMarketingConsent::query()
+            ->where('organization_id', $organization->id)
+            ->where('phone_e164', $phoneE164)
+            ->first();
+
+        if ($existing !== null && $existing->opted_out_at !== null && !in_array($source, $guardianSources, true)) {
+            return $existing;
+        }
+
         return GuardianMarketingConsent::query()->updateOrCreate(
             [
                 'organization_id' => $organization->id,
@@ -28,6 +39,23 @@ class RecordGuardianMarketingConsent
                 'consent_ref' => (string) Str::ulid(),
             ],
         );
+    }
+
+    public function recordStaffCapture(
+        Organization $organization,
+        string $phoneE164,
+        string $source,
+        string $formId,
+        User $capturedBy,
+    ): GuardianMarketingConsent {
+        $record = $this->recordOptIn($organization, $phoneE164, $source, $capturedBy);
+        $record->forceFill([
+            'form_id' => $formId,
+            'captured_by' => $capturedBy->name,
+            'captured_at' => now(),
+        ])->save();
+
+        return $record->refresh();
     }
 
     public function recordOptOut(Organization $organization, string $phoneE164, string $scope): GuardianMarketingConsent

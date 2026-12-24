@@ -3,13 +3,17 @@
 namespace Tests\Feature;
 
 use App\Actions\Organization\GrantOrganizationMembership;
+use App\Contracts\Autom8\Autom8PartnerClient;
 use App\Livewire\Layouts\Menu;
+use App\Livewire\OrganizationWhatsappConnect;
 use App\Models\Organization;
 use App\Models\School;
 use App\Models\TenantWhatsappChannel;
+use App\Models\User;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use RuntimeException;
 use Tests\TestCase;
 
 class OrganizationWhatsappPageTest extends TestCase
@@ -26,7 +30,7 @@ class OrganizationWhatsappPageTest extends TestCase
             ->get(route('organizations.whatsapp', $organization))
             ->assertOk()
             ->assertSee('School WhatsApp')
-            ->assertSee('Connect School WhatsApp');
+            ->assertSee('Connect WhatsApp');
 
         $this->assertDatabaseHas('tenant_whatsapp_channels', [
             'organization_id' => $organization->id,
@@ -72,6 +76,28 @@ class OrganizationWhatsappPageTest extends TestCase
             ->get(route('schools.settings'))
             ->assertOk()
             ->assertDontSee(route('organizations.whatsapp', $organization), false);
+    }
+
+    public function test_connect_shows_an_error_when_autom8_cannot_start_signup(): void
+    {
+        $organization = Organization::factory()->create();
+        $campus = School::factory()->create(['organization_id' => $organization->id]);
+        $manager = $this->memberOf($campus, User::factory()->create());
+        app(GrantOrganizationMembership::class)->grant($manager, $organization);
+        school_context()->set($campus, remember: false);
+        $manager->givePermissionTo(['whatsapp connect', 'read whatsapp channels']);
+
+        $this->mock(Autom8PartnerClient::class, function ($mock): void {
+            $mock->shouldReceive('createConnectSession')
+                ->once()
+                ->andThrow(new RuntimeException('AUTOM8 partner signing key is not configured.'));
+        });
+
+        Livewire::actingAs($manager)
+            ->test(OrganizationWhatsappConnect::class, ['organization' => $organization])
+            ->call('startConnect')
+            ->assertHasErrors(['connect'])
+            ->assertSee('WhatsApp setup could not start. Autom8 is unavailable or not configured on this server.');
     }
 
     public function test_organization_manager_with_connect_permission_can_open_page(): void

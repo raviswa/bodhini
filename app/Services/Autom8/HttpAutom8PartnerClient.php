@@ -70,4 +70,132 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
             'webhook_secret_id' => (string) $data['webhook_secret_id'],
         ];
     }
+
+    public function getConnection(string $externalOrgId, string $correlationId): array
+    {
+        $path = '/v1/partner/connections/'.$externalOrgId;
+        $signed = $this->signer->sign('GET', $path, '', $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->withHeaders($signed['headers'])
+            ->get($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 connection lookup failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json();
+
+        return $data;
+    }
+
+    public function linkExistingConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/link-existing';
+        $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->timeout(10)
+            ->connectTimeout(3)
+            ->withHeaders([
+                ...$signed['headers'],
+                'Idempotency-Key' => $idempotencyKey,
+            ])
+            ->withBody($bodyJson, 'application/json')
+            ->post($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 link existing failed: '.$response->status());
+        }
+
+        /** @var array{connection?: array<string, mixed>, credentials?: array<string, mixed>|null} $data */
+        $data = $response->json();
+
+        return [
+            'connection' => $data['connection'] ?? [],
+            'credentials' => $data['credentials'] ?? null,
+        ];
+    }
+
+    public function listLinkedContacts(string $externalOrgId, string $correlationId): array
+    {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/contacts';
+        $signed = $this->signer->sign('GET', $path, '', $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->timeout(10)
+            ->connectTimeout(3)
+            ->withHeaders($signed['headers'])
+            ->get($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 contact export failed: '.$response->status());
+        }
+
+        /** @var list<array{phone_e164: string, status: string, source: string|null, captured_at: string|null}> $contacts */
+        $contacts = $response->json('contacts') ?? [];
+
+        return $contacts;
+    }
+
+    public function captureMarketingConsent(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): void {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/consent';
+        $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->withHeaders([
+                ...$signed['headers'],
+                'Idempotency-Key' => $idempotencyKey,
+            ])
+            ->withBody($bodyJson, 'application/json')
+            ->post($path);
+
+        if ($response->status() === 409) {
+            throw new RuntimeException('opt_out_cannot_be_overridden');
+        }
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 consent capture failed: '.$response->status());
+        }
+    }
+
+    public function disconnectConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/disconnect';
+        $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->withHeaders([
+                ...$signed['headers'],
+                'Idempotency-Key' => $idempotencyKey,
+            ])
+            ->withBody($bodyJson, 'application/json')
+            ->post($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 disconnect failed: '.$response->status());
+        }
+
+        /** @var array{connection?: array<string, mixed>, export?: array<string, mixed>} $data */
+        $data = $response->json();
+
+        return [
+            'connection' => $data['connection'] ?? [],
+            'export' => $data['export'] ?? [],
+        ];
+    }
 }

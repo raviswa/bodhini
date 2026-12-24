@@ -10,16 +10,40 @@ use Illuminate\Support\Str;
  */
 class FakeAutom8PartnerClient implements Autom8PartnerClient
 {
-    /** @var array<string, array{state: string, claimed: bool}> */
+    /** @var array<string, array{state: string, claimed: bool, org?: string}> */
     public array $sessions = [];
+
+    /** @var array<string, array<string, mixed>> */
+    public array $connections = [];
+
+    /** @var array<string, true> */
+    public array $optedOut = [];
+
+    /** @var array<string, list<array{phone_e164: string, status: string, source: string|null, captured_at: string|null}>> */
+    public array $contacts = [];
 
     public function createConnectSession(string $bodyJson, string $idempotencyKey, string $correlationId): array
     {
-        /** @var array{state: string} $payload */
+        /** @var array{state: string, external_org_id?: string, path?: string, ownership_model?: string} $payload */
         $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
 
         $sessionId = (string) Str::ulid();
-        $this->sessions[$sessionId] = ['state' => $payload['state'], 'claimed' => false];
+        $orgId = (string) ($payload['external_org_id'] ?? '');
+        $this->sessions[$sessionId] = ['state' => $payload['state'], 'claimed' => false, 'org' => $orgId];
+        $this->connections[$orgId] = [
+            'external_org_id' => $orgId,
+            'state' => 'signup_in_progress',
+            'reason' => null,
+            'next_step' => 'Finish Meta signup, then wait for a test send and a webhook.',
+            'path' => (string) ($payload['path'] ?? 'A'),
+            'ownership_model' => (string) ($payload['ownership_model'] ?? 'company_owned'),
+            'phone_numbers' => [],
+            'checklist' => [],
+            'template_counts' => ['approved' => 0, 'pending' => 0, 'rejected' => 0],
+            'business_verification_complete' => false,
+            'test_send_succeeded' => false,
+            'webhook_received' => false,
+        ];
 
         return [
             'connect_session_id' => $sessionId,
@@ -58,6 +82,108 @@ class FakeAutom8PartnerClient implements Autom8PartnerClient
             'api_key' => 'a8k_fake_'.Str::random(24),
             'webhook_secret' => 'whsec_'.Str::random(32),
             'webhook_secret_id' => 'whsecid_'.Str::random(8),
+        ];
+    }
+
+    public function getConnection(string $externalOrgId, string $correlationId): array
+    {
+        return $this->connections[$externalOrgId] ?? [
+            'external_org_id' => $externalOrgId,
+            'state' => 'not_linked',
+            'reason' => null,
+            'next_step' => null,
+            'path' => null,
+            'ownership_model' => 'company_owned',
+            'phone_numbers' => [],
+            'checklist' => [],
+            'template_counts' => ['approved' => 0, 'pending' => 0, 'rejected' => 0],
+            'business_verification_complete' => false,
+            'test_send_succeeded' => false,
+            'webhook_received' => false,
+        ];
+    }
+
+    public function linkExistingConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        /** @var array{autom8_tenant_id?: string} $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->connections[$externalOrgId] = [
+            'external_org_id' => $externalOrgId,
+            'state' => 'signup_in_progress',
+            'reason' => null,
+            'next_step' => 'Existing Autom8 number linked. Connected only after a real test send and a received webhook.',
+            'path' => 'link_existing',
+            'ownership_model' => 'company_owned',
+            'messaging_account_id' => 'waba-linked',
+            'whatsapp_account_id' => 'waba-linked',
+            'autom8_tenant_id' => (string) ($payload['autom8_tenant_id'] ?? ''),
+            'phone_numbers' => [[
+                'phone_number_id' => 'phone-linked',
+                'display_phone_number' => '918248261386',
+                'branch_keys' => ['org'],
+            ]],
+            'checklist' => [],
+            'template_counts' => ['approved' => 0, 'pending' => 0, 'rejected' => 0],
+            'business_verification_complete' => false,
+            'test_send_succeeded' => false,
+            'webhook_received' => false,
+            'linked' => true,
+        ];
+
+        return [
+            'connection' => $this->connections[$externalOrgId],
+            'credentials' => [
+                'workspace_id' => (string) Str::ulid(),
+                'channel_id' => (string) Str::ulid(),
+                'webhook_channel_uuid' => (string) Str::uuid(),
+                'api_key' => 'a8k_fake_'.Str::random(24),
+                'webhook_secret' => 'whsec_'.Str::random(32),
+                'webhook_secret_id' => 'whsecid_'.Str::random(8),
+            ],
+        ];
+    }
+
+    public function listLinkedContacts(string $externalOrgId, string $correlationId): array
+    {
+        return $this->contacts[$externalOrgId] ?? [];
+    }
+
+    public function captureMarketingConsent(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): void {
+        /** @var array{phone_e164?: string} $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+        $key = $externalOrgId.'|'.(string) ($payload['phone_e164'] ?? '');
+
+        if (isset($this->optedOut[$key])) {
+            throw new \RuntimeException('opt_out_cannot_be_overridden');
+        }
+    }
+
+    public function disconnectConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $this->connections[$externalOrgId] = [
+            ...$this->getConnection($externalOrgId, $correlationId),
+            'state' => 'disconnected',
+            'phone_numbers' => [],
+            'next_step' => 'Autom8 access is removed. The school still owns the Messaging account.',
+        ];
+
+        return [
+            'connection' => $this->connections[$externalOrgId],
+            'export' => ['waba_deleted' => false, 'templates' => [], 'opt_outs' => []],
         ];
     }
 }

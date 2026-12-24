@@ -30,4 +30,41 @@ interface Autom8PartnerClient
         string $idempotencyKey,
         string $correlationId,
     ): array;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function getConnection(string $externalOrgId, string $correlationId): array;
+
+    /**
+     * @return array{connection: array<string, mixed>, credentials: array<string, mixed>|null}
+     */
+    public function linkExistingConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array;
+
+    /**
+     * @return list<array{phone_e164: string, status: string, source: string|null, captured_at: string|null}>
+     */
+    public function listLinkedContacts(string $externalOrgId, string $correlationId): array;
+
+    public function captureMarketingConsent(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): void;
+
+    /**
+     * @return array{connection: array<string, mixed>, export: array<string, mixed>}
+     */
+    public function disconnectConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array;
 }

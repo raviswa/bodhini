@@ -8,6 +8,7 @@ use App\Enums\WhatsappTemplateBindingStatus;
 use App\Enums\WhatsappTemplateCategory;
 use App\Models\Autom8OutboxEvent;
 use App\Models\Autom8WebhookEvent;
+use App\Models\GuardianMarketingConsent;
 use App\Models\Organization;
 use App\Models\StudentRecord;
 use App\Models\TenantWhatsappChannel;
@@ -266,5 +267,16 @@ class ProcessAutom8WebhookEnvelope
             ->update([
                 'last_error' => isset($data['status']) ? 'delivery:'.(string) $data['status'] : null,
             ]);
+
+        $recipient = (string) ($data['recipient'] ?? '');
+        if ($recipient !== '' && isset($data['status'])) {
+            GuardianMarketingConsent::query()
+                ->where('organization_id', $channel->organization_id)
+                ->where('phone_e164', $recipient)
+                ->update([
+                    'last_delivery_status' => (string) $data['status'],
+                    'last_delivery_at' => now(),
+                ]);
+        }
     }
 }

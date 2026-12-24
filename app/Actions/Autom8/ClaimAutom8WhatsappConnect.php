@@ -60,8 +60,8 @@ class ClaimAutom8WhatsappConnect
                 'webhook_secret_primary_version' => 1,
                 'webhook_secret_secondary' => null,
                 'webhook_secret_secondary_version' => null,
-                'status' => WhatsappChannelStatus::Connected,
-                'connected_at' => now(),
+                'status' => WhatsappChannelStatus::Pending,
+                'connected_at' => null,
                 'disconnected_at' => null,
             ])->save();
 

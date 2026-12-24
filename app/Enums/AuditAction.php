@@ -862,6 +862,21 @@ enum AuditAction: string
     case WhatsappHandoffReplied = 'whatsapp_handoff.replied';
 
     /**
+     * Staff recorded marketing consent evidence for a guardian.
+     */
+    case GuardianMarketingConsentCaptured = 'guardian_marketing_consent.captured';
+
+    /**
+     * An organization was linked to an existing Autom8 WhatsApp tenant.
+     */
+    case WhatsappExistingConnectionLinked = 'whatsapp_existing_connection.linked';
+
+    /**
+     * An organization unlinked its current WhatsApp number so a different WABA API number can be attached.
+     */
+    case WhatsappNumberChangeStarted = 'whatsapp_number.change_started';
+
+    /**
      * A campus pushed its FAQ to the WhatsApp assistant.
      */
     case KnowledgeBaseSynced = 'knowledge_base.synced';
@@ -1103,6 +1118,9 @@ enum AuditAction: string
             self::GuardianLeaveDecided => 'Guardian leave answered',
             self::WhatsappHandoffRecorded => 'WhatsApp handoff recorded',
             self::WhatsappHandoffReplied => 'WhatsApp handoff answered',
+            self::GuardianMarketingConsentCaptured => 'Guardian marketing consent captured',
+            self::WhatsappExistingConnectionLinked => 'Existing Autom8 WhatsApp number linked',
+            self::WhatsappNumberChangeStarted => 'WhatsApp number change started',
             self::KnowledgeBaseSynced => 'WhatsApp FAQ synced',
             self::ParentDeepLinkIssued => 'Parent deep link issued',
             self::ParentDeepLinkOpened => 'Parent deep link opened',

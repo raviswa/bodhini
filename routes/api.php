@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Autom8\Autom8ChannelWebhookController;
 use App\Http\Controllers\Api\Autom8\Autom8ConnectCallbackController;
+use App\Http\Controllers\Api\Autom8\Autom8ConnectionChangedController;
 use App\Http\Controllers\Api\Autom8\Autom8ReferralController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildAttendanceLookupController;
 use App\Http\Controllers\Api\Autom8\Lookup\Autom8ChildDetailsPatchController;
@@ -63,6 +64,9 @@ Route::post('webhooks/razorpay/{school}', RazorpayUpiWebhookController::class)
 
 Route::post('v1/autom8/partner/connect-completed', Autom8ConnectCallbackController::class)
     ->name('api.autom8.partner.connect-completed');
+
+Route::post('v1/autom8/partner/connection-changed', Autom8ConnectionChangedController::class)
+    ->name('api.autom8.partner.connection-changed');
 
 Route::post('v1/autom8/channels/{webhookChannelUuid}/events', Autom8ChannelWebhookController::class)
     ->name('api.autom8.channels.events');
