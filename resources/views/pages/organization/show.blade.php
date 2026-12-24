@@ -27,6 +27,7 @@
                 @can('viewReports', $organization)
                     <april:button-link href="{{ route('organizations.dashboard', $organization) }}" variant="outline">Organization overview</april:button-link>
                 @endcan
+                <april:button-link href="{{ route('organizations.whatsapp', $organization) }}" variant="outline">School WhatsApp</april:button-link>
                 @can('manageMembers', $organization)
                     <april:button-link href="{{ route('organizations.members.index', $organization) }}" variant="outline">Members</april:button-link>
                 @endcan

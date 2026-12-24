@@ -98,14 +98,24 @@ class Menu extends Component
                 'route' => 'schools.index',
                 'can' => 'read school',
             ],
-            ...($organization === null ? [] : [[
-                'type' => 'menu-item',
-                'icon' => 'calendar-range',
-                'text' => 'Calendar templates',
-                'route' => 'organizations.calendar-templates.index',
-                'parameters' => [$organization],
-                'visible' => $user->can('view', $organization),
-            ]]),
+            ...($organization === null ? [] : [
+                [
+                    'type' => 'menu-item',
+                    'icon' => 'message-circle',
+                    'text' => 'School WhatsApp',
+                    'route' => 'organizations.whatsapp',
+                    'parameters' => [$organization],
+                    'visible' => $user->can('view', $organization),
+                ],
+                [
+                    'type' => 'menu-item',
+                    'icon' => 'calendar-range',
+                    'text' => 'Calendar templates',
+                    'route' => 'organizations.calendar-templates.index',
+                    'parameters' => [$organization],
+                    'visible' => $user->can('view', $organization),
+                ],
+            ]),
             ['header' => 'Setup'],
             [
                 'type' => 'menu-item',

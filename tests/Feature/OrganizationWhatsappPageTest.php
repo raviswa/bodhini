@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Actions\Organization\GrantOrganizationMembership;
+use App\Livewire\Layouts\Menu;
 use App\Models\Organization;
 use App\Models\School;
 use App\Models\TenantWhatsappChannel;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class OrganizationWhatsappPageTest extends TestCase
@@ -30,6 +32,46 @@ class OrganizationWhatsappPageTest extends TestCase
             'organization_id' => $organization->id,
             'campus_key' => TenantWhatsappChannel::ORG_CAMPUS_KEY,
         ]);
+    }
+
+    public function test_the_organization_page_and_sidebar_offer_school_whatsapp(): void
+    {
+        $organization = Organization::query()->firstOrFail();
+        $whatsappUrl = route('organizations.whatsapp', $organization);
+
+        $this->platform_admin()
+            ->get(route('organizations.show', $organization))
+            ->assertOk()
+            ->assertSee('School WhatsApp')
+            ->assertSee($whatsappUrl, false);
+
+        Livewire::test(Menu::class)
+            ->assertSee('School WhatsApp')
+            ->assertSee($whatsappUrl, false);
+    }
+
+    public function test_school_setup_links_to_school_whatsapp_when_the_person_can_open_the_organization(): void
+    {
+        $school = $this->workingSchool();
+        $organization = $school->organization;
+        $this->assertNotNull($organization);
+
+        $this->platform_admin($school)
+            ->get(route('schools.settings'))
+            ->assertOk()
+            ->assertSee(route('organizations.whatsapp', $organization), false);
+    }
+
+    public function test_school_setup_hides_school_whatsapp_when_the_person_cannot_open_the_organization(): void
+    {
+        $school = $this->workingSchool();
+        $organization = $school->organization;
+        $this->assertNotNull($organization);
+
+        $this->authorized_user(['manage school settings'], $school)
+            ->get(route('schools.settings'))
+            ->assertOk()
+            ->assertDontSee(route('organizations.whatsapp', $organization), false);
     }
 
     public function test_organization_manager_with_connect_permission_can_open_page(): void

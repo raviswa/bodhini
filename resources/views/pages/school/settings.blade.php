@@ -18,6 +18,14 @@
             ['label' => 'School language', 'icon' => 'lucide-languages', 'href' => route('schools.operating-profile.edit')],
             ['label' => 'School features', 'icon' => 'lucide-sliders-horizontal', 'href' => route('schools.features.edit')],
         ];
+        $whatsappOrganization = $school->organization;
+        if ($whatsappOrganization !== null && auth()->user()->can('view', $whatsappOrganization)) {
+            $dayToDay[] = [
+                'label' => 'School WhatsApp',
+                'icon' => 'lucide-message-circle',
+                'href' => route('organizations.whatsapp', $whatsappOrganization),
+            ];
+        }
         // Only offer the areas this person can open.
         $dayToDay = array_filter($dayToDay, fn (array $area): bool => !isset($area['can']) || auth()->user()->can($area['can']));
     @endphp
