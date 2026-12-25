@@ -20,6 +20,7 @@ use App\Services\Autom8\Autom8PartnerRequestSigner;
 use App\Services\Autom8\FakeAutom8PartnerClient;
 use App\Traits\FeatureTestTrait;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -207,6 +208,42 @@ class WhatsappOnboardingPhase2bTest extends TestCase
             ->call('disconnectWhatsapp')
             ->assertHasNoErrors()
             ->assertSee('was not deleted');
+
+        $this->assertSame(
+            WhatsappConnectionState::Disconnected,
+            WhatsappConnection::query()->where('organization_id', $organization->id)->firstOrFail()->state,
+        );
+    }
+
+    public function test_disconnect_timeout_still_mirrors_autom8_when_the_partner_call_fails(): void
+    {
+        [$organization, $manager] = $this->manager();
+
+        $this->mock(Autom8PartnerClient::class, function ($mock) use ($organization): void {
+            $mock->shouldReceive('getConnection')
+                ->andReturn([
+                    'external_org_id' => $organization->public_id,
+                    'state' => 'disconnected',
+                    'path' => 'G',
+                    'phone_numbers' => [],
+                    'checklist' => [],
+                    'template_counts' => ['approved' => 0, 'pending' => 0, 'rejected' => 0],
+                    'test_send_succeeded' => true,
+                    'webhook_received' => false,
+                    'next_step' => 'Autom8 access is removed. The school still owns the Messaging account.',
+                ]);
+            $mock->shouldReceive('disconnectConnection')
+                ->once()
+                ->andThrow(new ConnectionException('Operation timed out'));
+            $mock->shouldReceive('listLinkedContacts')->andReturn([]);
+        });
+
+        Livewire::actingAs($manager)
+            ->test(OrganizationWhatsappConnect::class, ['organization' => $organization])
+            ->call('disconnectWhatsapp')
+            ->assertHasErrors(['connect'])
+            ->assertSee('Connect WhatsApp')
+            ->assertSee('wire:target="startConnect"', false);
 
         $this->assertSame(
             WhatsappConnectionState::Disconnected,

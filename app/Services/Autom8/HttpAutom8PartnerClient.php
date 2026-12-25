@@ -3,6 +3,7 @@
 namespace App\Services\Autom8;
 
 use App\Contracts\Autom8\Autom8PartnerClient;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -15,7 +16,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connect-sessions';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+        $response = $this->http()
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -46,7 +47,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connect-sessions/'.$connectSessionId.'/claim';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+        $response = $this->http()
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -76,7 +77,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId;
         $signed = $this->signer->sign('GET', $path, '', $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+        $response = $this->http()
             ->withHeaders($signed['headers'])
             ->get($path);
 
@@ -99,9 +100,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId.'/link-existing';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
-            ->timeout(10)
-            ->connectTimeout(3)
+        $response = $this->http()
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -127,9 +126,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId.'/contacts';
         $signed = $this->signer->sign('GET', $path, '', $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
-            ->timeout(10)
-            ->connectTimeout(3)
+        $response = $this->http()
             ->withHeaders($signed['headers'])
             ->get($path);
 
@@ -152,7 +149,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId.'/consent';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+        $response = $this->http()
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -178,9 +175,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId.'/disconnect';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
-            ->timeout(15)
-            ->connectTimeout(3)
+        $response = $this->http()
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -210,9 +205,7 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $path = '/v1/partner/connections/'.$externalOrgId.'/test-send';
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
-        $response = Http::baseUrl((string) config('autom8.api_base_url'))
-            ->timeout(20)
-            ->connectTimeout(3)
+        $response = $this->http(20)
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -228,5 +221,12 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $data = $response->json();
 
         return $data;
+    }
+
+    private function http(int $timeoutSeconds = 10): PendingRequest
+    {
+        return Http::baseUrl((string) config('autom8.api_base_url'))
+            ->timeout($timeoutSeconds)
+            ->connectTimeout(3);
     }
 }

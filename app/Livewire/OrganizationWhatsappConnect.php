@@ -290,6 +290,14 @@ class OrganizationWhatsappConnect extends Component
             $this->disconnect_export = $result['export'];
         } catch (Throwable $exception) {
             report($exception);
+
+            try {
+                $remote = $partner->getConnection((string) $this->organization->public_id, (string) Str::ulid());
+                $mirror->mirror($this->organization, $remote);
+            } catch (Throwable $refreshException) {
+                report($refreshException);
+            }
+
             $this->addError('connect', $this->autom8UnavailableMessage());
 
             return;

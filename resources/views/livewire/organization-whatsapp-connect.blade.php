@@ -29,7 +29,7 @@
             @if (($connection->phone_numbers ?? []) !== [] && !$connection->test_send_succeeded)
                 <p>Send a connection test to the configured test number. This does not message a parent.</p>
                 @can('connect', $orgChannel)
-                    <april:button type="button" variant="outline" wire:click="sendTestMessage" wire:loading.attr="disabled">
+                    <april:button type="button" variant="outline" wire:click="sendTestMessage" wire:loading.attr="disabled" wire:target="sendTestMessage">
                         Send connection test
                     </april:button>
                 @endcan
@@ -68,7 +68,7 @@
             <slot:content class="space-y-4">
                 <p class="text-sm text-muted-foreground">The school can move to a different WABA API number. Changing the number unlinks {{ $currentWhatsappNumber }} from Bodhini. An existing Autom8 number stays on Autom8. After that, link another existing Autom8 number or connect a new WABA API number.</p>
                 @can('connect', $orgChannel)
-                    <april:button type="button" variant="outline" wire:click="changeWhatsappNumber" wire:confirm="Change the WhatsApp number for this school? {{ $currentWhatsappNumber }} will be unlinked from Bodhini." wire:loading.attr="disabled">
+                    <april:button type="button" variant="outline" wire:click="changeWhatsappNumber" wire:confirm="Change the WhatsApp number for this school? {{ $currentWhatsappNumber }} will be unlinked from Bodhini." wire:loading.attr="disabled" wire:target="changeWhatsappNumber">
                         Change WhatsApp number
                     </april:button>
                 @endcan
@@ -86,7 +86,7 @@
                     <input id="autom8-tenant-id" wire:model="autom8_tenant_id" class="h-10 max-w-xl rounded-md border border-input bg-background px-3 text-sm" {{ field_error_bindings('autom8_tenant_id') }}>
                     <x-field-error name="autom8_tenant_id" />
                 </div>
-                <april:button type="button" wire:click="linkExisting" wire:loading.attr="disabled">
+                <april:button type="button" wire:click="linkExisting" wire:loading.attr="disabled" wire:target="linkExisting">
                     Link existing number
                 </april:button>
             @else
@@ -151,10 +151,10 @@
 
             @can('connect', $channel)
                 <div class="flex flex-wrap gap-2">
-                    <april:button type="button" wire:click="startConnect" wire:loading.attr="disabled">
+                    <april:button type="button" wire:click="startConnect" wire:loading.attr="disabled" wire:target="startConnect">
                         Connect WhatsApp
                     </april:button>
-                    <april:button type="button" variant="outline" wire:click="disconnectWhatsapp" wire:loading.attr="disabled">
+                    <april:button type="button" variant="outline" wire:click="disconnectWhatsapp" wire:confirm="Disconnect Autom8 from this school? The Messaging account stays with the school." wire:loading.attr="disabled" wire:target="disconnectWhatsapp">
                         Disconnect Autom8
                     </april:button>
                 </div>
@@ -228,8 +228,8 @@
                 <x-display-validation-errors errorBag="marketing" />
                 @can('sendBroadcasts', $channel)
                     <div class="flex flex-wrap gap-2">
-                        <april:button type="button" variant="outline" wire:click="syncMarketingAudience" wire:loading.attr="disabled">Sync audience</april:button>
-                        <april:button type="button" wire:click="launchMarketing" wire:loading.attr="disabled">Open marketing console</april:button>
+                        <april:button type="button" variant="outline" wire:click="syncMarketingAudience" wire:loading.attr="disabled" wire:target="syncMarketingAudience">Sync audience</april:button>
+                        <april:button type="button" wire:click="launchMarketing" wire:loading.attr="disabled" wire:target="launchMarketing">Open marketing console</april:button>
                     </div>
                 @endcan
             </slot:content>

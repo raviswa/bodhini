@@ -30,7 +30,8 @@ class OrganizationWhatsappPageTest extends TestCase
             ->get(route('organizations.whatsapp', $organization))
             ->assertOk()
             ->assertSee('School WhatsApp')
-            ->assertSee('Connect WhatsApp');
+            ->assertSee('Connect WhatsApp')
+            ->assertSee('wire:target="startConnect"', false);
 
         $this->assertDatabaseHas('tenant_whatsapp_channels', [
             'organization_id' => $organization->id,

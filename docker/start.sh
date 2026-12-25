@@ -29,4 +29,7 @@ php artisan skuul:restore-public-files --no-interaction
 # Fail the deploy when a known Postgres chain break still lives in the queries.
 php artisan skuul:smoke-queries --no-interaction
 php -r "echo 'PHP memory_limit='.ini_get('memory_limit').PHP_EOL;"
+# artisan serve is otherwise single-threaded. Autom8 partner callbacks must be
+# able to land while a Livewire WhatsApp request is still waiting on Autom8.
+export PHP_CLI_SERVER_WORKERS="${PHP_CLI_SERVER_WORKERS:-4}"
 exec php artisan serve --host=0.0.0.0 --port="${PORT:-8080}" --no-reload
