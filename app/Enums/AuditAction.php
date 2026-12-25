@@ -877,6 +877,11 @@ enum AuditAction: string
     case WhatsappNumberChangeStarted = 'whatsapp_number.change_started';
 
     /**
+     * Staff asked Autom8 to send the WhatsApp connection test message.
+     */
+    case WhatsappConnectTestSent = 'whatsapp_connect.test_sent';
+
+    /**
      * A campus pushed its FAQ to the WhatsApp assistant.
      */
     case KnowledgeBaseSynced = 'knowledge_base.synced';
@@ -1121,6 +1126,7 @@ enum AuditAction: string
             self::GuardianMarketingConsentCaptured => 'Guardian marketing consent captured',
             self::WhatsappExistingConnectionLinked => 'Existing Autom8 WhatsApp number linked',
             self::WhatsappNumberChangeStarted => 'WhatsApp number change started',
+            self::WhatsappConnectTestSent => 'WhatsApp connection test sent',
             self::KnowledgeBaseSynced => 'WhatsApp FAQ synced',
             self::ParentDeepLinkIssued => 'Parent deep link issued',
             self::ParentDeepLinkOpened => 'Parent deep link opened',

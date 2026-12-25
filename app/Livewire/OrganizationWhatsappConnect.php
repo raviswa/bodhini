@@ -10,6 +10,7 @@ use App\Actions\Autom8\EnsureTenantWhatsappChannel;
 use App\Actions\Autom8\LaunchAutom8MarketingSession;
 use App\Actions\Autom8\LinkExistingAutom8Whatsapp;
 use App\Actions\Autom8\MirrorAutom8WhatsappConnection;
+use App\Actions\Autom8\SendAutom8WhatsappTest;
 use App\Actions\Autom8\SyncAutom8MarketingAudience;
 use App\Contracts\Autom8\Autom8PartnerClient;
 use App\Enums\WhatsappConnectionState;
@@ -214,6 +215,27 @@ class OrganizationWhatsappConnect extends Component
 
         $this->active_connect_session_id = null;
         $this->notify('Signup credentials are stored. The number is connected only after Autom8 records a test send and a webhook.');
+    }
+
+    public function sendTestMessage(SendAutom8WhatsappTest $sendTest): void
+    {
+        $channel = app(EnsureTenantWhatsappChannel::class)->forOrganizationDefault($this->organization);
+        Gate::authorize('connect', $channel);
+
+        try {
+            $sendTest->send($this->organization);
+        } catch (InvalidArgumentException $exception) {
+            $this->addError('connect', $exception->getMessage());
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->addError('connect', $this->autom8UnavailableMessage());
+
+            return;
+        }
+
+        $this->notify('Test message sent. Connected only after Autom8 also receives a webhook for this number.');
     }
 
     public function captureConsent(CaptureGuardianMarketingConsent $capture): void
@@ -444,7 +466,10 @@ class OrganizationWhatsappConnect extends Component
                 ->where('organization_id', $this->organization->id)
                 ->where('admin_user_id', auth()->id())
                 ->whereNull('claimed_at')
-                ->where('expires_at', '>', now())
+                ->where(function ($query): void {
+                    $query->where('expires_at', '>', now())
+                        ->orWhereNotNull('callback_received_at');
+                })
                 ->latest('id')
                 ->first();
         }

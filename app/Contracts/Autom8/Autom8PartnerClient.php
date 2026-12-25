@@ -8,13 +8,13 @@ namespace App\Contracts\Autom8;
 interface Autom8PartnerClient
 {
     /**
-     * @param  array{partner: string, external_org_id: string, campus_key: string, state: string, display_name?: string}  $payload
+     * @param  string  $bodyJson  JSON payload with partner, external_org_id, campus_key, state, and optional display_name
      * @return array{connect_session_id: string, expires_at: string, connect_url: string}
      */
     public function createConnectSession(string $bodyJson, string $idempotencyKey, string $correlationId): array;
 
     /**
-     * @param  array{state: string}  $payload
+     * @param  string  $bodyJson  JSON payload with state
      * @return array{
      *     workspace_id: string,
      *     channel_id: string,
@@ -62,6 +62,16 @@ interface Autom8PartnerClient
      * @return array{connection: array<string, mixed>, export: array<string, mixed>}
      */
     public function disconnectConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function testSendConnection(
         string $externalOrgId,
         string $bodyJson,
         string $idempotencyKey,

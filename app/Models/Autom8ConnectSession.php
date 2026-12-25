@@ -37,13 +37,12 @@ class Autom8ConnectSession extends Model
 
     public function isExpired(): bool
     {
-        return $this->expires_at->isPast();
+        return now()->gte($this->expires_at);
     }
 
     public function isClaimable(): bool
     {
         return $this->claimed_at === null
-            && !$this->isExpired()
             && $this->callback_received_at !== null
             && $this->autom8_connect_session_id !== null;
     }

@@ -26,6 +26,14 @@
             @if ($connection->next_step)
                 <p class="text-muted-foreground">{{ $connection->next_step }}</p>
             @endif
+            @if (($connection->phone_numbers ?? []) !== [] && !$connection->test_send_succeeded)
+                <p>Send a connection test to the configured test number. This does not message a parent.</p>
+                @can('connect', $orgChannel)
+                    <april:button type="button" variant="outline" wire:click="sendTestMessage" wire:loading.attr="disabled">
+                        Send connection test
+                    </april:button>
+                @endcan
+            @endif
             <p class="text-muted-foreground">Autom8 is the source of truth. This page mirrors that status. Connected requires a successful test send and a received webhook.</p>
             <ul class="list-disc space-y-1 pl-5">
                 @foreach (($connection->checklist ?? []) as $item)

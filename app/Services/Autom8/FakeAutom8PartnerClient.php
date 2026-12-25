@@ -186,4 +186,22 @@ class FakeAutom8PartnerClient implements Autom8PartnerClient
             'export' => ['waba_deleted' => false, 'templates' => [], 'opt_outs' => []],
         ];
     }
+
+    public function testSendConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $connection = $this->getConnection($externalOrgId, $correlationId);
+        $connection['test_send_succeeded'] = true;
+        $connection['next_step'] = 'Wait for Autom8 to receive a WhatsApp webhook for this number.';
+        if (($connection['webhook_received'] ?? false) === true) {
+            $connection['state'] = 'connected';
+            $connection['next_step'] = null;
+        }
+        $this->connections[$externalOrgId] = $connection;
+
+        return $connection;
+    }
 }

@@ -179,6 +179,8 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
 
         $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->timeout(15)
+            ->connectTimeout(3)
             ->withHeaders([
                 ...$signed['headers'],
                 'Idempotency-Key' => $idempotencyKey,
@@ -197,5 +199,34 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
             'connection' => $data['connection'] ?? [],
             'export' => $data['export'] ?? [],
         ];
+    }
+
+    public function testSendConnection(
+        string $externalOrgId,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/test-send';
+        $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
+
+        $response = Http::baseUrl((string) config('autom8.api_base_url'))
+            ->timeout(20)
+            ->connectTimeout(3)
+            ->withHeaders([
+                ...$signed['headers'],
+                'Idempotency-Key' => $idempotencyKey,
+            ])
+            ->withBody($bodyJson, 'application/json')
+            ->post($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 test send failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json();
+
+        return $data;
     }
 }
