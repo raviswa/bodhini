@@ -179,7 +179,9 @@ class WhatsappLinkExistingPilotTest extends TestCase
         $this->platform_admin()
             ->get(route('organizations.whatsapp', $organization))
             ->assertOk()
-            ->assertSee('Connected');
+            ->assertSee('Connected')
+            ->assertDontSee('wire:target="startConnect"', false)
+            ->assertSee('Disconnect Autom8');
 
         $this->assertSame(
             WhatsappConnectionState::Connected,

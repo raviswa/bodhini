@@ -151,9 +151,11 @@
 
             @can('connect', $channel)
                 <div class="flex flex-wrap gap-2">
-                    <april:button type="button" wire:click="startConnect" wire:loading.attr="disabled" wire:target="startConnect">
-                        Connect WhatsApp
-                    </april:button>
+                    @if ($connection->state !== \App\Enums\WhatsappConnectionState::Connected)
+                        <april:button type="button" wire:click="startConnect" wire:loading.attr="disabled" wire:target="startConnect">
+                            Connect WhatsApp
+                        </april:button>
+                    @endif
                     <april:button type="button" variant="outline" wire:click="disconnectWhatsapp" wire:confirm="Disconnect Autom8 from this school? The Messaging account stays with the school." wire:loading.attr="disabled" wire:target="disconnectWhatsapp">
                         Disconnect Autom8
                     </april:button>

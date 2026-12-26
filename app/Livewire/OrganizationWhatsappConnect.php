@@ -118,6 +118,13 @@ class OrganizationWhatsappConnect extends Component
 
         Gate::authorize('connect', $channel);
 
+        $mirrored = WhatsappConnection::query()->where('organization_id', $this->organization->id)->first();
+        if ($mirrored?->state === WhatsappConnectionState::Connected) {
+            $this->addError('connect', 'This WhatsApp number is already connected. Disconnect Autom8 before connecting a different sender.');
+
+            return;
+        }
+
         try {
             $session = $this->sender_scope === 'org'
                 ? $begin->beginOrgDefault($this->organization, auth()->user(), $this->onboarding_path, $this->ownership_model)
@@ -331,8 +338,23 @@ class OrganizationWhatsappConnect extends Component
             return null;
         }
 
-        return $connection->currentDisplayNumber()
-            ?: (filled($channel->display_phone_number) ? (string) $channel->display_phone_number : null);
+        $fromConnection = $connection->currentDisplayNumber();
+
+        if ($fromConnection !== null) {
+            return $fromConnection;
+        }
+
+        if (filled($channel->display_phone_number)) {
+            return (string) $channel->display_phone_number;
+        }
+
+        $fromMappedChannel = TenantWhatsappChannel::query()
+            ->where('organization_id', $this->organization->id)
+            ->whereNotNull('display_phone_number')
+            ->where('display_phone_number', '!=', '')
+            ->value('display_phone_number');
+
+        return is_string($fromMappedChannel) && $fromMappedChannel !== '' ? $fromMappedChannel : null;
     }
 
     private function notLinkedConnection(): WhatsappConnection

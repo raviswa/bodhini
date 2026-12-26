@@ -5,11 +5,14 @@ namespace App\Actions\Autom8;
 use App\Enums\WhatsappChannelStatus;
 use App\Enums\WhatsappConnectionState;
 use App\Models\Organization;
+use App\Models\School;
 use App\Models\TenantWhatsappChannel;
 use App\Models\WhatsappConnection;
 
 class MirrorAutom8WhatsappConnection
 {
+    public function __construct(private EnsureTenantWhatsappChannel $ensureChannel) {}
+
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -51,35 +54,75 @@ class MirrorAutom8WhatsappConnection
             default => WhatsappChannelStatus::Pending,
         };
 
-        TenantWhatsappChannel::query()
+        $disconnected = in_array($state, [
+            WhatsappConnectionState::Disconnected,
+            WhatsappConnectionState::NotLinked,
+            WhatsappConnectionState::NotStarted,
+        ], true);
+
+        $phone = $connection->phone_numbers[0] ?? null;
+        $keepNumber = !$disconnected && is_array($phone) && (
+            $connection->currentDisplayNumber() !== null
+            || filled($phone['phone_number_id'] ?? null)
+        );
+
+        $branchKeys = [];
+        if ($keepNumber) {
+            $branchKeys = is_array($phone['branch_keys'] ?? null)
+                ? array_values(array_filter(array_map(strval(...), $phone['branch_keys'])))
+                : [];
+
+            if ($branchKeys === []) {
+                $branchKeys = [TenantWhatsappChannel::ORG_CAMPUS_KEY];
+            }
+
+            $this->ensureMappedChannels($organization, $branchKeys);
+        }
+
+        $channels = TenantWhatsappChannel::query()
             ->where('organization_id', $organization->id)
-            ->update([
-                'status' => $channelStatus->value,
+            ->get();
+
+        foreach ($channels as $channel) {
+            $ownsNumber = $keepNumber && in_array($channel->campus_key, $branchKeys, true);
+
+            $channel->forceFill([
+                'status' => $ownsNumber || !$keepNumber
+                    ? $channelStatus
+                    : WhatsappChannelStatus::Disconnected,
                 'quality_rating' => $connection->quality_rating,
                 'messaging_limit_tier' => $connection->messaging_limit_tier,
-                'waba_id' => $connection->messaging_account_id,
-            ]);
-
-        $orgChannel = TenantWhatsappChannel::query()
-            ->where('organization_id', $organization->id)
-            ->where('campus_key', TenantWhatsappChannel::ORG_CAMPUS_KEY)
-            ->first();
-
-        if ($orgChannel instanceof TenantWhatsappChannel) {
-            $phone = $connection->phone_numbers[0] ?? null;
-            $keepNumber = $connection->currentDisplayNumber() !== null
-                || (is_array($phone) && filled($phone['phone_number_id'] ?? null) && !in_array($state, [
-                    WhatsappConnectionState::Disconnected,
-                    WhatsappConnectionState::NotLinked,
-                    WhatsappConnectionState::NotStarted,
-                ], true));
-
-            $orgChannel->forceFill([
-                'phone_number_id' => $keepNumber ? ($phone['phone_number_id'] ?? null) : null,
-                'display_phone_number' => $keepNumber ? ($phone['display_phone_number'] ?? null) : null,
+                'waba_id' => $ownsNumber || !$keepNumber
+                    ? $connection->messaging_account_id
+                    : $channel->waba_id,
+                'phone_number_id' => $ownsNumber ? ($phone['phone_number_id'] ?? null) : null,
+                'display_phone_number' => $ownsNumber ? ($phone['display_phone_number'] ?? null) : null,
             ])->save();
         }
 
         return $connection->refresh();
+    }
+
+    /**
+     * @param  list<string>  $branchKeys
+     */
+    private function ensureMappedChannels(Organization $organization, array $branchKeys): void
+    {
+        foreach ($branchKeys as $branchKey) {
+            if ($branchKey === TenantWhatsappChannel::ORG_CAMPUS_KEY) {
+                $this->ensureChannel->forOrganizationDefault($organization);
+
+                continue;
+            }
+
+            $campus = School::query()
+                ->where('organization_id', $organization->id)
+                ->where('public_id', $branchKey)
+                ->first();
+
+            if ($campus instanceof School) {
+                $this->ensureChannel->forCampus($campus);
+            }
+        }
     }
 }
