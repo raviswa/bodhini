@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property array<string, mixed> $payload
+ * @property Autom8OutboxStatus $status
+ */
 class Autom8OutboxEvent extends Model
 {
     /** @use HasFactory<Autom8OutboxEventFactory> */

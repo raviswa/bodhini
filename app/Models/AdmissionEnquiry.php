@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * @property AdmissionEnquiryStatus $status
@@ -30,7 +31,14 @@ class AdmissionEnquiry extends Model
         'academic_year_id',
         'program_id',
         'academic_cycle_section_id',
+        'public_id',
         'status',
+        'partner_state_sequence',
+        'stage_change_status',
+        'stage_change_requested_stage',
+        'stage_change_request_id',
+        'stage_change_error',
+        'stage_change_expires_at',
         'source',
         'contact_name',
         'contact_phone',
@@ -52,7 +60,15 @@ class AdmissionEnquiry extends Model
     protected $attributes = [
         'status' => AdmissionEnquiryStatus::Enquiry->value,
         'source' => AdmissionEnquirySource::Other->value,
+        'partner_state_sequence' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(static function (AdmissionEnquiry $enquiry): void {
+            $enquiry->public_id ??= (string) Str::ulid();
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -64,6 +80,8 @@ class AdmissionEnquiry extends Model
             'source' => AdmissionEnquirySource::class,
             'follow_up_at' => 'datetime',
             'visit_at' => 'datetime',
+            'partner_state_sequence' => 'integer',
+            'stage_change_expires_at' => 'datetime',
         ];
     }
 
@@ -114,6 +132,7 @@ class AdmissionEnquiry extends Model
     {
         return $query->whereNotIn('status', [
             AdmissionEnquiryStatus::Admitted->value,
+            AdmissionEnquiryStatus::Enrolled->value,
             AdmissionEnquiryStatus::Lost->value,
         ]);
     }

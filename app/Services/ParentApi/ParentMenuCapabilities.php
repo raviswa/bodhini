@@ -37,6 +37,19 @@ class ParentMenuCapabilities
             $capabilities = $this->without($capabilities, ParentMenuCapability::FamilyRequests);
         }
 
+        if (!$this->portal->areaIsOpen(PortalArea::Invoices, $enrollment->school_id)) {
+            $capabilities = $this->without($capabilities, ParentMenuCapability::FeesAndReceipts);
+        }
+
+        if (!$this->portal->areaIsOpen(PortalArea::Attendance, $enrollment->school_id)) {
+            $capabilities = $this->without($capabilities, ParentMenuCapability::ReportAbsence);
+            $capabilities = $this->without($capabilities, ParentMenuCapability::LeaveRequests);
+        }
+
+        if (!$this->portal->areaIsOpen(PortalArea::Notices, $enrollment->school_id)) {
+            $capabilities = $this->without($capabilities, ParentMenuCapability::Announcements);
+        }
+
         return $capabilities;
     }
 

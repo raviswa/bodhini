@@ -77,4 +77,18 @@ interface Autom8PartnerClient
         string $idempotencyKey,
         string $correlationId,
     ): array;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function listConnectionTemplates(string $externalOrgId, string $correlationId): array;
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function createAnnouncementMarketingTemplate(
+        string $externalOrgId,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array;
 }

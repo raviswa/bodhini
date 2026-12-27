@@ -49,4 +49,34 @@ class TenantWhatsappChannelResolver
             ->where('webhook_channel_uuid', $uuid)
             ->first();
     }
+
+    /**
+     * Prefer the organization default when it can send; otherwise the first connected campus.
+     */
+    public function defaultSenderScope(Organization $organization): string
+    {
+        $orgChannel = TenantWhatsappChannel::query()
+            ->where('organization_id', $organization->id)
+            ->where('campus_key', TenantWhatsappChannel::ORG_CAMPUS_KEY)
+            ->first();
+
+        if ($orgChannel?->canSendMessages()) {
+            return 'org';
+        }
+
+        $campusChannels = TenantWhatsappChannel::query()
+            ->where('organization_id', $organization->id)
+            ->where('campus_key', '!=', TenantWhatsappChannel::ORG_CAMPUS_KEY)
+            ->whereNotNull('school_id')
+            ->orderBy('school_id')
+            ->get();
+
+        foreach ($campusChannels as $channel) {
+            if ($channel->canSendMessages()) {
+                return (string) $channel->school_id;
+            }
+        }
+
+        return 'org';
+    }
 }

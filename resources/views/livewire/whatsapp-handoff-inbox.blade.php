@@ -29,10 +29,17 @@
                         <april:label for="handoff-reply-{{ $handoff->id }}">Your reply</april:label>
                         <april:textarea id="handoff-reply-{{ $handoff->id }}" wire:model="replies.{{ $handoff->id }}" rows="2" />
                         <x-field-error name="replies.{{ $handoff->id }}" />
-                        <div>
+                        <div class="flex flex-wrap gap-2">
                             <april:button type="submit" size="sm" wire:loading.attr="disabled">
                                 <x-lucide-send class="mr-1 size-4" /> Send reply
                             </april:button>
+                            @if ($handoff->student_record_id === null)
+                                @can('create', \App\Models\AdmissionEnquiry::class)
+                                    <april:button type="button" size="sm" variant="secondary" wire:click="recordAsAdmissionEnquiry({{ $handoff->id }})" wire:loading.attr="disabled">
+                                        Record as admission enquiry
+                                    </april:button>
+                                @endcan
+                            @endif
                         </div>
                     </form>
                 </div>

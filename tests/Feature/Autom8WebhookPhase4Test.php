@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\AdmissionEnquirySource;
+use App\Enums\AdmissionEnquiryStatus;
+use App\Models\AdmissionEnquiry;
 use App\Models\Autom8WebhookEvent;
 use App\Models\Organization;
 use App\Models\School;
@@ -78,6 +80,7 @@ class Autom8WebhookPhase4Test extends TestCase
                 'phone' => '+919911122233',
                 'name' => 'Prospect Parent',
                 'source' => 'whatsapp',
+                'intent' => 'enquiry',
             ],
         ], JSON_THROW_ON_ERROR);
 
@@ -147,5 +150,42 @@ class Autom8WebhookPhase4Test extends TestCase
             StudentGuardianLeaveRequest::class,
             StudentGuardianLeaveRequest::query()->where('external_event_id', $envelope['event_id'])->first(),
         );
+    }
+
+    public function test_stage_change_webhook_is_applied_by_bodhini(): void
+    {
+        $organization = Organization::factory()->create();
+        $school = School::factory()->create(['organization_id' => $organization->id]);
+        $channel = TenantWhatsappChannel::factory()->forOrganization($organization)->connected()->create([
+            'school_id' => $school->id,
+            'campus_key' => $school->public_id,
+            'autom8_workspace_id' => (string) Str::ulid(),
+            'autom8_channel_id' => (string) Str::ulid(),
+        ]);
+        $enquiry = AdmissionEnquiry::factory()->create([
+            'organization_id' => $organization->id,
+            'school_id' => $school->id,
+            'status' => AdmissionEnquiryStatus::Enquiry,
+        ]);
+
+        $body = json_encode([
+            'schema_version' => '1.0',
+            'event' => 'lead.stage_change_requested',
+            'event_id' => '01ARZ3NDEKTSV4RRFFQ69G5FCG',
+            'occurred_at' => now()->toIso8601String(),
+            'workspace_id' => $channel->autom8_workspace_id,
+            'channel_id' => $channel->autom8_channel_id,
+            'campus_key' => $school->public_id,
+            'correlation_id' => (string) Str::ulid(),
+            'data' => [
+                'lead_external_id' => $enquiry->public_id,
+                'requested_stage' => 'contacted',
+                'writer' => 'bodhini',
+            ],
+        ], JSON_THROW_ON_ERROR);
+
+        $this->signedWebhookPost($channel, $body)->assertNoContent();
+
+        $this->assertSame(AdmissionEnquiryStatus::Contacted, $enquiry->refresh()->status);
     }
 }

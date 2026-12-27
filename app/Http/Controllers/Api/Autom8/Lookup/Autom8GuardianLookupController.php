@@ -8,7 +8,6 @@ use App\Services\Autom8\Autom8LookupGuardianQuery;
 use App\Services\Autom8\RecordParentLookupAudit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 
 class Autom8GuardianLookupController extends Controller
 {
@@ -23,10 +22,6 @@ class Autom8GuardianLookupController extends Controller
         $phone = (string) $request->query('phone', '');
 
         $result = $query->lookup($organization, $channel, $phone);
-
-        if ($result === null) {
-            return response()->json(['error' => ['code' => 'guardian_not_found']], Response::HTTP_NOT_FOUND);
-        }
 
         $audit->record($channel, $request, 'guardians', $phone);
 

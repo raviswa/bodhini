@@ -7,8 +7,8 @@ use App\Actions\Autom8\CaptureGuardianMarketingConsent;
 use App\Actions\Autom8\ChangeAutom8WhatsappNumber;
 use App\Actions\Autom8\ClaimAutom8WhatsappConnect;
 use App\Actions\Autom8\EnsureTenantWhatsappChannel;
-use App\Actions\Autom8\LaunchAutom8MarketingSession;
 use App\Actions\Autom8\LinkExistingAutom8Whatsapp;
+use App\Actions\Autom8\ListWhatsappEnquiryQrs;
 use App\Actions\Autom8\MirrorAutom8WhatsappConnection;
 use App\Actions\Autom8\SendAutom8WhatsappTest;
 use App\Actions\Autom8\SyncAutom8MarketingAudience;
@@ -22,6 +22,7 @@ use App\Models\School;
 use App\Models\TenantWhatsappChannel;
 use App\Models\User;
 use App\Models\WhatsappConnection;
+use App\Services\Autom8\TenantWhatsappChannelResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -55,13 +56,14 @@ class OrganizationWhatsappConnect extends Component
     /** @var array<string, mixed>|null */
     public ?array $disconnect_export = null;
 
-    public function mount(Organization $organization): void
+    public function mount(Organization $organization, TenantWhatsappChannelResolver $channels): void
     {
         $this->organization = $organization;
         $this->authorize('view', $organization);
+        $this->sender_scope = $channels->defaultSenderScope($organization);
     }
 
-    public function render(EnsureTenantWhatsappChannel $ensureChannel, MirrorAutom8WhatsappConnection $mirror, Autom8PartnerClient $partner): View
+    public function render(EnsureTenantWhatsappChannel $ensureChannel, MirrorAutom8WhatsappConnection $mirror, Autom8PartnerClient $partner, ListWhatsappEnquiryQrs $enquiryQrs): View
     {
         try {
             $campuses = $this->organization->schools()->orderBy('name')->get(['id', 'name', 'public_id']);
@@ -89,6 +91,7 @@ class OrganizationWhatsappConnect extends Component
                 'selectedChannel' => $fallbackChannel,
                 'connection' => $fallbackConnection,
                 'currentWhatsappNumber' => $this->currentWhatsappNumber($fallbackConnection, $fallbackChannel),
+                'enquiryQrs' => [],
                 'guardianStatuses' => [],
             ]);
         }
@@ -101,6 +104,7 @@ class OrganizationWhatsappConnect extends Component
             'selectedChannel' => $selectedChannel,
             'connection' => $connection,
             'currentWhatsappNumber' => $this->currentWhatsappNumber($connection, $orgChannel),
+            'enquiryQrs' => $enquiryQrs->handle($this->organization, $connection),
             'guardianStatuses' => $guardianStatuses,
         ]);
     }
@@ -447,24 +451,6 @@ class OrganizationWhatsappConnect extends Component
         }
 
         $this->notify("Synced {$audience->last_contact_count} marketing-opted-in guardians.");
-    }
-
-    public function launchMarketing(LaunchAutom8MarketingSession $launch): void
-    {
-        [$channel, $school] = $this->marketingContext();
-
-        Gate::authorize('sendBroadcasts', $channel);
-
-        try {
-            $session = $launch->launch($this->organization, $channel, $school, auth()->user());
-        } catch (InvalidArgumentException $exception) {
-            $this->addError('marketing', $exception->getMessage());
-
-            return;
-        }
-
-        $this->dispatch('open-autom8-marketing', url: $session->marketingUrl);
-        $this->notify('Marketing console opened in a new tab (desktop only).');
     }
 
     /**

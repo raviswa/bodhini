@@ -22,6 +22,9 @@ class FakeAutom8PartnerClient implements Autom8PartnerClient
     /** @var array<string, list<array{phone_e164: string, status: string, source: string|null, captured_at: string|null}>> */
     public array $contacts = [];
 
+    /** @var array<string, array<string, mixed>|null> */
+    public array $announcementTemplates = [];
+
     public function createConnectSession(string $bodyJson, string $idempotencyKey, string $correlationId): array
     {
         /** @var array{state: string, external_org_id?: string, path?: string, ownership_model?: string} $payload */
@@ -203,5 +206,51 @@ class FakeAutom8PartnerClient implements Autom8PartnerClient
         $this->connections[$externalOrgId] = $connection;
 
         return $connection;
+    }
+
+    public function listConnectionTemplates(string $externalOrgId, string $correlationId): array
+    {
+        $announcement = $this->announcementTemplates[$externalOrgId] ?? null;
+
+        return [
+            'templates' => [],
+            'meta_templates' => $announcement === null ? [] : [$announcement],
+            'graph_checked' => true,
+            'announcement' => $announcement,
+            'correlation_id' => $correlationId,
+        ];
+    }
+
+    public function createAnnouncementMarketingTemplate(
+        string $externalOrgId,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $existing = $this->announcementTemplates[$externalOrgId] ?? null;
+
+        if ($existing !== null) {
+            return [
+                'created' => false,
+                'announcement' => $existing,
+                'graph_checked' => true,
+                'correlation_id' => $correlationId,
+            ];
+        }
+
+        $announcement = [
+            'name' => 'announcement_broadcast',
+            'language' => 'en',
+            'status' => 'pending',
+            'category' => 'marketing',
+            'rejected_reason' => null,
+        ];
+        $this->announcementTemplates[$externalOrgId] = $announcement;
+
+        return [
+            'created' => true,
+            'announcement' => $announcement,
+            'graph_checked' => true,
+            'correlation_id' => $correlationId,
+        ];
     }
 }

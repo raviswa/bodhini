@@ -124,7 +124,7 @@ class RecordAutom8AdmissionLead
     {
         $visitAt = $this->visitAt($school, $payload);
 
-        if ($visitAt === null || !$this->wantsVisit($payload) || !in_array($enquiry->status, [AdmissionEnquiryStatus::Enquiry, AdmissionEnquiryStatus::VisitScheduled], true)) {
+        if ($visitAt === null || !$this->wantsVisit($payload) || !in_array($enquiry->status, [AdmissionEnquiryStatus::Enquiry, AdmissionEnquiryStatus::Contacted, AdmissionEnquiryStatus::VisitScheduled], true)) {
             return $enquiry;
         }
 

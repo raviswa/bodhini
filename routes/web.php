@@ -32,6 +32,7 @@ use App\Http\Controllers\NoticeController;
 use App\Http\Controllers\NoticeNotificationPreferenceController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationDashboardController;
+use App\Http\Controllers\OrganizationMarketingController;
 use App\Http\Controllers\OrganizationWhatsappController;
 use App\Http\Controllers\ParentController;
 use App\Http\Controllers\ParentPwaController;
@@ -40,6 +41,7 @@ use App\Http\Controllers\PortalProgramController;
 use App\Http\Controllers\PortalResultController;
 use App\Http\Controllers\PortalTimetableController;
 use App\Http\Controllers\ProgramAttendanceController;
+use App\Http\Controllers\PublicSchoolFormController;
 use App\Http\Controllers\ScannerDeviceController;
 use App\Http\Controllers\ScannerPwaController;
 use App\Http\Controllers\SchoolController;
@@ -90,6 +92,23 @@ Route::get('/c/{token}', [CredentialLandingController::class, 'show'])
 
 Route::get('/v1/app', ParentPwaController::class)->name('parent.app');
 
+Route::prefix('schools/{schoolPublicId}')->where(['schoolPublicId' => '[0-9A-HJKMNP-TV-Z]{26}'])->group(function (): void {
+    Route::get('/', [PublicSchoolFormController::class, 'landing'])->name('public-school.landing');
+    Route::post('/', [PublicSchoolFormController::class, 'identify'])
+        ->middleware('throttle:10,1')
+        ->name('public-school.identify');
+    Route::get('enquiry', [PublicSchoolFormController::class, 'enquiry'])->name('public-school.enquiry');
+    Route::post('enquiry', [PublicSchoolFormController::class, 'storeEnquiry'])
+        ->middleware('throttle:10,1')
+        ->name('public-school.enquiry.store');
+    Route::get('admission', [PublicSchoolFormController::class, 'admission'])->name('public-school.admission');
+    Route::post('admission', [PublicSchoolFormController::class, 'storeAdmission'])
+        ->middleware('throttle:10,1')
+        ->name('public-school.admission.store');
+    Route::get('parent', [PublicSchoolFormController::class, 'parentForms'])->name('public-school.parent');
+    Route::get('fees', [PublicSchoolFormController::class, 'fees'])->name('public-school.fees');
+});
+
 Route::middleware(['signed', 'throttle:30,1'])->prefix('v1/links')->group(function (): void {
     Route::get('receipts/{receipt}/pdf', ['App\Http\Controllers\ParentDeepLinkController', 'receiptPdf'])
         ->name('parent.links.receipt-pdf');
@@ -139,6 +158,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
     Route::resource('organizations', OrganizationController::class)->only(['index', 'create', 'show', 'edit']);
     Route::get('organizations/{organization}/dashboard', OrganizationDashboardController::class)->name('organizations.dashboard');
     Route::get('organizations/{organization}/whatsapp', OrganizationWhatsappController::class)->name('organizations.whatsapp');
+    Route::get('organizations/{organization}/marketing', OrganizationMarketingController::class)->name('organizations.marketing');
     Route::resource('organizations.calendar-templates', CalendarTemplateController::class)
         ->parameters(['calendar-templates' => 'calendarTemplate'])
         ->only(['index', 'create', 'edit']);

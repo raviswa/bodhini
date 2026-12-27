@@ -168,7 +168,7 @@ Same security pattern:
 4. On completion webhook/callback: only `state`, `workspace_id`, `channel_id`.
 5. Bodhini `POST .../claim` once with session auth → encrypted API key + webhook secrets.
 
-**Marketing module:** `POST /v1/partner/marketing-sessions` (contract §6.9). Open `marketing_url` in a **new tab** (desktop only). **No iframe** in v1 — Autom8 hosts `https://app.autom8.works/m/{opaque}` with its own session cookie.
+**Marketing module:** Bodhini-native UI calling partner APIs (contract §6.9). `POST /v1/partner/marketing-sessions` is out of the contract.
 
 ---
 
@@ -237,7 +237,7 @@ Extend organization dashboard (Phase G) with operational metrics; Autom8 usage o
 | 5 | **Absent alert** | Needs session expectations model |
 | 6 | **Extended hours** | No product rule in fee engine yet |
 | 7 | **Graph API version** | Pin in config when implementing token exchange |
-| 8 | **Marketing session endpoint** | ✅ `POST /v1/partner/marketing-sessions` (contract §6.9) |
+| 8 | **Marketing partner APIs** | ✅ audiences, template bindings, usage. Marketing UI is Bodhini-native. |
 | 9 | **Iframe vs new tab (b)** | ✅ **New tab only** — contract returns `marketing_url` on Autom8 app origin |
 | 10 | **Knowledge base** | `PUT /v1/partner/knowledge-base/{campus_key}` — Bodhini uploads campus FAQ/brochure; parent PWA FAQ stub until synced |
 

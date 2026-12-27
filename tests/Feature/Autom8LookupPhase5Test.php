@@ -98,7 +98,28 @@ class Autom8LookupPhase5Test extends TestCase
             ->assertJsonPath('phone', $guardian->phone)
             ->assertJsonPath('children.0.child_id', $enrollment->public_id)
             ->assertJsonPath('children.0.menu_capabilities.0', 'fees_and_receipts')
+            ->assertJsonPath('status', 'matched')
+            ->assertJsonPath('audience', 'parent')
             ->assertJsonFragment(['edit_child_details']);
+    }
+
+    public function test_unknown_phone_returns_prospect_capabilities(): void
+    {
+        [$channel] = $this->channelWithGuardianChild();
+
+        $path = '/api/v1/autom8/guardians?phone='.rawurlencode('+919800000000');
+
+        $this->signedGet($path, $channel)
+            ->assertOk()
+            ->assertJsonPath('status', 'unknown')
+            ->assertJsonPath('audience', 'outsider')
+            ->assertJsonPath('children', [])
+            ->assertJsonPath('capabilities.0', 'tour_booking');
+
+        $this->assertStringContainsString(
+            '/schools/'.$this->workingSchool()->public_id.'/enquiry',
+            (string) $this->signedGet($path, $channel)->json('form_urls.enquiry'),
+        );
     }
 
     public function test_fees_lookup_requires_verification_token(): void

@@ -45,8 +45,10 @@ class CampusKnowledgeBaseSyncTest extends TestCase
         $fake = app(Autom8Client::class);
         $this->assertInstanceOf(FakeAutom8Client::class, $fake);
         $this->assertSame($school->public_id, $fake->lastKnowledgeBasePush['campus_key']);
-        $this->assertSame($faq, $fake->lastKnowledgeBasePush['body']['faq']);
-        $this->assertSame('Welcome', $fake->lastKnowledgeBasePush['body']['brochure_markdown']);
+        $this->assertSame('campus_faq', $fake->lastKnowledgeBasePush['body']['documents'][0]['slug']);
+        $this->assertStringContainsString('When do you open?', $fake->lastKnowledgeBasePush['body']['documents'][0]['body']);
+        $this->assertSame('brochure', $fake->lastKnowledgeBasePush['body']['documents'][1]['slug']);
+        $this->assertSame('Welcome', $fake->lastKnowledgeBasePush['body']['documents'][1]['body']);
         $this->assertNotNull($knowledgeBase->last_synced_at);
         $this->assertEquals($faq, CampusKnowledgeBase::query()->where('school_id', $school->id)->firstOrFail()->faq_entries);
         $this->assertSame(1, AuditEvent::query()->where('action', AuditAction::KnowledgeBaseSynced)->count());
@@ -108,7 +110,26 @@ class CampusKnowledgeBaseSyncTest extends TestCase
             ->call('sync')
             ->assertHasNoErrors();
 
-        $this->assertSame('Fees?', app(Autom8Client::class)->lastKnowledgeBasePush['body']['faq'][0]['question']);
+        $this->assertStringContainsString('Fees?', app(Autom8Client::class)->lastKnowledgeBasePush['body']['documents'][0]['body']);
+    }
+
+    public function test_form_shows_an_error_when_autom8_sync_fails(): void
+    {
+        $school = $this->connectedSchool();
+        $this->authorized_user(['manage whatsapp knowledge base'], $school);
+
+        $fake = app(Autom8Client::class);
+        $this->assertInstanceOf(FakeAutom8Client::class, $fake);
+        $fake->knowledgeBaseFailure = new \RuntimeException('Autom8 knowledge base sync failed: 404');
+
+        Livewire::test(CampusKnowledgeBaseForm::class)
+            ->set('faqText', "Q: Fees?\nA: See the office.")
+            ->call('sync')
+            ->assertHasErrors(['sync'])
+            ->assertSee('The FAQ was saved on this campus, but it could not be sent to the WhatsApp assistant. Try again.');
+
+        $this->assertNull(CampusKnowledgeBase::query()->where('school_id', $school->id)->value('last_synced_at'));
+        $this->assertSame('Fees?', CampusKnowledgeBase::query()->where('school_id', $school->id)->firstOrFail()->faq_entries[0]['question']);
     }
 
     public function test_form_refuses_text_with_no_complete_entry(): void

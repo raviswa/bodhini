@@ -223,6 +223,52 @@ class HttpAutom8PartnerClient implements Autom8PartnerClient
         return $data;
     }
 
+    public function listConnectionTemplates(string $externalOrgId, string $correlationId): array
+    {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/templates';
+        $signed = $this->signer->sign('GET', $path, '', $correlationId);
+
+        $response = $this->http()
+            ->withHeaders($signed['headers'])
+            ->get($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 template lookup failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json() ?? [];
+
+        return $data;
+    }
+
+    public function createAnnouncementMarketingTemplate(
+        string $externalOrgId,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $path = '/v1/partner/connections/'.$externalOrgId.'/templates';
+        $bodyJson = '{}';
+        $signed = $this->signer->sign('POST', $path, $bodyJson, $correlationId);
+
+        $response = $this->http(20)
+            ->withHeaders([
+                ...$signed['headers'],
+                'Idempotency-Key' => $idempotencyKey,
+            ])
+            ->withBody($bodyJson, 'application/json')
+            ->post($path);
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 template submit failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json() ?? [];
+
+        return $data;
+    }
+
     private function http(int $timeoutSeconds = 10): PendingRequest
     {
         return Http::baseUrl((string) config('autom8.api_base_url'))

@@ -86,10 +86,12 @@ class MirrorAutom8WhatsappConnection
         foreach ($channels as $channel) {
             $ownsNumber = $keepNumber && in_array($channel->campus_key, $branchKeys, true);
 
+            $status = $ownsNumber || !$keepNumber
+                ? $channelStatus
+                : WhatsappChannelStatus::Disconnected;
+
             $channel->forceFill([
-                'status' => $ownsNumber || !$keepNumber
-                    ? $channelStatus
-                    : WhatsappChannelStatus::Disconnected,
+                'status' => $status,
                 'quality_rating' => $connection->quality_rating,
                 'messaging_limit_tier' => $connection->messaging_limit_tier,
                 'waba_id' => $ownsNumber || !$keepNumber
@@ -97,6 +99,9 @@ class MirrorAutom8WhatsappConnection
                     : $channel->waba_id,
                 'phone_number_id' => $ownsNumber ? ($phone['phone_number_id'] ?? null) : null,
                 'display_phone_number' => $ownsNumber ? ($phone['display_phone_number'] ?? null) : null,
+                'marketing_module_enabled' => $status->canSendUtilityMessages()
+                    ? true
+                    : $channel->marketing_module_enabled,
             ])->save();
         }
 

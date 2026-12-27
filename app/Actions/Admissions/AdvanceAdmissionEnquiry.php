@@ -3,6 +3,7 @@
 namespace App\Actions\Admissions;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Autom8\PushAdmissionEnquiryState;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Enums\AuditAction;
 use App\Exceptions\AdmissionParentProvisionException;
@@ -17,6 +18,7 @@ class AdvanceAdmissionEnquiry
         private RecordAuditEvent $auditor,
         private QueueAdmissionTourConfirmation $tourConfirmation,
         private ProvisionParentFromAdmissionEnquiry $provisionParent,
+        private PushAdmissionEnquiryState $pushAdmissionEnquiryState,
     ) {}
 
     /**
@@ -50,6 +52,7 @@ class AdvanceAdmissionEnquiry
 
         $this->confirmTour($enquiry, $previousStatus, $previousVisitAt);
         $this->provisionGuardian($enquiry, $previousStatus, $actor);
+        $this->pushAdmissionEnquiryState->push($enquiry->refresh());
 
         return $enquiry;
     }

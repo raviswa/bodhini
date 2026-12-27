@@ -12,6 +12,7 @@ use App\Models\TenantWhatsappChannel;
 use App\Models\User;
 use App\Services\Autom8\TenantWhatsappChannelResolver;
 use Illuminate\Support\Str;
+use Throwable;
 
 class SyncCampusKnowledgeBaseToAutom8
 {
@@ -49,20 +50,23 @@ class SyncCampusKnowledgeBaseToAutom8
 
         $campusKey = TenantWhatsappChannel::campusKeyForSchool($school);
 
-        $body = json_encode(array_filter([
-            'channel_id' => (string) $channel->autom8_channel_id,
-            'campus_key' => $campusKey,
-            'faq' => $faqEntries,
-            'brochure_markdown' => $brochureMarkdown,
-        ], static fn ($value): bool => $value !== null), JSON_THROW_ON_ERROR);
+        $body = json_encode([
+            'documents' => $this->documentsFor($faqEntries, $brochureMarkdown),
+        ], JSON_THROW_ON_ERROR);
 
-        $this->client->putKnowledgeBase(
-            (string) $channel->api_key,
-            $campusKey,
-            $body,
-            (string) Str::ulid(),
-            (string) Str::ulid(),
-        );
+        try {
+            $this->client->putKnowledgeBase(
+                (string) $channel->api_key,
+                $campusKey,
+                $body,
+                (string) Str::ulid(),
+                (string) Str::ulid(),
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            throw new InvalidValueException('The FAQ was saved on this campus, but it could not be sent to the WhatsApp assistant. Try again.');
+        }
 
         $knowledgeBase->forceFill(['last_synced_at' => now()])->save();
 
@@ -75,5 +79,42 @@ class SyncCampusKnowledgeBaseToAutom8
         );
 
         return $knowledgeBase;
+    }
+
+    /**
+     * @param  list<array{question: string, answer: string}>  $faqEntries
+     * @return list<array{slug: string, title: string, locale: string, body: string, content_hash: string}>
+     */
+    private function documentsFor(array $faqEntries, ?string $brochureMarkdown): array
+    {
+        $documents = [];
+        $faqBody = collect($faqEntries)
+            ->map(fn (array $entry): string => 'Q: '.$entry['question']."\n".'A: '.$entry['answer'])
+            ->implode("\n\n");
+
+        if ($faqBody !== '') {
+            $documents[] = $this->document('campus_faq', 'Campus FAQ', $faqBody);
+        }
+
+        $brochure = trim((string) $brochureMarkdown);
+        if ($brochure !== '') {
+            $documents[] = $this->document('brochure', 'Brochure', $brochure);
+        }
+
+        return $documents;
+    }
+
+    /**
+     * @return array{slug: string, title: string, locale: string, body: string, content_hash: string}
+     */
+    private function document(string $slug, string $title, string $body): array
+    {
+        return [
+            'slug' => $slug,
+            'title' => $title,
+            'locale' => 'en',
+            'body' => $body,
+            'content_hash' => 'sha256:'.hash('sha256', $body),
+        ];
     }
 }

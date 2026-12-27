@@ -21,6 +21,7 @@ tags:
   - name: Channel
   - name: Events
   - name: Knowledge
+  - name: State
   - name: Usage
   - name: Webhooks
   - name: Lookup
@@ -345,11 +346,11 @@ paths:
                     const: disconnected
                   correlation_id:
                     $ref: '#/components/schemas/Ulid'
-  /v1/partner/marketing-sessions:
-    post:
-      tags: [Channel]
-      operationId: createMarketingSession
-      summary: Open the template editor and broadcast page for one channel
+  /v1/partner/state:
+    put:
+      tags: [State]
+      operationId: putPartnerState
+      summary: Idempotent upsert of one Bodhini domain record
       parameters:
         - $ref: '#/components/parameters/BearerKey'
         - $ref: '#/components/parameters/CorrelationId'
@@ -359,16 +360,51 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/MarketingSessionRequest'
+              $ref: '#/components/schemas/StatePush'
       responses:
-        '201':
-          description: Single-use desktop URL. No query string and no personal data.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MarketingSessionResponse'
-        '422':
+        '200':
+          description: Stored, ignored as stale, or replayed at the same sequence.
+        '400':
           $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+  /v1/partner/state/reconcile:
+    post:
+      tags: [State]
+      operationId: reconcilePartnerState
+      summary: Diff Bodhini's current set against Autom8 and report drift
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StateReconcile'
+      responses:
+        '200':
+          description: Drift report for one entity type.
+  /v1/partner/stage-change-requests:
+    post:
+      tags: [State]
+      operationId: requestStageChange
+      summary: Inbox or flow asks Bodhini to apply an admissions stage change
+      parameters:
+        - $ref: '#/components/parameters/BearerKey'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageChangeRequest'
+      responses:
+        '200':
+          description: Request recorded. Bodhini remains the stage writer.
   /v1/partner/audiences/{audience_id}:
     put:
       tags: [Channel]
@@ -591,139 +627,6 @@ paths:
                 $ref: '#/components/schemas/ReceiptList'
         '401':
           $ref: '#/components/responses/Error'
-  /v1/autom8/children/{child_id}/leave:
-    get:
-      tags: [Lookup]
-      operationId: lookupLeave
-      servers:
-        - url: https://{bodhiniHost}
-          variables:
-            bodhiniHost:
-              default: bodhini.example
-      parameters:
-        - $ref: '#/components/parameters/KeyId'
-        - $ref: '#/components/parameters/Timestamp'
-        - $ref: '#/components/parameters/Nonce'
-        - $ref: '#/components/parameters/PartnerSignature'
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/LookupChannelId'
-        - $ref: '#/components/parameters/Verification'
-        - name: child_id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Ulid'
-      responses:
-        '200':
-          description: Guardian leave requests and whether staff accepted or declined them. Requires step-up.
-        '401':
-          $ref: '#/components/responses/Error'
-    post:
-      tags: [Lookup]
-      operationId: submitLeave
-      servers:
-        - url: https://{bodhiniHost}
-          variables:
-            bodhiniHost:
-              default: bodhini.example
-      parameters:
-        - $ref: '#/components/parameters/KeyId'
-        - $ref: '#/components/parameters/Timestamp'
-        - $ref: '#/components/parameters/Nonce'
-        - $ref: '#/components/parameters/PartnerSignature'
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/LookupChannelId'
-        - $ref: '#/components/parameters/Verification'
-        - name: child_id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Ulid'
-      responses:
-        '201':
-          description: Pending guardian leave request.
-        '401':
-          $ref: '#/components/responses/Error'
-  /v1/autom8/children/{child_id}/injury-notes:
-    get:
-      tags: [Lookup]
-      operationId: lookupInjuryNotes
-      servers:
-        - url: https://{bodhiniHost}
-          variables:
-            bodhiniHost:
-              default: bodhini.example
-      parameters:
-        - $ref: '#/components/parameters/KeyId'
-        - $ref: '#/components/parameters/Timestamp'
-        - $ref: '#/components/parameters/Nonce'
-        - $ref: '#/components/parameters/PartnerSignature'
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/LookupChannelId'
-        - $ref: '#/components/parameters/Verification'
-        - name: child_id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Ulid'
-      responses:
-        '200':
-          description: Staff-reviewed parent notes on injury cases. Safeguarding cases are never included. Requires step-up.
-        '401':
-          $ref: '#/components/responses/Error'
-  /v1/autom8/children/{child_id}/family-requests:
-    get:
-      tags: [Lookup]
-      operationId: lookupFamilyRequests
-      servers:
-        - url: https://{bodhiniHost}
-          variables:
-            bodhiniHost:
-              default: bodhini.example
-      parameters:
-        - $ref: '#/components/parameters/KeyId'
-        - $ref: '#/components/parameters/Timestamp'
-        - $ref: '#/components/parameters/Nonce'
-        - $ref: '#/components/parameters/PartnerSignature'
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/LookupChannelId'
-        - $ref: '#/components/parameters/Verification'
-        - name: child_id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Ulid'
-      responses:
-        '200':
-          description: Family requests and the school's answers. Requires step-up.
-        '401':
-          $ref: '#/components/responses/Error'
-    post:
-      tags: [Lookup]
-      operationId: submitFamilyRequest
-      servers:
-        - url: https://{bodhiniHost}
-          variables:
-            bodhiniHost:
-              default: bodhini.example
-      parameters:
-        - $ref: '#/components/parameters/KeyId'
-        - $ref: '#/components/parameters/Timestamp'
-        - $ref: '#/components/parameters/Nonce'
-        - $ref: '#/components/parameters/PartnerSignature'
-        - $ref: '#/components/parameters/CorrelationId'
-        - $ref: '#/components/parameters/LookupChannelId'
-        - $ref: '#/components/parameters/Verification'
-        - name: child_id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Ulid'
-      responses:
-        '201':
-          description: Family request sent to the school.
-        '401':
-          $ref: '#/components/responses/Error'
   /v1/autom8/verification:
     post:
       tags: [Lookup]
@@ -755,6 +658,91 @@ paths:
                 $ref: '#/components/schemas/VerificationToken'
         '401':
           $ref: '#/components/responses/Error'
+  /v1/autom8/links:
+    post:
+      tags: [Lookup]
+      operationId: issueDeepLink
+      summary: Bodhini issues a single-use or short-TTL parent deep link
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkRequest'
+      responses:
+        '200':
+          description: Link for one WhatsApp message. Autom8 must not log or cache it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+  /v1/autom8/children/{child_id}:
+    patch:
+      tags: [Lookup]
+      operationId: patchChildDetails
+      summary: Whitelisted low-risk child fields only
+      servers:
+        - url: https://{bodhiniHost}
+          variables:
+            bodhiniHost:
+              default: bodhini.example
+      parameters:
+        - $ref: '#/components/parameters/KeyId'
+        - $ref: '#/components/parameters/Timestamp'
+        - $ref: '#/components/parameters/Nonce'
+        - $ref: '#/components/parameters/PartnerSignature'
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/LookupChannelId'
+        - $ref: '#/components/parameters/Verification'
+        - name: child_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Ulid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildPatch'
+      responses:
+        '200':
+          description: Accepted fields applied or queued per Bodhini policy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [child_id, updated_fields]
+                properties:
+                  child_id:
+                    $ref: '#/components/schemas/Ulid'
+                  updated_fields:
+                    type: array
+                    items:
+                      type: string
+        '403':
+          description: field_forbidden for name, DOB, programme, or guardians.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   parameters:
     KeyId:
@@ -973,11 +961,26 @@ components:
             - attendance_checked_in
             - attendance_checked_out
             - announcement_broadcast
-            - leave_decision
-            - injury_parent_note
-            - family_request_answered
             - tour_confirmation
+            - leave_decision
+            - staff_followup
             - test_message
+        announcement_type:
+          type: string
+          enum:
+            - closure
+            - emergency
+            - schedule_change
+            - event_notice
+            - general_news
+            - promotion
+          description: Required for announcement_broadcast. Autom8 maps to category.
+        asks_for_action:
+          type: boolean
+          description: For event_notice only.
+        confirms_booking:
+          type: boolean
+          description: For event_notice only.
         template_slug:
           type: string
           pattern: '^[a-z0-9_]{1,64}$'
@@ -1012,8 +1015,12 @@ components:
           type: string
           minLength: 1
           maxLength: 4096
+        handoff_id:
+          $ref: '#/components/schemas/Ulid'
+          description: Preferred. Ties the reply to an open handoff.
         handoff_event_id:
           $ref: '#/components/schemas/Ulid'
+          description: Deprecated alias for handoff_id.
     PortalOptOut:
       type: object
       additionalProperties: false
@@ -1195,10 +1202,15 @@ components:
             - channel.status_updated
             - message.status
             - lead.captured
+            - lead.stage_change_requested
             - leave.requested
             - consent.opt_in
             - consent.opt_out
             - handoff.requested
+            - handoff.parent_message
+            - handoff.updated
+            - announcement.progress
+            - announcement.completed
         event_id:
           $ref: '#/components/schemas/Ulid'
         occurred_at:
@@ -1214,17 +1226,38 @@ components:
           $ref: '#/components/schemas/Ulid'
         data:
           type: object
+    MenuCapability:
+      type: string
+      enum:
+        - dues
+        - receipts
+        - report_absence
+        - faq
+        - talk_to_school
+        - tour_booking
+        - announcements
+        - edit_child_details
     GuardianLookup:
       type: object
-      required: [phone, children]
+      required: [phone, status, children]
       properties:
         phone:
           $ref: '#/components/schemas/E164'
+        status:
+          type: string
+          enum: [matched, ambiguous, unlinked, unknown]
+        locale:
+          $ref: '#/components/schemas/Language'
+        capabilities:
+          type: array
+          description: Guardian-level rows for unlinked/unknown. Bodhini-owned.
+          items:
+            $ref: '#/components/schemas/MenuCapability'
         children:
           type: array
           items:
             type: object
-            required: [child_id, first_name, programme_types]
+            required: [child_id, first_name, programme_types, menu_capabilities]
             properties:
               child_id:
                 $ref: '#/components/schemas/Ulid'
@@ -1237,21 +1270,9 @@ components:
               menu_capabilities:
                 type: array
                 items:
-                  type: string
-                  enum:
-                    - fees_and_receipts
-                    - report_absence
-                    - leave_requests
-                    - injury_notes
-                    - family_requests
-                    - faq
-                    - talk_to_school
-                    - tour_booking
-                    - announcements
-                    - edit_child_details
-                    - update_health
-                    - manage_pickups
-                    - refer_friend
+                  $ref: '#/components/schemas/MenuCapability'
+              campus_key:
+                $ref: '#/components/schemas/CampusKey'
     AttendanceSummary:
       type: object
       required: [child_id, date, status]
@@ -1264,14 +1285,6 @@ components:
         status:
           type: string
           enum: [present, absent, leave, unmarked]
-        checked_in_at:
-          type: string
-          format: date-time
-          nullable: true
-        checked_out_at:
-          type: string
-          format: date-time
-          nullable: true
     FeeBalance:
       type: object
       required: [child_id, currency, balance]
@@ -1287,26 +1300,6 @@ components:
         as_of:
           type: string
           format: date-time
-        extended_hours_charges:
-          type: array
-          items:
-            type: object
-            properties:
-              id:
-                type: integer
-              date:
-                type: string
-                format: date
-                nullable: true
-              amount:
-                type: string
-              amount_paise:
-                type: integer
-              description:
-                type: string
-              minutes_billed:
-                type: integer
-                nullable: true
     ReceiptList:
       type: object
       required: [child_id, receipts]
@@ -1326,10 +1319,58 @@ components:
               issued_at:
                 type: string
                 format: date-time
-              pdf_url:
-                type: string
-                format: uri
-                description: Short-lived Bodhini URL. Optional.
+    LinkRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose, phone, child_id]
+      properties:
+        purpose:
+          type: string
+          enum: [receipt_pdf, fee_statement, edit_child_details]
+        phone:
+          $ref: '#/components/schemas/E164'
+        child_id:
+          $ref: '#/components/schemas/Ulid'
+        receipt_id:
+          $ref: '#/components/schemas/Ulid'
+    LinkResponse:
+      type: object
+      required: [url, expires_at, single_use]
+      properties:
+        url:
+          type: string
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+        single_use:
+          type: boolean
+    ChildPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        address_line1:
+          type: string
+          maxLength: 200
+        address_line2:
+          type: string
+          maxLength: 200
+        city:
+          type: string
+          maxLength: 80
+        postal_code:
+          type: string
+          maxLength: 12
+        alternate_phone:
+          $ref: '#/components/schemas/E164'
+        emergency_contact_name:
+          type: string
+          maxLength: 80
+        emergency_contact_phone:
+          $ref: '#/components/schemas/E164'
+      description: >
+        Whitelisted low-risk fields only. first_name, last_name, date_of_birth,
+        programme, and guardian changes are always denied with field_forbidden.
     VerificationCheck:
       type: object
       additionalProperties: false
@@ -1346,26 +1387,67 @@ components:
           type: string
           minLength: 4
           maxLength: 8
-    MarketingSessionRequest:
+    StatePush:
       type: object
       additionalProperties: false
-      required: [channel_id]
+      required: [org_id, entity_type, bodhini_external_id, sequence]
       properties:
-        channel_id:
-          $ref: '#/components/schemas/Ulid'
-        audience_id:
-          $ref: '#/components/schemas/Ulid'
-    MarketingSessionResponse:
+        org_id:
+          type: string
+        entity_type:
+          type: string
+        bodhini_external_id:
+          type: string
+        sequence:
+          type: integer
+          minimum: 1
+        campus_key:
+          $ref: '#/components/schemas/CampusKey'
+        tombstone:
+          type: boolean
+        record:
+          type: object
+        chain_id:
+          type: string
+        franchisee_id:
+          type: string
+        branch_ids:
+          type: array
+          items:
+            type: string
+    StateReconcile:
       type: object
-      required: [marketing_url, expires_at]
+      additionalProperties: false
+      required: [org_id, entity_type, records]
       properties:
-        marketing_url:
+        org_id:
           type: string
-          format: uri
-          description: https://app.autom8.works/m/{opaque}. No query string.
-        expires_at:
+        entity_type:
           type: string
-          format: date-time
+        records:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [bodhini_external_id, sequence]
+            properties:
+              bodhini_external_id:
+                type: string
+              sequence:
+                type: integer
+    StageChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [lead_external_id, requested_stage]
+      properties:
+        lead_external_id:
+          type: string
+        requested_stage:
+          type: string
+        source:
+          type: string
+        actor:
+          type: string
     AudienceContact:
       type: object
       additionalProperties: false
@@ -1409,10 +1491,10 @@ components:
             - attendance_checked_in
             - attendance_checked_out
             - announcement
-            - leave_decision
-            - injury_parent_note
-            - family_request_answered
+            - announcement_broadcast
             - tour_confirmation
+            - leave_decision
+            - staff_followup
             - test_message
         language:
           $ref: '#/components/schemas/Language'

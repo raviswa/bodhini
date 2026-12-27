@@ -74,30 +74,44 @@ class HttpAutom8Client implements Autom8Client
         );
     }
 
-    public function createMarketingSession(
+    public function putTemplateBinding(
         string $apiKey,
         string $bodyJson,
         string $idempotencyKey,
         string $correlationId,
-    ): Autom8MarketingSessionResult {
-        $path = '/v1/partner/marketing-sessions';
-
+    ): array {
         $response = $this->channelRequest($apiKey, $idempotencyKey, $correlationId)
             ->withBody($bodyJson, 'application/json')
-            ->post($path);
+            ->put('/v1/partner/template-bindings');
 
         if (!$response->successful()) {
-            throw new RuntimeException('Autom8 marketing session failed: '.$response->status());
+            throw new RuntimeException('Autom8 template binding failed: '.$response->status());
         }
 
         /** @var array<string, mixed> $data */
-        $data = $response->json();
+        $data = $response->json() ?? [];
 
-        return new Autom8MarketingSessionResult(
-            marketingUrl: (string) ($data['marketing_url'] ?? ''),
-            expiresAt: (string) ($data['expires_at'] ?? ''),
-            correlationId: $correlationId,
-        );
+        return $data;
+    }
+
+    public function putState(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        $response = $this->channelRequest($apiKey, $idempotencyKey, $correlationId)
+            ->withBody($bodyJson, 'application/json')
+            ->put('/v1/partner/state');
+
+        if (!$response->successful()) {
+            throw new RuntimeException('Autom8 state push failed: '.$response->status());
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = $response->json() ?? [];
+
+        return $data;
     }
 
     public function postSessionMessage(

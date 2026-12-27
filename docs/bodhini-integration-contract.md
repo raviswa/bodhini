@@ -318,42 +318,66 @@ Optional `campus_key`. Maximum range 93 days. Rows are per channel and include `
 
 ### 6.9 Marketing module
 
-Institutions create templates and send campaigns in Autom8’s existing marketing module, opened from Bodhini. They do not use the rest of the Autom8 dashboard. System events in section 6.3 stay on `/events`. The module is how staff write their own utility templates and send marketing.
+Marketing UI is Bodhini-native. Bodhini calls Autom8 partner APIs. Autom8 does **not** host a marketing session page, and `POST /v1/partner/marketing-sessions` is out of the contract.
 
-`POST /v1/partner/marketing-sessions` (channel API key) body:
+School pays Meta directly (Tech Provider). There is no Autom8 wallet or hosted top-up. Bodhini shows usage plus Autom8 SaaS plan and invoices.
 
-```json
-{
-  "channel_id": "01ARZ3NDEKTSV4RRFFQ69G5FB3",
-  "audience_id": "01ARZ3NDEKTSV4RRFFQ69G5FC0"
-}
-```
+System events in section 6.3 stay on `/events`. Staff write utility templates and send marketing from Bodhini, then:
 
-`201` returns `marketing_url`: `https://app.autom8.works/m/{opaque}`. One path segment, no query string, no names or phones. The code is single-use, hashed at rest, and expires in 10 minutes. The page that opens is desktop-only. A phone shows “Open on a computer” and does not mount the composer. The session is bound to that channel’s WABA (campus channel, or the org default). It is a limited Autom8 session for this workspace, the same class of session that already blocks mobile broadcasts.
+- bind an approved utility template with `PUT /v1/partner/template-bindings`
+- replace a send snapshot with `PUT /v1/partner/audiences/{audience_id}`
 
-The page includes two parts of `MarketingDashboard`, and nothing else:
+Binding body: `{ "slug": "fee_due_reminder", "language": "ta", "template_name": "adyar_fee_due" }`. Later `/events` calls for that slug and language use this template on this channel.
 
-| Part | What the institution does |
-|---|---|
-| Template editor | Create or edit a template with category `UTILITY` or `MARKETING`, language `en`, `ta`, or `hi`, and submit it to Meta on that WABA. |
-| Broadcast | Send one approved template to the audience Bodhini attached to the session. |
+**Marketing sends.** Category `MARKETING` sends only when consent is recorded `opted_in`. Unknown consent is blocked for education tenants. Quiet hours (21:00–08:00 IST) and the weekly frequency cap apply to manual broadcasts and automations. Deliveries count on `GET /v1/partner/usage`.
 
-Hidden for these workspaces: restaurant segments, subscriber CSV import, automations, and the AI copy tools. Child activity photos stay out. A template may still carry an institution-uploaded header image (a poster or logo). That file is marketing creative, not a child photo from the school day.
+Audience contacts are `phone` (E.164), `name`, `marketing_opt_in`, `locale` (`en`, `ta`, or `hi`). Maximum 5,000. Bodhini remains the system of record.
 
-**Utility templates.** Category on create is `UTILITY`. Meta may later recategorise it to marketing; section 5 still applies, and `channel.status_updated` reports the change. Once Meta status is `APPROVED` and the category is still utility, the institution may:
+### 6.10 Domain state
 
-- send it once as a utility broadcast to the attached audience, or
-- bind it to a system slug with `PUT /v1/partner/template-bindings`.
+`PUT /v1/partner/state` upserts one record keyed by `(org_id, entity_type, bodhini_external_id)`. Unknown fields are rejected. A lower `sequence` is ignored. The same sequence with the same payload is a no-op. Deletes are tombstones.
 
-Binding body: `{ "slug": "fee_due_reminder", "language": "ta", "template_name": "adyar_fee_due" }`. Later `/events` calls for that slug and language use this template on this channel. Variables must cover the placeholders `/events` already sends for that slug. A rejected, paused, or recategorised template cannot be bound.
+`POST /v1/partner/state/reconcile` diffs Bodhini’s current set and reports drift.
 
-**Marketing sends.** Category `MARKETING`, or any template Meta has recategorised to marketing, sends only to recipients on the audience with `marketing_opt_in: true` and no newer opt-out for that sender. The 7-day marketing frequency cap applies. Deliveries count as marketing on `GET /v1/partner/usage`.
+Bodhini is the single writer of admission stage. Inbox or flow `set_stage` calls `POST /v1/partner/stage-change-requests`. Autom8 records the request, webhooks `lead.stage_change_requested`, and waits for Bodhini to push the new state. Transitions land in `partner_state_transitions`.
 
-Audience is uploaded before the session, not typed into a second CRM:
+Admissions stages: Enquiry, Contacted, Tour booked (`visit_scheduled`), Visited, Application, Offered, Admitted, Enrolled, Waitlisted, Lost. These stages are seeded only for education tenants.
 
-`PUT /v1/partner/audiences/{audience_id}` replaces that list. Each contact is `phone` (E.164), `name`, `marketing_opt_in`, `locale` (`en`, `ta`, or `hi`). No child id, fee balance, or address. Maximum 5,000 contacts per list. Bodhini remains the system of record; this list is a send snapshot.
+Staff identity lives in Bodhini. A staff state push creates a shadow assignable agent in Autom8 keyed by `external_id`. The agent has no Autom8 login. A tombstone deactivates it.
 
-Broadcasts go through the existing `/api/marketing/broadcast` path for that workspace tenant, with the same opt-out check as `/events`. Restaurant RFM segments are not a valid audience for a Bodhini workspace.
+JSON Schemas: `docs/contracts/bodhini/v1/schemas/`.
+
+### 6.11 Chain and franchise
+
+`tenant_groups.mode` is `company_owned` or `franchise`.
+
+**Structure.** A company-owned chain is one Autom8 tenant. Branches are `campus_key` scopes. One WABA. Default is an org-wide number with branch routing; extra numbers per branch are optional. A franchise is an HQ tenant plus one tenant per franchisee legal entity, linked by the group. One WABA per franchisee. Bodhini sends org, chain, branch, and franchisee ids. Autom8 enforces that scope on every call.
+
+**Visibility.** Company-owned: HQ roles read all branches; branch roles read only their branches. Franchise: HQ never reads franchisee contacts or conversations. HQ sees aggregate metrics per franchisee (counts, rates, costs) unless the franchisee grants more.
+
+**Marketing ownership.** Campaigns carry `owner_scope` (`chain` | `branch` | `franchise_hq`), `campus_key`, and `approval_status` (`draft`, `pending_approval`, `approved`, `rejected`). Each chain sets whether branch campaigns need HQ approval. HQ keeps a brand template library. Locked templates expose only editable slots (branch name, address, tour dates, contact). Company-owned: shared with branches. Franchise: pushed to franchisee tenants; Autom8 submits per WABA. Franchise prospect pipeline for HQ (Enquiry, Qualification, Discovery call, Location review, Agreement, Onboarding, Launched) stays separate from parent audiences, with its own consent records. In franchise mode HQ cannot send to franchisee parents. HQ publishes campaign kits; each franchisee chooses to send to its own audience.
+
+**Consent and caps.** Consent is stored per `(guardian phone, sender scope, purpose)` with evidence. Frequency cap and quiet hours apply per phone across the whole chain (company-owned) or per tenant (franchise). Marketing sends require recorded opt-in. Utility messages (attendance, fees) follow the separate utility rule.
+
+An opt-out at any branch also blocks HQ marketing to that phone in the same company-owned chain.
+
+**Roles.** Bodhini pushes HQ admin, HQ marketing, regional manager, branch admin, front desk, teacher, accounts. Each call carries role and `branch_ids`. Autom8 verifies them against the pushed staff state.
+
+**Reporting.** HQ rollup per branch or franchisee: campaigns sent, delivery and read rates, replies, opt-outs, enquiries, admissions conversions, message cost by category. Branch view: its own numbers only.
+
+**Module tiers** (feature flags per org). Tier 1: marketing, conversations, admissions pipeline. Tier 2: AI and knowledge, staff and assignment (roles only), basic routing settings. Tier 3: preset flows with toggles, billing usage view, chain governance (approvals, locked templates, rollup). Routing-rule editor, skill tags, and the visual flow builder stay in the Autom8 dashboard for platform staff.
+
+**Acceptance cases.** Branch A cannot read branch B data. A franchisee cannot read another franchisee. HQ cannot read franchisee contacts. A locked template rejects edits outside its slots. An opt-out at one branch blocks the HQ campaign. A guardian with children in two branches receives at most the capped number of marketing messages. The approval gate blocks an unapproved branch send.
+
+### 6.12 Education incoming-message safety
+
+Education flow editing stays closed until `tenant_keyword_flow_versions` records a publish audit (who, when, diff). Reserved keywords cannot be reused by any published flow: STOP / opt-out / start / help, and the guardian menu (`fees`, `dues`, `receipts`, `absence`, `faq`, `tour`, `admission`, `admissions`).
+
+Precedence, highest first: opt-out/STOP and help; health, incident, safety, or complaint handoff; a flow already in progress; trigger flows; routing rules; AI/knowledge base; default reply.
+
+Unknown senders reach enquiry-type flows and public information only. Known-guardian flows may show only that guardian’s own children. A node that could send marketing content runs consent, quiet-hours, and frequency-cap checks. Loop protection: per-contact rate limit, maximum steps, timeouts, and a hard stop on bot-to-bot loops.
+
+The visual builder, starter flows, simulator, and chain lock/edit rules are later UI. Restaurant tenants keep their existing flows.
 
 ---
 
@@ -380,6 +404,7 @@ HMAC, section 4.4. Envelope:
 | `channel.status_updated` | `status`, `quality_rating`, `messaging_limit`, `payment_method_required`, template changes (`slug`, `language`, `meta_status`, `meta_category`, optional `previous_category`) |
 | `message.status` | `message_id`, `wamid`, `status` (`sent`, `delivered`, `read`, `failed`), `recipient`, `pricing.category`, `pricing.billable`, `pricing.type`, `pricing.subtype`, `error_code`, `error_title` |
 | `lead.captured` | `phone`, optional `name`, optional `note`, `source=whatsapp` |
+| `lead.stage_change_requested` | `request_id`, `lead_external_id`, `requested_stage`, `writer=bodhini`. Bodhini applies the stage and pushes the new state. |
 | `leave.requested` | `guardian_phone`, `child_id`, `leave_date`, optional `note`, `status=pending` |
 | `consent.opt_in` | `phone`, `source`, `at` |
 | `consent.opt_out` | `phone`, `scope` (`marketing` or `all`), `source`, `at` |
@@ -503,7 +528,8 @@ Both sides run the fixtures under `docs/contracts/bodhini/v1/fixtures/`.
 | `webhook-leave-requested.json` | Pending leave, no attendance write |
 | `lookup-guardian.json` | Minimal guardian payload |
 | `error-envelope.json` | Error shape |
-| `marketing-session.json` | Scoped marketing URL, audience snapshot, utility binding |
+| `state-push.json` | Domain state upsert, sequence, tombstone |
+| `stage-change-request.json` | Inbox or flow asks Bodhini to change admission stage |
 
 Required cases beyond the files:
 

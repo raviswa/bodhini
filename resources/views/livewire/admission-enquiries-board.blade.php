@@ -58,7 +58,16 @@
                             </td>
                             <td class="p-2">{{ $enquiry->child_name ?? '—' }}</td>
                             <td class="p-2">{{ $enquiry->source->label() }}</td>
-                            <td class="p-2">{{ $enquiry->status->label() }}</td>
+                            <td class="p-2">
+                                {{ $enquiry->status->label() }}
+                                @if ($enquiry->stage_change_status === 'pending')
+                                    <p class="text-xs text-muted-foreground">Stage change pending{{ $enquiry->stage_change_requested_stage ? ': '.$enquiry->stage_change_requested_stage : '' }}</p>
+                                @elseif ($enquiry->stage_change_status === 'failed')
+                                    <p class="text-xs text-muted-foreground">Stage change failed{{ $enquiry->stage_change_error ? ': '.$enquiry->stage_change_error : '' }}</p>
+                                @elseif ($enquiry->stage_change_status === 'expired')
+                                    <p class="text-xs text-muted-foreground">Stage change expired</p>
+                                @endif
+                            </td>
                             <td class="p-2">{{ $enquiry->follow_up_at?->format('d M Y') ?? '—' }}</td>
                             <td class="p-2">
                                 @can('update', $enquiry)

@@ -3,10 +3,9 @@
 namespace Tests\Feature;
 
 use App\Actions\Autom8\EnqueueAutom8PartnerEvent;
-use App\Actions\Autom8\LaunchAutom8MarketingSession;
 use App\Actions\Autom8\RecordGuardianMarketingConsent;
+use App\Actions\Autom8\SyncAutom8MarketingAudience;
 use App\Actions\Identity\ChangeGuardianLink;
-use App\Actions\Organization\GrantOrganizationMembership;
 use App\Contracts\Autom8\Autom8Client;
 use App\Exceptions\Autom8SendBlockedException;
 use App\Models\Organization;
@@ -23,7 +22,7 @@ class Autom8MarketingPhase6Test extends TestCase
     use FeatureTestTrait;
     use RefreshDatabase;
 
-    public function test_launch_marketing_syncs_audience_and_opens_session(): void
+    public function test_sync_marketing_audience_replaces_opted_in_contacts(): void
     {
         $school = $this->workingSchool();
         $organization = $school->organization ?? Organization::factory()->create();
@@ -47,17 +46,13 @@ class Autom8MarketingPhase6Test extends TestCase
 
         app(RecordGuardianMarketingConsent::class)->recordOptIn($organization, $guardian->phone, 'portal');
 
-        $admin = User::factory()->create();
-        app(GrantOrganizationMembership::class)->grant($admin, $organization);
-        $admin->givePermissionTo(['send whatsapp broadcasts', 'read whatsapp channels']);
+        $audience = app(SyncAutom8MarketingAudience::class)->sync($organization, $channel, $school);
 
-        $session = app(LaunchAutom8MarketingSession::class)->launch($organization, $channel, $school, $admin);
-
-        $this->assertStringStartsWith('https://app.autom8.works/m/', $session->marketingUrl);
+        $this->assertSame(1, $audience->last_contact_count);
 
         $fake = app(Autom8Client::class);
         $this->assertInstanceOf(FakeAutom8Client::class, $fake);
-        $this->assertCount(1, $fake->marketingSessions);
+        $this->assertCount(1, $fake->audiencesById);
     }
 
     public function test_marketing_outbound_requires_consent(): void

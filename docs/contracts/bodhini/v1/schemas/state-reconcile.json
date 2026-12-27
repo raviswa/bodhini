@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.autom8.works/contracts/bodhini/v1/schemas/state-reconcile.json",
+  "title": "BodhiniStateReconcile",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["org_id", "entity_type", "records"],
+  "properties": {
+    "org_id": { "type": "string", "minLength": 1 },
+    "entity_type": { "type": "string" },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["bodhini_external_id", "sequence"],
+        "properties": {
+          "bodhini_external_id": { "type": "string" },
+          "sequence": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

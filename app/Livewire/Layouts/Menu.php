@@ -109,6 +109,14 @@ class Menu extends Component
                 ],
                 [
                     'type' => 'menu-item',
+                    'icon' => 'megaphone',
+                    'text' => 'Marketing',
+                    'route' => 'organizations.marketing',
+                    'parameters' => [$organization],
+                    'visible' => $user->can('view', $organization),
+                ],
+                [
+                    'type' => 'menu-item',
                     'icon' => 'calendar-range',
                     'text' => 'Calendar templates',
                     'route' => 'organizations.calendar-templates.index',

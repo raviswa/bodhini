@@ -48,11 +48,14 @@ class OrganizationWhatsappPageTest extends TestCase
             ->get(route('organizations.show', $organization))
             ->assertOk()
             ->assertSee('School WhatsApp')
-            ->assertSee($whatsappUrl, false);
+            ->assertSee($whatsappUrl, false)
+            ->assertSee(route('organizations.marketing', $organization), false);
 
         Livewire::test(Menu::class)
             ->assertSee('School WhatsApp')
-            ->assertSee($whatsappUrl, false);
+            ->assertSee($whatsappUrl, false)
+            ->assertSee('Marketing')
+            ->assertSee(route('organizations.marketing', $organization), false);
     }
 
     public function test_school_setup_links_to_school_whatsapp_when_the_person_can_open_the_organization(): void

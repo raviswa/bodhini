@@ -882,6 +882,26 @@ enum AuditAction: string
     case WhatsappConnectTestSent = 'whatsapp_connect.test_sent';
 
     /**
+     * Staff queued a marketing WhatsApp campaign to opted-in guardians.
+     */
+    case MarketingBroadcastQueued = 'marketing.broadcast_queued';
+
+    /**
+     * Staff cancelled marketing WhatsApp messages that had not left yet.
+     */
+    case MarketingBroadcastCancelled = 'marketing.broadcast_cancelled';
+
+    /**
+     * Staff submitted the announcement marketing template to Meta.
+     */
+    case WhatsappMarketingTemplateSubmitted = 'whatsapp_marketing_template.submitted';
+
+    /**
+     * Staff refreshed the announcement marketing template status from Meta.
+     */
+    case WhatsappMarketingTemplateSynced = 'whatsapp_marketing_template.synced';
+
+    /**
      * A campus pushed its FAQ to the WhatsApp assistant.
      */
     case KnowledgeBaseSynced = 'knowledge_base.synced';
@@ -1127,6 +1147,10 @@ enum AuditAction: string
             self::WhatsappExistingConnectionLinked => 'Existing Autom8 WhatsApp number linked',
             self::WhatsappNumberChangeStarted => 'WhatsApp number change started',
             self::WhatsappConnectTestSent => 'WhatsApp connection test sent',
+            self::MarketingBroadcastQueued => 'Marketing WhatsApp campaign queued',
+            self::MarketingBroadcastCancelled => 'Marketing WhatsApp campaign cancelled',
+            self::WhatsappMarketingTemplateSubmitted => 'WhatsApp marketing template submitted',
+            self::WhatsappMarketingTemplateSynced => 'WhatsApp marketing template refreshed',
             self::KnowledgeBaseSynced => 'WhatsApp FAQ synced',
             self::ParentDeepLinkIssued => 'Parent deep link issued',
             self::ParentDeepLinkOpened => 'Parent deep link opened',

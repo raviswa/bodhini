@@ -52,6 +52,26 @@
     </april:card>
 
     <april:card>
+        <slot:title>Enquiry QR</slot:title>
+        <slot:content class="space-y-4 text-sm">
+            <p class="text-muted-foreground">Each WhatsApp number has an Enquiry QR. A parent can scan it to open chat on that number and start an enquiry.</p>
+            @forelse ($enquiryQrs as $enquiryQr)
+                <div class="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-start">
+                    <img src="{{ $enquiryQr['qr_data_uri'] }}" alt="Enquiry QR for {{ $enquiryQr['label'] }} {{ $enquiryQr['display_number'] }}" class="h-40 w-40 rounded-md border bg-white p-2">
+                    <div class="space-y-2">
+                        <p class="font-medium">{{ $enquiryQr['label'] }}</p>
+                        <p>{{ $enquiryQr['display_number'] }}</p>
+                        <p><a href="{{ $enquiryQr['click_url'] }}" target="_blank" rel="noopener" class="text-sky-600 underline">{{ $enquiryQr['click_url'] }}</a></p>
+                        <a href="{{ $enquiryQr['qr_data_uri'] }}" download="{{ $enquiryQr['download_name'] }}" class="inline-flex text-sky-600 underline">Download Enquiry QR</a>
+                    </div>
+                </div>
+            @empty
+                <p class="text-muted-foreground">Connect a WhatsApp number to get an Enquiry QR for that number.</p>
+            @endforelse
+        </slot:content>
+    </april:card>
+
+    <april:card>
         <slot:title>Before you connect</slot:title>
         <slot:content class="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>The school’s own Meta business portfolio owns the Messaging account and the payment method. Autom8 only receives access.</li>
@@ -226,12 +246,12 @@
         <april:card>
             <slot:title>Marketing module</slot:title>
             <slot:content class="space-y-3 text-sm">
-                <p class="text-muted-foreground">Sync opted-in guardians (marketing consent only), then open Autom8’s desktop marketing console in a new tab.</p>
+                <p class="text-muted-foreground">Sync opted-in guardians (marketing consent only). Campaigns stay in Bodhini and send through Autom8 partner APIs.</p>
                 <x-display-validation-errors errorBag="marketing" />
                 @can('sendBroadcasts', $channel)
                     <div class="flex flex-wrap gap-2">
                         <april:button type="button" variant="outline" wire:click="syncMarketingAudience" wire:loading.attr="disabled" wire:target="syncMarketingAudience">Sync audience</april:button>
-                        <april:button type="button" wire:click="launchMarketing" wire:loading.attr="disabled" wire:target="launchMarketing">Open marketing console</april:button>
+                        <april:button-link href="{{ route('organizations.marketing', $organization) }}" variant="outline">Open marketing</april:button-link>
                     </div>
                 @endcan
             </slot:content>
@@ -258,11 +278,6 @@
     <script>
         document.addEventListener('livewire:init', () => {
             Livewire.on('open-autom8-connect', ({ url }) => {
-                if (url) {
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                }
-            });
-            Livewire.on('open-autom8-marketing', ({ url }) => {
                 if (url) {
                     window.open(url, '_blank', 'noopener,noreferrer');
                 }

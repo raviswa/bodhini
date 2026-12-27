@@ -9,6 +9,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property WhatsappTemplateBindingStatus $status
+ * @property WhatsappTemplateCategory $category
+ * @property string|null $template_name
+ */
 class WhatsappTemplateBinding extends Model
 {
     /** @use HasFactory<WhatsappTemplateBindingFactory> */

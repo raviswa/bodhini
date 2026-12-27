@@ -3,6 +3,7 @@
 namespace App\Actions\Admissions;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Autom8\PushAdmissionEnquiryState;
 use App\Enums\AdmissionEnquirySource;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Enums\AuditAction;
@@ -13,14 +14,17 @@ use Illuminate\Support\Facades\DB;
 
 class RecordAdmissionEnquiry
 {
-    public function __construct(private RecordAuditEvent $auditor) {}
+    public function __construct(
+        private RecordAuditEvent $auditor,
+        private PushAdmissionEnquiryState $pushAdmissionEnquiryState,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
      */
     public function create(School $school, array $attributes, ?User $actor = null): AdmissionEnquiry
     {
-        return DB::transaction(function () use ($school, $attributes, $actor): AdmissionEnquiry {
+        $enquiry = DB::transaction(function () use ($school, $attributes, $actor): AdmissionEnquiry {
             $enquiry = AdmissionEnquiry::query()->create([
                 'organization_id' => $school->organization_id,
                 'school_id' => $school->id,
@@ -50,5 +54,9 @@ class RecordAdmissionEnquiry
 
             return $enquiry;
         });
+
+        $this->pushAdmissionEnquiryState->push($enquiry->refresh());
+
+        return $enquiry;
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Actions\Autom8;
 
+use App\Actions\Admissions\AdmissionLeadIntent;
+use App\Actions\Admissions\ApplyAutom8AdmissionStageChange;
 use App\Actions\Admissions\RecordAutom8AdmissionLead;
 use App\Enums\WhatsappChannelStatus;
 use App\Enums\WhatsappTemplateBindingStatus;
@@ -24,6 +26,8 @@ class ProcessAutom8WebhookEnvelope
         private RecordAutom8StudentLeaveRequest $recordLeave,
         private RecordGuardianMarketingConsent $recordConsent,
         private RecordAutom8HandoffRequest $recordHandoff,
+        private ApplyAutom8AdmissionStageChange $applyStageChange,
+        private AdmissionLeadIntent $admissionLeadIntent,
     ) {}
 
     public function process(Autom8WebhookEvent $webhook): void
@@ -56,6 +60,7 @@ class ProcessAutom8WebhookEnvelope
         match ($event) {
             'channel.status_updated' => $this->handleChannelStatus($channel, $data),
             'lead.captured' => $this->handleLead($organization, $channel, $campusKey, $webhook, $data),
+            'lead.stage_change_requested' => $this->applyStageChange->apply($organization, $data),
             'leave.requested' => $this->handleLeave($organization, $channel, $campusKey, $webhook, $data),
             'message.status' => $this->handleMessageStatus($channel, $data),
             'consent.opt_in' => $this->handleConsentOptIn($organization, $data),
@@ -121,18 +126,28 @@ class ProcessAutom8WebhookEnvelope
         Autom8WebhookEvent $webhook,
         array $data,
     ): void {
+        $campusKey = filled($channel->campus_key) ? (string) $channel->campus_key : $campusKey;
         $school = $this->campusResolver->schoolForCampusKey($organization, $campusKey);
 
         if ($school === null) {
             throw new InvalidArgumentException('campus_not_found');
         }
 
+        $intent = isset($data['intent']) && is_string($data['intent']) ? $data['intent'] : null;
+
+        if (!$this->admissionLeadIntent->qualifies($intent)) {
+            return;
+        }
+
+        $contactName = (string) ($data['parent_name'] ?? $data['name'] ?? 'Prospect');
+
         $this->recordLead->upsert($school, $webhook->autom8_event_id, [
             'contact_phone' => (string) ($data['phone'] ?? ''),
-            'contact_name' => (string) ($data['name'] ?? 'Prospect'),
+            'contact_name' => $contactName !== '' ? $contactName : 'Prospect',
+            'child_name' => $data['child_name'] ?? null,
             'notes' => $data['note'] ?? null,
-            'intent' => $data['intent'] ?? null,
-            'visit_at' => $data['visit_at'] ?? null,
+            'intent' => $intent,
+            'visit_at' => $data['visit_at'] ?? $data['preferred_slot'] ?? null,
         ]);
     }
 

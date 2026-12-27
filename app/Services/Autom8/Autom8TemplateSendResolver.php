@@ -42,19 +42,40 @@ class Autom8TemplateSendResolver
         $templateSlug = $slug;
         $fallbackSlug = (string) config('autom8.default_utility_fallback_slug', 'test_message');
 
+        if ($requestedIntent === 'marketing') {
+            if (
+                $binding === null
+                || !$binding->status->canBindUtilitySend()
+                || $binding->category !== WhatsappTemplateCategory::Marketing
+            ) {
+                $warnings[] = $binding === null
+                    ? 'marketing_template_unbound'
+                    : "template_binding_{$binding->status->value}";
+            } else {
+                $templateSlug = filled($binding->template_name) ? (string) $binding->template_name : $slug;
+            }
+
+            return [
+                'template_slug' => $templateSlug,
+                'category_intent' => 'marketing',
+                'warnings' => $warnings,
+            ];
+        }
+
         if ($binding !== null && !$binding->status->canBindUtilitySend()) {
             $warnings[] = "template_binding_{$binding->status->value}";
             $templateSlug = $fallbackSlug;
             $categoryIntent = 'utility';
         } elseif (
             $binding !== null
-            && $requestedIntent === 'utility'
             && $binding->category === WhatsappTemplateCategory::Marketing
         ) {
             $warnings[] = 'template_recategorized_to_marketing';
             $templateSlug = $fallbackSlug;
             $categoryIntent = 'utility';
-        } elseif ($binding === null && $requestedIntent === 'utility' && $definition['category_intent'] === 'utility') {
+        } elseif ($binding !== null && filled($binding->template_name)) {
+            $templateSlug = (string) $binding->template_name;
+        } elseif ($binding === null && $definition['category_intent'] === 'utility') {
             // Default Autom8 pack for the slug — no local binding row required.
         }
 

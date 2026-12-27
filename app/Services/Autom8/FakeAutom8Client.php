@@ -17,13 +17,18 @@ class FakeAutom8Client implements Autom8Client
     public array $audiencesById = [];
 
     /** @var list<array<string, mixed>> */
-    public array $marketingSessions = [];
+    public array $templateBindings = [];
+
+    /** @var list<array<string, mixed>> */
+    public array $statePushes = [];
 
     /** @var list<array<string, mixed>> */
     public array $sessionMessages = [];
 
     /** @var array{campus_key: string, body: array<string, mixed>}|null */
     public ?array $lastKnowledgeBasePush = null;
+
+    public ?\RuntimeException $knowledgeBaseFailure = null;
 
     /** @var array<string, mixed> */
     public array $lastUsageReport = [];
@@ -85,22 +90,38 @@ class FakeAutom8Client implements Autom8Client
         );
     }
 
-    public function createMarketingSession(
+    public function putTemplateBinding(
         string $apiKey,
         string $bodyJson,
         string $idempotencyKey,
         string $correlationId,
-    ): Autom8MarketingSessionResult {
-        /** @var array{channel_id: string, audience_id: string} $payload */
+    ): array {
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
+        $this->templateBindings[] = $payload;
+
+        return [
+            ...$payload,
+            'correlation_id' => $correlationId,
+        ];
+    }
+
+    public function putState(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array {
+        /** @var array<string, mixed> $payload */
         $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
 
-        $this->marketingSessions[] = $payload;
+        $this->statePushes[] = $payload;
 
-        return new Autom8MarketingSessionResult(
-            marketingUrl: 'https://app.autom8.works/m/'.bin2hex(random_bytes(16)),
-            expiresAt: now()->addMinutes(10)->toIso8601String(),
-            correlationId: $correlationId,
-        );
+        return [
+            'ignored' => false,
+            'sequence' => $payload['sequence'] ?? 1,
+            'correlation_id' => $correlationId,
+        ];
     }
 
     public function postSessionMessage(
@@ -127,6 +148,10 @@ class FakeAutom8Client implements Autom8Client
         string $idempotencyKey,
         string $correlationId,
     ): array {
+        if ($this->knowledgeBaseFailure !== null) {
+            throw $this->knowledgeBaseFailure;
+        }
+
         /** @var array<string, mixed> $payload */
         $payload = json_decode($bodyJson, true, flags: JSON_THROW_ON_ERROR);
 

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.autom8.works/contracts/bodhini/v1/schemas/state-push.json",
+  "title": "BodhiniStatePush",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["org_id", "entity_type", "bodhini_external_id", "sequence"],
+  "properties": {
+    "org_id": { "type": "string", "minLength": 1 },
+    "entity_type": {
+      "type": "string",
+      "enum": [
+        "branch",
+        "programme",
+        "guardian",
+        "child",
+        "guardian_child",
+        "staff",
+        "enquiry",
+        "admission_status",
+        "enrolment_status",
+        "fee_status",
+        "attendance_state",
+        "consent"
+      ]
+    },
+    "bodhini_external_id": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "updated_at": { "type": "string", "format": "date-time" },
+    "campus_key": { "type": "string", "pattern": "^(org|[0-7][0-9A-HJKMNP-TV-Z]{25})$" },
+    "tombstone": { "type": "boolean" },
+    "actor": { "type": "string" },
+    "source": { "type": "string" },
+    "chain_id": { "type": "string" },
+    "franchisee_id": { "type": "string" },
+    "branch_ids": { "type": "array", "items": { "type": "string" } },
+    "record": { "type": "object" }
+  }
+}

@@ -3,7 +3,6 @@
 namespace App\Contracts\Autom8;
 
 use App\Services\Autom8\Autom8AudienceReplaceResult;
-use App\Services\Autom8\Autom8MarketingSessionResult;
 use App\Services\Autom8\Autom8QueuedPartnerEventResult;
 
 interface Autom8Client
@@ -23,12 +22,27 @@ interface Autom8Client
         string $correlationId,
     ): Autom8AudienceReplaceResult;
 
-    public function createMarketingSession(
+    /**
+     * @return array<string, mixed>
+     */
+    public function putTemplateBinding(
         string $apiKey,
         string $bodyJson,
         string $idempotencyKey,
         string $correlationId,
-    ): Autom8MarketingSessionResult;
+    ): array;
+
+    /**
+     * Push one Bodhini domain record. Autom8 ignores a stale sequence.
+     *
+     * @return array<string, mixed>
+     */
+    public function putState(
+        string $apiKey,
+        string $bodyJson,
+        string $idempotencyKey,
+        string $correlationId,
+    ): array;
 
     /**
      * Post a staff reply into a WhatsApp session that was handed off.
