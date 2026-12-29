@@ -9,6 +9,12 @@
 @section('page_heading', $student->name)
 
 @section('page_actions')
+    @if ($mayIssueDocuments)
+        <april:button-link href="{{ route('students.documents.index', $student) }}" variant="outline">
+            <x-lucide-printer class="mr-2 size-4" />
+            Certificates and letters
+        </april:button-link>
+    @endif
     <april:button-link href="{{ route('students.print-profile', $student) }}" variant="ghost">
         <x-lucide-printer class="mr-2 size-4" />
         Print

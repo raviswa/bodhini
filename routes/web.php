@@ -262,6 +262,9 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
             Route::get('staff-profiles', ['App\Http\Controllers\StaffProfileController', 'index'])->name('staff-profiles.index');
             Route::get('staff-profiles/create', ['App\Http\Controllers\StaffProfileController', 'create'])->name('staff-profiles.create');
             Route::get('staff-profiles/{staffProfile}', ['App\Http\Controllers\StaffProfileController', 'show'])->name('staff-profiles.show');
+            Route::get('staff-profiles/{staffProfile}/experience-certificate', ['App\Http\Controllers\ExperienceCertificateController', 'forStaffProfile'])->name('staff-profiles.experience-certificate');
+            Route::get('staff-profiles/{staffProfile}/documents', ['App\Http\Controllers\OfficialDocumentController', 'forStaffProfile'])->name('staff-profiles.documents.index');
+            Route::get('staff-profiles/{staffProfile}/documents/{template}', ['App\Http\Controllers\OfficialDocumentController', 'showForStaffProfile'])->name('staff-profiles.documents.show');
 
             Route::get('staff-leave', ['App\Http\Controllers\StaffLeaveRequestController', 'index'])->name('staff-leave.index');
         });
@@ -280,6 +283,10 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
         // Keep the staff inbox available after the family portal closes.
         Route::get('portal-requests', ['App\Http\Controllers\PortalRequestController', 'inbox'])->name('portal-requests.index');
+
+        Route::get('my-documents', ['App\Http\Controllers\OfficialDocumentRequestController', 'mine'])->name('my-documents.index');
+        Route::get('document-requests', ['App\Http\Controllers\OfficialDocumentRequestController', 'index'])->name('document-requests.index');
+        Route::get('document-requests/{documentRequest}', ['App\Http\Controllers\OfficialDocumentRequestController', 'show'])->name('document-requests.show');
 
         // Calendar events select their own dates rather than the working academic period.
         Route::middleware(['feature:events'])->group(function () {
@@ -374,10 +381,15 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
 
         Route::resource('students', StudentController::class)->except(['store', 'update', 'destroy']);
         Route::get('students/{student}/print', ['App\Http\Controllers\StudentController', 'printProfile'])->name('students.print-profile')->withoutMiddleware(['App\Http\Middleware\PreventGraduatedStudent']);
+        Route::get('students/{student}/documents', ['App\Http\Controllers\OfficialDocumentController', 'forStudent'])->name('students.documents.index');
+        Route::get('students/{student}/documents/{template}', ['App\Http\Controllers\OfficialDocumentController', 'showForStudent'])->name('students.documents.show');
 
         Route::resource('admins', AdminController::class)->except(['store', 'update', 'destroy']);
 
         Route::resource('teachers', TeacherController::class)->except(['store', 'update', 'destroy']);
+        Route::get('teachers/{teacher}/experience-certificate', ['App\Http\Controllers\ExperienceCertificateController', 'forTeacher'])->name('teachers.experience-certificate');
+        Route::get('teachers/{teacher}/documents', ['App\Http\Controllers\OfficialDocumentController', 'forTeacher'])->name('teachers.documents.index');
+        Route::get('teachers/{teacher}/documents/{template}', ['App\Http\Controllers\OfficialDocumentController', 'showForTeacher'])->name('teachers.documents.show');
 
         Route::resource('parents', ParentController::class)->except(['store', 'update', 'destroy']);
         Route::get('parents/{parent}/assign-student-to-parent', ['App\Http\Controllers\ParentController', 'assignStudentsView'])->name('parents.assign-student');

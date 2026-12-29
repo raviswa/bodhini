@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Documents\OfficialDocuments;
 use App\Services\Student\StudentService;
 use App\Services\User\UserService;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -49,7 +50,9 @@ class StudentController extends Controller
             abort(404);
         }
 
-        return view('pages.student.show', compact('student'));
+        $mayIssueDocuments = app(OfficialDocuments::class)->mayIssueForLearner(auth()->user(), $student);
+
+        return view('pages.student.show', compact('student', 'mayIssueDocuments'));
     }
 
     /**

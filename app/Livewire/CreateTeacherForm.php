@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\StaffDesignation;
 use App\Exceptions\InvalidValueException;
 use App\Livewire\Concerns\EditsPersonDetails;
+use App\Livewire\Concerns\EditsStaffEmploymentDates;
 use App\Models\User;
 use App\Services\Teacher\TeacherService;
 use Illuminate\Support\Facades\Gate;
@@ -20,6 +21,7 @@ use Livewire\WithFileUploads;
 class CreateTeacherForm extends Component
 {
     use EditsPersonDetails;
+    use EditsStaffEmploymentDates;
     use WithFileUploads;
 
     public string $designation = '';
@@ -29,6 +31,7 @@ class CreateTeacherForm extends Component
         Gate::authorize('create', [User::class, 'teacher']);
 
         $this->designation = StaffDesignation::Teacher->value;
+        $this->fromDate = school_today()->toDateString();
         $this->fillLocationFromSchool(current_school());
     }
 
@@ -37,13 +40,14 @@ class CreateTeacherForm extends Component
         Gate::authorize('create', [User::class, 'teacher']);
 
         $this->trimPersonDetails();
-        $rules = $this->personDetailRules();
+        $rules = [...$this->personDetailRules(), ...$this->employmentDateRules()];
         $rules['designation'] = ['required', Rule::enum(StaffDesignation::class)];
-        $this->validate($rules, [], [...$this->personDetailAttributes(), 'designation' => 'designation']);
+        $this->validate($rules, $this->employmentDateMessages(), [...$this->personDetailAttributes(), ...$this->employmentDateAttributes(), 'designation' => 'designation']);
 
         try {
             $teacher = $teacherService->createTeacher([
                 ...$this->personDetails(),
+                ...$this->employmentDates(),
                 'designation' => $this->designation,
             ]);
         } catch (ValidationException $exception) {
@@ -51,7 +55,7 @@ class CreateTeacherForm extends Component
 
             return;
         } catch (InvalidValueException $exception) {
-            $this->addError('designation', $exception->getMessage());
+            $this->addError($this->employmentDateErrorField($exception->getMessage()), $exception->getMessage());
 
             return;
         }

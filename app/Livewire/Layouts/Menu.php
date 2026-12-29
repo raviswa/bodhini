@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Layouts;
 
+use App\Actions\Documents\ManageOfficialDocumentRequest;
 use App\Enums\EnrollmentStatus;
 use App\Enums\Feature;
 use App\Enums\PortalArea;
@@ -60,6 +61,7 @@ class Menu extends Component
         $organization = current_school()?->organization;
         $portalEnrollment = $this->portalEnrollment($user);
         $readsSeveralEnrollments = app(PortalAccess::class)->enrollmentsFor($user)->count() > 1;
+        $documentRequests = app(ManageOfficialDocumentRequest::class);
         $this->menu = [
             [
                 'type' => 'menu-item',
@@ -367,6 +369,20 @@ class Menu extends Component
                 'icon' => 'message-square',
                 'route' => 'portal-requests.index',
                 'can' => 'read portal request',
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'Document requests',
+                'icon' => 'inbox',
+                'route' => 'document-requests.index',
+                'visible' => $documentRequests->mayHandleAny($user),
+            ],
+            [
+                'type' => 'menu-item',
+                'text' => 'My letters',
+                'icon' => 'award',
+                'route' => 'my-documents.index',
+                'visible' => $documentRequests->mayRequestAsStaff($user),
             ],
             [
                 'type' => 'menu-item',

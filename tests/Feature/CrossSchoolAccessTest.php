@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\School\GrantSchoolMembership;
 use App\Enums\AdmissionWaitlistStatus;
+use App\Enums\OfficialDocumentTemplate;
 use App\Livewire\AcademicCycleSectionForm;
 use App\Livewire\AcademicLevelForm;
 use App\Livewire\EditCustomTimetableItemForm;
@@ -23,6 +24,7 @@ use App\Models\FeeInvoice;
 use App\Models\ImportBatch;
 use App\Models\Incident;
 use App\Models\Notice;
+use App\Models\OfficialDocumentRequest;
 use App\Models\Program;
 use App\Models\School;
 use App\Models\StaffProfile;
@@ -325,6 +327,13 @@ class CrossSchoolAccessTest extends TestCase
         $cohort = Cohort::create(['school_id' => $this->otherSchool->id, 'name' => 'A group of the other school']);
         $program = Program::create(['school_id' => $this->otherSchool->id, 'name' => 'A programme of the other school']);
         $batch = ImportBatch::create(['school_id' => $this->otherSchool->id, 'type' => 'staff']);
+        $documentRequest = OfficialDocumentRequest::factory()->create([
+            'school_id' => $this->otherSchool->id,
+            'student_record_id' => null,
+            'subject_user_id' => $staffProfile->user_id,
+            'requested_by' => $staffProfile->user_id,
+            'template' => OfficialDocumentTemplate::ExperienceCertificate,
+        ]);
 
         $actor = $this->authorized_user([
             'read incident', 'update incident', 'read safeguarding case',
@@ -339,6 +348,9 @@ class CrossSchoolAccessTest extends TestCase
         $actor->get(route('incidents.show', $incident))->assertForbidden();
         $actor->get(route('support-plans.show', $plan))->assertNotFound();
         $actor->get(route('staff-profiles.show', $staffProfile))->assertForbidden();
+        $actor->get(route('staff-profiles.experience-certificate', $staffProfile))->assertForbidden();
+        $actor->get(route('staff-profiles.documents.index', $staffProfile))->assertForbidden();
+        $actor->get(route('document-requests.show', $documentRequest))->assertForbidden();
         $actor->get(route('cohorts.show', $cohort))->assertNotFound();
         $actor->get(route('programs.show', $program))->assertForbidden();
         $actor->get(route('imports.show', $batch))->assertForbidden();

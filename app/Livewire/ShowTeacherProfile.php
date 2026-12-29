@@ -18,6 +18,8 @@ class ShowTeacherProfile extends Component
         return view('livewire.show-teacher-profile', [
             'designation' => $profile?->job_title
                 ?? ($this->teacher->hasRole(Role::Teacher) ? 'Teacher' : 'Not set'),
+            'fromDate' => $profile?->joined_on,
+            'toDate' => $profile?->employmentEndedOn(),
         ]);
     }
 }

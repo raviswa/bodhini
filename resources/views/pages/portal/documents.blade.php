@@ -12,19 +12,13 @@
         <div>
             <p class="text-sm text-muted-foreground">
                 @if (auth()->user()?->namesPortalChild($studentRecord))
-                    Published documents for {{ $studentRecord->user?->name ?? $studentRecord->admission_number }} at {{ $studentRecord->school->name }}.
+                    Certificates and letters for {{ $studentRecord->user?->name ?? $studentRecord->admission_number }} at {{ $studentRecord->school->name }}.
                 @else
-                    Published documents at {{ $studentRecord->school->name }}.
+                    Certificates and letters at {{ $studentRecord->school->name }}.
                 @endif
             </p>
         </div>
 
-        <april:card>
-            <slot:title>Documents</slot:title>
-            <slot:content>
-                <x-empty-state icon="lucide-file-text" title="No documents yet"
-                    description="The school will publish official documents here when they are ready." />
-            </slot:content>
-        </april:card>
+        @livewire('official-document-requests', ['studentRecord' => $studentRecord])
     </div>
 @endsection

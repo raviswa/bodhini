@@ -55,6 +55,17 @@
                     </select>
                     <x-field-error name="status" class="mt-1" />
                 </div>
+                <div>
+                    <label for="joined_on" class="text-sm text-muted-foreground">From date</label>
+                    <input type="date" id="joined_on" wire:model="joinedOn" class="{{ $controlClasses }}" {{ field_error_bindings('joinedOn') }}>
+                    <x-field-error name="joinedOn" class="mt-1" />
+                </div>
+                <div>
+                    <label for="last_working_on" class="text-sm text-muted-foreground">To date</label>
+                    <input type="date" id="last_working_on" wire:model="lastWorkingOn" class="{{ $controlClasses }}" {{ field_error_bindings('lastWorkingOn') }}>
+                    <p class="mt-1 text-xs text-muted-foreground">Shown on the experience certificate. It does not end their access.</p>
+                    <x-field-error name="lastWorkingOn" class="mt-1" />
+                </div>
                 @if ($status === App\Enums\StaffStatus::Left->value)
                     <div>
                         <label for="left_on" class="text-sm text-muted-foreground">Left on</label>
@@ -88,6 +99,9 @@
                     <dt class="text-muted-foreground">Joined</dt>
                     <dd class="font-medium">{{ $profile->joined_on?->format('j M Y') ?? '—' }}</dd>
                     <dd class="text-xs text-muted-foreground">{{ $profile->left_on === null ? 'Still here' : 'Left '.$profile->left_on->format('j M Y') }}</dd>
+                    @if ($profile->last_working_on !== null)
+                        <dd class="text-xs text-muted-foreground">To date {{ $profile->last_working_on->format('j M Y') }}</dd>
+                    @endif
                 </div>
             </dl>
             <p class="text-xs text-muted-foreground">{{ $profile->user?->email ?? '—' }}</p>

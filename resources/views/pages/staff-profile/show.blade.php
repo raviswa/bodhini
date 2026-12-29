@@ -8,6 +8,12 @@
 @section('page_heading', $profile->user?->name ?? 'Employment record')
 
 @section('page_actions')
+    @can('update', $profile)
+        <april:button-link href="{{ route('staff-profiles.documents.index', $profile) }}" variant="outline">
+            <x-lucide-printer class="mr-2 size-4" />
+            Certificates and letters
+        </april:button-link>
+    @endcan
     <april:button-link href="{{ route('staff-profiles.index') }}" variant="outline">
         <x-lucide-arrow-left class="mr-2 size-4" />
         Back to staff

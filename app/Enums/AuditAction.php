@@ -650,6 +650,16 @@ enum AuditAction: string
     case StaffProfileChanged = 'staff_profile.changed';
 
     /**
+     * A certificate or letter was downloaded or emailed.
+     */
+    case OfficialDocumentIssued = 'official_document.issued';
+
+    /**
+     * A request for a certificate or letter was made or closed.
+     */
+    case OfficialDocumentRequestChanged = 'official_document_request.changed';
+
+    /**
      * A group was made, renamed or closed.
      */
     case CohortChanged = 'cohort.changed';
@@ -1097,6 +1107,8 @@ enum AuditAction: string
             self::StaffLeaveRequested => 'Leave requested',
             self::StaffLeaveStatusChanged => 'Leave status changed',
             self::StaffProfileChanged => 'Employment record changed',
+            self::OfficialDocumentIssued => 'Certificate or letter issued',
+            self::OfficialDocumentRequestChanged => 'Certificate or letter request changed',
             self::CohortChanged => 'Group changed',
             self::ExamChanged => 'Exam changed',
             self::GuardianLinkChanged => 'Guardian link changed',

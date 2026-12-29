@@ -21,6 +21,9 @@ use Illuminate\Support\Carbon;
  *
  * @property EmploymentType $employment_type
  * @property StaffStatus $status
+ * @property Carbon|null $joined_on
+ * @property Carbon|null $left_on
+ * @property Carbon|null $last_working_on
  */
 class StaffProfile extends Model
 {
@@ -37,6 +40,7 @@ class StaffProfile extends Model
         'status',
         'joined_on',
         'left_on',
+        'last_working_on',
     ];
 
     /**
@@ -57,7 +61,16 @@ class StaffProfile extends Model
         'status' => StaffStatus::class,
         'joined_on' => 'date',
         'left_on' => 'date',
+        'last_working_on' => 'date',
     ];
+
+    /**
+     * Get the day the person's employment is certified up to.
+     */
+    public function employmentEndedOn(): ?Carbon
+    {
+        return $this->last_working_on ?? $this->left_on;
+    }
 
     /**
      * Limit the query to the people who may be given work.

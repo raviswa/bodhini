@@ -40,6 +40,10 @@ class StaffProfileRecord extends Component
 
     public string $status = '';
 
+    public string $joinedOn = '';
+
+    public string $lastWorkingOn = '';
+
     public string $leftOn = '';
 
     public string $credentialType = '';
@@ -76,6 +80,8 @@ class StaffProfileRecord extends Component
         $this->staffNumber = (string) $profile->staff_number;
         $this->employmentType = $profile->employment_type->value;
         $this->status = $profile->status->value;
+        $this->joinedOn = (string) $profile->joined_on?->toDateString();
+        $this->lastWorkingOn = (string) $profile->last_working_on?->toDateString();
         $this->leftOn = (string) $profile->left_on?->toDateString();
     }
 
@@ -99,8 +105,14 @@ class StaffProfileRecord extends Component
             'staffNumber' => ['nullable', 'string', 'max:30'],
             'employmentType' => ['required', Rule::enum(EmploymentType::class)],
             'status' => ['required', Rule::enum(StaffStatus::class)],
+            'joinedOn' => ['nullable', 'date_format:Y-m-d'],
+            'lastWorkingOn' => $this->joinedOn === ''
+                ? ['nullable', 'date_format:Y-m-d']
+                : ['nullable', 'date_format:Y-m-d', 'after_or_equal:joinedOn'],
             'leftOn' => ['nullable', 'date'],
-        ], [], ['leftOn' => 'leaving date']);
+        ], [
+            'lastWorkingOn.after_or_equal' => 'The to date cannot be before the from date.',
+        ], ['joinedOn' => 'from date', 'lastWorkingOn' => 'to date', 'leftOn' => 'leaving date']);
 
         try {
             $manageStaffProfile->update($this->profile, [
@@ -109,11 +121,14 @@ class StaffProfileRecord extends Component
                 'staff_number' => $this->staffNumber === '' ? null : $this->staffNumber,
                 'employment_type' => $this->employmentType,
                 'status' => $this->status,
+                'joined_on' => $this->joinedOn === '' ? null : $this->joinedOn,
+                'last_working_on' => $this->lastWorkingOn === '' ? null : $this->lastWorkingOn,
                 'left_on' => $this->leftOn === '' ? null : $this->leftOn,
             ], auth()->user());
         } catch (InvalidValueException $exception) {
             $field = match (true) {
                 str_contains($exception->getMessage(), 'staff number') => 'staffNumber',
+                str_contains($exception->getMessage(), 'to date') => 'lastWorkingOn',
                 str_contains($exception->getMessage(), 'learner'), str_contains($exception->getMessage(), 'holds more'), str_contains($exception->getMessage(), 'manage roles') => 'status',
                 default => 'leftOn',
             };

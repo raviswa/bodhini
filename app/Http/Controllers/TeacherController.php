@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Staff\ExperienceCertificate;
 use App\Services\Teacher\TeacherService;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class TeacherController extends Controller
@@ -40,7 +42,10 @@ class TeacherController extends Controller
     {
         $this->authorize('view', [$teacher, 'teacher']);
 
-        return view('pages.teacher.show', compact('teacher'));
+        $mayIssueCertificate = Gate::allows('update', [$teacher, 'teacher'])
+            && app(ExperienceCertificate::class)->mayIssue(auth()->user(), $teacher);
+
+        return view('pages.teacher.show', compact('teacher', 'mayIssueCertificate'));
     }
 
     /**

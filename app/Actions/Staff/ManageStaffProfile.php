@@ -37,7 +37,7 @@ class ManageStaffProfile
     /**
      * Write the employment record of a member of the working school.
      *
-     * @param  array{user_id: int, staff_number?: string|null, job_title?: string|null, department?: string|null, employment_type: string, joined_on?: string|null}  $attributes
+     * @param  array{user_id: int, staff_number?: string|null, job_title?: string|null, department?: string|null, employment_type: string, joined_on?: string|null, last_working_on?: string|null}  $attributes
      *
      * A learner who moved keeps their membership at the campus they left, so
      * the membership alone does not make somebody staff.
@@ -51,6 +51,8 @@ class ManageStaffProfile
         if (StudentRecord::query()->where('user_id', $attributes['user_id'])->enrolled()->exists()) {
             throw new InvalidValueException('This person is still a learner. A learner cannot be made staff.');
         }
+
+        $this->refuseAnEndBeforeTheStart($attributes['joined_on'] ?? null, $attributes['last_working_on'] ?? null);
 
         try {
             return DB::transaction(function () use ($attributes, $schoolId, $actor): StaffProfile {
@@ -80,7 +82,7 @@ class ManageStaffProfile
      * date. Leaving ends access to the campus, so only somebody who holds at
      * least as much here can record it for another person.
      *
-     * @param  array{staff_number?: string|null, job_title?: string|null, department?: string|null, employment_type: string, status: string, left_on?: string|null}  $attributes
+     * @param  array{staff_number?: string|null, job_title?: string|null, department?: string|null, employment_type: string, status: string, joined_on?: string|null, left_on?: string|null, last_working_on?: string|null}  $attributes
      *
      * @throws InvalidValueException when the dates or the staff number cannot stand, or the person holds more than the actor
      */
@@ -113,9 +115,18 @@ class ManageStaffProfile
 
                 $leftOn = $isLeaving ? Carbon::parse($attributes['left_on'] ?? school_today($profile->school_id))->startOfDay() : null;
 
-                if ($leftOn !== null && $profile->joined_on !== null && $leftOn->lt($profile->joined_on)) {
+                $joinedOn = array_key_exists('joined_on', $attributes)
+                    ? ($attributes['joined_on'] === null ? null : Carbon::parse($attributes['joined_on'])->startOfDay())
+                    : $profile->joined_on;
+
+                if ($leftOn !== null && $joinedOn !== null && $leftOn->lt($joinedOn)) {
                     throw new InvalidValueException('A person cannot leave before they joined.');
                 }
+
+                $this->refuseAnEndBeforeTheStart(
+                    $joinedOn,
+                    array_key_exists('last_working_on', $attributes) ? $attributes['last_working_on'] : $profile->last_working_on,
+                );
 
                 $profile->fill([...$attributes, 'left_on' => $leftOn]);
                 $changed = array_keys($profile->getDirty());
@@ -143,6 +154,53 @@ class ManageStaffProfile
             });
         } catch (UniqueConstraintViolationException) {
             throw new InvalidValueException('Another person was just given this staff number.');
+        }
+    }
+
+    /**
+     * Record the days a person's employment ran from and to.
+     *
+     * The last working day is what an experience certificate states. It does
+     * not end the person's access to the campus.
+     *
+     * @throws InvalidValueException when the dates cannot stand
+     */
+    public function recordEmploymentDates(StaffProfile $profile, ?string $joinedOn, ?string $lastWorkingOn, ?User $actor = null): StaffProfile
+    {
+        return DB::transaction(function () use ($profile, $joinedOn, $lastWorkingOn, $actor): StaffProfile {
+            $profile = StaffProfile::query()->lockForUpdate()->findOrFail($profile->id);
+
+            $this->refuseAnEndBeforeTheStart($joinedOn, $lastWorkingOn);
+
+            if ($joinedOn !== null && $profile->left_on !== null && $profile->left_on->lt(Carbon::parse($joinedOn)->startOfDay())) {
+                throw new InvalidValueException('A person cannot leave before they joined.');
+            }
+
+            $profile->fill(['joined_on' => $joinedOn, 'last_working_on' => $lastWorkingOn]);
+            $changed = array_keys($profile->getDirty());
+
+            if ($changed === []) {
+                return $profile;
+            }
+
+            $profile->save();
+            $this->auditor->record(AuditAction::StaffProfileChanged, $profile, ['change' => 'updated', 'fields' => $changed], $actor);
+
+            return $profile;
+        });
+    }
+
+    /**
+     * @throws InvalidValueException when the last working day falls before the joining day
+     */
+    private function refuseAnEndBeforeTheStart(mixed $joinedOn, mixed $lastWorkingOn): void
+    {
+        if ($joinedOn === null || $lastWorkingOn === null) {
+            return;
+        }
+
+        if (Carbon::parse($lastWorkingOn)->startOfDay()->lt(Carbon::parse($joinedOn)->startOfDay())) {
+            throw new InvalidValueException('The to date cannot be before the from date.');
         }
     }
 

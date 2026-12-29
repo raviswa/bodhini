@@ -60,7 +60,7 @@ class TeacherService
 
         return DB::transaction(function () use ($record, $designation): User {
             $teacher = $this->user->createUser($record);
-            $this->syncDesignation($teacher, $designation);
+            $this->syncDesignation($teacher, $designation, $this->employmentDates($record));
 
             return $teacher;
         });
@@ -76,21 +76,47 @@ class TeacherService
         $designation = isset($records['designation'])
             ? StaffDesignation::from((string) $records['designation'])
             : null;
-        unset($records['designation']);
+        $dates = $this->employmentDates($records);
+        unset($records['designation'], $records['joined_on'], $records['last_working_on'], $records['employment_type']);
 
         $isTeacher = $teacher->roles()->where('name', Role::Teacher->value)->exists();
 
         $this->user->updateUser($teacher, $records, $isTeacher ? 'teacher' : null);
 
         if ($designation !== null) {
-            $this->syncDesignation($teacher, $designation);
+            $this->syncDesignation($teacher, $designation, $dates);
         }
     }
 
     /**
-     * Give the person this job, and the teacher role only when the job teaches.
+     * Take the employment dates a form sent, if it sent any.
+     *
+     * @param  array<string, mixed>  $record
+     * @return array{employment_type?: string, joined_on?: string|null, last_working_on?: string|null}
      */
-    private function syncDesignation(User $person, StaffDesignation $designation): void
+    private function employmentDates(array $record): array
+    {
+        $dates = [];
+
+        if (isset($record['employment_type'])) {
+            $dates['employment_type'] = EmploymentType::from((string) $record['employment_type'])->value;
+        }
+
+        foreach (['joined_on', 'last_working_on'] as $field) {
+            if (array_key_exists($field, $record)) {
+                $dates[$field] = filled($record[$field]) ? (string) $record[$field] : null;
+            }
+        }
+
+        return $dates;
+    }
+
+    /**
+     * Give the person this job, and the teacher role only when the job teaches.
+     *
+     * @param  array{employment_type?: string, joined_on?: string|null, last_working_on?: string|null}  $dates
+     */
+    private function syncDesignation(User $person, StaffDesignation $designation, array $dates = []): void
     {
         if ($designation->teaches()) {
             if (!$person->hasRole(Role::Teacher)) {
@@ -106,8 +132,9 @@ class TeacherService
             $this->staffProfiles->create([
                 'user_id' => $person->id,
                 'job_title' => $designation->label(),
-                'employment_type' => EmploymentType::FullTime->value,
-                'joined_on' => school_today()->toDateString(),
+                'employment_type' => $dates['employment_type'] ?? EmploymentType::FullTime->value,
+                'joined_on' => $dates['joined_on'] ?? school_today()->toDateString(),
+                'last_working_on' => $dates['last_working_on'] ?? null,
             ], auth()->user());
 
             return;
@@ -119,6 +146,8 @@ class TeacherService
             'department' => $profile->department,
             'employment_type' => $profile->employment_type->value,
             'status' => $profile->status->value,
+            'left_on' => $profile->left_on?->toDateString(),
+            ...$dates,
         ], auth()->user());
     }
 

@@ -72,6 +72,7 @@ class ListTeachersTable extends DataTableComponent
                 ?? ($teacher->hasRole(Role::Teacher) ? 'Teacher' : '');
             $row['view_url'] = route('teachers.show', $teacher);
             $row['manage_url'] = route('teachers.edit', $teacher);
+            $row['certificate_url'] = route('teachers.documents.index', $teacher);
 
             return $row;
         })->values()->all();

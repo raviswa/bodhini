@@ -4,6 +4,7 @@
 <form wire:submit="save" autocomplete="off" class="max-w-3xl space-y-6">
     <x-display-validation-errors />
     @include('livewire.partials.staff-designation-field')
+    @include('livewire.partials.staff-employment-dates')
     @include('livewire.partials.person-fields', ['photoUrl' => $teacher->profile_photo_url, 'cropSourceUrl' => $teacher->profilePhotoOriginalUrl(), 'hasStoredPhoto' => $teacher->hasProfilePhotoFile(), 'photoFileMissing' => filled($teacher->profile_photo_path) && ! $teacher->hasProfilePhotoFile()])
     <april:button type="submit" class="h-11 select-none" wire:loading.attr="disabled" wire:target="save,profilePhoto">Save changes</april:button>
 </form>
