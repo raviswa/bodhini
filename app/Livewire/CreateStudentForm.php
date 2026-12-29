@@ -58,6 +58,7 @@ class CreateStudentForm extends Component
 
         $this->admissionDate = school_today()->toDateString();
         $school = current_school();
+        $this->fillLocationFromSchool($school);
         $this->sectionsEnabled = $school !== null && modules()->enabled('sections', $school);
 
         if ($this->sectionsEnabled) {

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Models\School;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -75,6 +76,21 @@ trait EditsPersonDetails
     public function syncState(?string $state = null): void
     {
         $this->state = $state ?? '';
+    }
+
+    /**
+     * Start a new person's country, state, and city at the school's location.
+     * The fields stay editable.
+     */
+    protected function fillLocationFromSchool(?School $school): void
+    {
+        if ($school === null) {
+            return;
+        }
+
+        $this->country = trim((string) $school->country);
+        $this->state = trim((string) $school->state);
+        $this->city = trim((string) $school->city);
     }
 
     protected function fillPersonDetails(User $user): void

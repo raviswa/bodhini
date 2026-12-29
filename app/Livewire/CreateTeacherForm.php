@@ -29,6 +29,7 @@ class CreateTeacherForm extends Component
         Gate::authorize('create', [User::class, 'teacher']);
 
         $this->designation = StaffDesignation::Teacher->value;
+        $this->fillLocationFromSchool(current_school());
     }
 
     public function save(TeacherService $teacherService): void
