@@ -76,7 +76,7 @@
                     <x-field-error name="designation" class="mt-1" />
                 </div>
                 <div wire:key="signature-input-{{ $signatureInput }}" class="sm:col-span-2">
-                    <label for="signature_upload" class="text-sm font-medium">Signature image@if ($editingId !== null) <span class="font-normal text-muted-foreground">(leave empty to keep the current one)</span>@endif</label>
+                    <label for="signature_upload" class="text-sm font-medium">Signature image{{ $editingId === null ? '' : ' (leave empty to keep the current one)' }}</label>
                     <input id="signature_upload" type="file" wire:model="signatureUpload" accept="image/png,image/jpeg" @required($editingId === null) class="{{ $fileClasses }}" {{ field_error_bindings('signatureUpload') }}>
                     <p wire:loading wire:target="signatureUpload" class="mt-1 text-sm text-muted-foreground">Uploading…</p>
                     <x-field-error name="signatureUpload" class="mt-1" />

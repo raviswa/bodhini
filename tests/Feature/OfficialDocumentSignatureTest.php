@@ -137,6 +137,7 @@ class OfficialDocumentSignatureTest extends TestCase
 
         $settings->call('editSignatory', $signatory->id)
             ->assertSet('name', 'Anita Iyer')
+            ->assertSee('leave empty to keep the current one')
             ->set('designation', 'Principal')
             ->call('saveSignatory')
             ->assertHasNoErrors()
