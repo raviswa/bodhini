@@ -44,6 +44,13 @@ return [
             'timeout' => env('MAIL_TIMEOUT', 10),
         ],
 
+        // Sends over HTTPS, for hosts that block outbound SMTP.
+        'resend' => [
+            'transport' => 'resend',
+            'key' => env('RESEND_API_KEY', env('RESEND_KEY')),
+            'timeout' => env('MAIL_TIMEOUT', 10),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
@@ -95,8 +102,9 @@ return [
         'name' => env('MAIL_FROM_NAME', 'Example'),
     ],
 
+    // Left unset, replies go to the sender address.
     'reply_to' => [
-        'address' => env('MAIL_REPLY_ADDRESS', 'contact@skuul.test'),
+        'address' => env('MAIL_REPLY_ADDRESS'),
         'name' => env('MAIL_REPLY_NAME', env('APP_NAME')),
     ],
 

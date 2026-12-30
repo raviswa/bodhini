@@ -47,6 +47,7 @@ use App\Services\School\DomainContext;
 use App\Services\School\SchoolContext;
 use App\Services\Storage\DurablePublicFileStore;
 use App\Services\Subscription\ManualSubscriptionGateway;
+use App\Support\ResendApiTransport;
 use DateTimeInterface;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -57,6 +58,7 @@ use Illuminate\Filesystem\LocalFilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -164,6 +166,11 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(100);
+
+        Mail::extend('resend', fn (array $config): ResendApiTransport => new ResendApiTransport(
+            (string) ($config['key'] ?? ''),
+            (int) ($config['timeout'] ?? 10),
+        ));
 
         Storage::extend('durable', function ($app, array $config) {
             $visibility = PortableVisibilityConverter::fromArray(
