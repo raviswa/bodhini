@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Enums\OfficialDocumentTemplate;
+use App\Livewire\Concerns\AppliesOfficialSignature;
 use App\Livewire\Concerns\DeliversOfficialDocuments;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\School;
@@ -20,6 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class OfficialDocumentForm extends Component
 {
+    use AppliesOfficialSignature;
     use DeliversOfficialDocuments;
     use DispatchesStatusNotifications;
 
@@ -53,6 +55,7 @@ class OfficialDocumentForm extends Component
         $this->reference = $renderer->reference($this->school(), $template, $documents->numberOf($this->person, $template), $today);
         $this->signatoryName = (string) $actor->name;
         $this->signatoryDesignation = $renderer->signatoryDesignationOf($actor);
+        $this->fillSignature();
         $this->fillDelivery($this->school(), $template, $this->person);
 
         $request = $this->documentRequest($template, $this->person);
@@ -93,7 +96,7 @@ class OfficialDocumentForm extends Component
         $template = $this->authorizedTemplate($documents);
         $pdf = $this->issue($documents, $template);
 
-        return $pdf === null ? null : $this->downloadDocument($template, $this->person, $this->reference, $pdf);
+        return $pdf === null ? null : $this->downloadDocument($template, $this->person, $this->reference, $pdf, $this->issuedMarksAudit);
     }
 
     public function emailDocument(OfficialDocuments $documents): void
@@ -103,20 +106,22 @@ class OfficialDocumentForm extends Component
         $pdf = $this->issue($documents, $template);
 
         if ($pdf !== null) {
-            $this->sendDocument($this->school(), $template, $this->person, $this->reference, $pdf);
+            $this->sendDocument($this->school(), $template, $this->person, $this->reference, $pdf, $this->issuedMarksAudit);
         }
     }
 
     public function render(OfficialDocuments $documents): View
     {
         $template = $this->authorizedTemplate($documents);
+        $preview = $this->signaturePreview();
 
         return view('livewire.official-document-form', [
             'kind' => $template,
             'fields' => $documents->fields($template, $this->person),
             'refusal' => $documents->refusal($this->person, $template),
             'recipients' => $this->deliveryRecipients($template, $this->person),
-            'document' => $documents->present($this->school(), auth()->user(), $this->person, $template, $this->cleanValues($documents, $template), $this->issueDetails(), embedLogo: false),
+            'signing' => $preview['signing'],
+            'document' => [...$documents->present($this->school(), auth()->user(), $this->person, $template, $this->cleanValues($documents, $template), $this->issueDetails(), embedLogo: false), ...$preview['marks']],
         ]);
     }
 
@@ -134,12 +139,13 @@ class OfficialDocumentForm extends Component
         $this->reference = trim($this->reference);
         $this->signatoryName = trim($this->signatoryName);
         $this->signatoryDesignation = trim($this->signatoryDesignation);
+        $this->prepareSignature();
 
         $rules = [
             'reference' => ['required', 'string', 'max:60'],
             'issuedOn' => ['required', 'date_format:Y-m-d'],
-            'signatoryName' => ['required', 'string', 'max:100'],
-            'signatoryDesignation' => ['required', 'string', 'max:100'],
+            'signatoryName' => $this->signatoryTextRules(),
+            'signatoryDesignation' => $this->signatoryTextRules(),
         ];
         $attributes = [
             'reference' => 'reference number',
@@ -185,7 +191,7 @@ class OfficialDocumentForm extends Component
         }
 
         return app(OfficialDocumentRenderer::class)->pdf(
-            $documents->present($this->school(), auth()->user(), $this->person, $template, $this->cleanValues($documents, $template), $this->issueDetails()),
+            [...$documents->present($this->school(), auth()->user(), $this->person, $template, $this->cleanValues($documents, $template), $this->issueDetails()), ...$this->issuedMarks],
         );
     }
 

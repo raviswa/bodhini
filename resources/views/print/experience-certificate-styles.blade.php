@@ -14,6 +14,11 @@
     .experience-certificate table.ec-sign td { border: 0; padding: 0; vertical-align: bottom; }
     .experience-certificate .ec-signatory { margin-top: 56px; font-weight: bold; }
     .experience-certificate .ec-seal { float: right; box-sizing: border-box; width: 130px; height: 90px; border: 1px dashed #777; color: #555; font-size: 10px; text-align: center; padding: 30px 8px 0; line-height: 1.4; }
+    .experience-certificate .ec-signature { margin: 6px 0 4px; line-height: 1; }
+    .experience-certificate .ec-signature img { display: block; }
+    .experience-certificate .ec-signed { margin-top: 0; }
+    .experience-certificate table.ec-sign td.ec-right { text-align: right; }
+    .experience-certificate .ec-seal-image { display: inline-block; }
     .experience-certificate .ec-addressee { margin-bottom: 16px; }
     .experience-certificate table.ec-grid { width: 100%; border-collapse: collapse; margin: 4px 0 16px; font-size: 12px; }
     .experience-certificate table.ec-grid th, .experience-certificate table.ec-grid td { border: 1px solid #999; padding: 5px 8px; text-align: left; vertical-align: top; }

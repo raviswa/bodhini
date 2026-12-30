@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Enums\ExperienceCertificateRole;
 use App\Enums\OfficialDocumentTemplate;
 use App\Exceptions\InvalidValueException;
+use App\Livewire\Concerns\AppliesOfficialSignature;
 use App\Livewire\Concerns\DeliversOfficialDocuments;
 use App\Livewire\Concerns\DispatchesStatusNotifications;
 use App\Models\School;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ExperienceCertificateForm extends Component
 {
+    use AppliesOfficialSignature;
     use DeliversOfficialDocuments;
     use DispatchesStatusNotifications;
 
@@ -70,6 +72,7 @@ class ExperienceCertificateForm extends Component
         $this->signatoryName = (string) $actor->name;
         $actorJobTitle = trim((string) $certificates->profileOf($actor)?->job_title);
         $this->signatoryDesignation = $actorJobTitle === '' ? 'Principal' : $actorJobTitle;
+        $this->fillSignature();
         $this->fillDelivery($this->school(), OfficialDocumentTemplate::ExperienceCertificate, $this->staff);
     }
 
@@ -87,7 +90,7 @@ class ExperienceCertificateForm extends Component
         $this->authorizeIssue($certificates);
         $pdf = $this->issue($certificates);
 
-        return $pdf === null ? null : $this->downloadDocument(OfficialDocumentTemplate::ExperienceCertificate, $this->staff, $this->reference, $pdf);
+        return $pdf === null ? null : $this->downloadDocument(OfficialDocumentTemplate::ExperienceCertificate, $this->staff, $this->reference, $pdf, $this->issuedMarksAudit);
     }
 
     public function emailDocument(ExperienceCertificate $certificates): void
@@ -97,7 +100,7 @@ class ExperienceCertificateForm extends Component
         $pdf = $this->issue($certificates);
 
         if ($pdf !== null) {
-            $this->sendDocument($this->school(), OfficialDocumentTemplate::ExperienceCertificate, $this->staff, $this->reference, $pdf);
+            $this->sendDocument($this->school(), OfficialDocumentTemplate::ExperienceCertificate, $this->staff, $this->reference, $pdf, $this->issuedMarksAudit);
         }
     }
 
@@ -106,6 +109,8 @@ class ExperienceCertificateForm extends Component
         foreach (['designation', 'responsibilities', 'reference', 'signatoryName', 'signatoryDesignation'] as $field) {
             $this->{$field} = trim($this->{$field});
         }
+
+        $this->prepareSignature();
 
         $this->validate([
             'fromDate' => ['required', 'date_format:Y-m-d'],
@@ -116,8 +121,8 @@ class ExperienceCertificateForm extends Component
             'responsibilities' => ['required', 'string', 'max:600'],
             'reference' => ['required', 'string', 'max:60'],
             'issuedOn' => ['required', 'date_format:Y-m-d'],
-            'signatoryName' => ['required', 'string', 'max:100'],
-            'signatoryDesignation' => ['required', 'string', 'max:100'],
+            'signatoryName' => $this->signatoryTextRules(),
+            'signatoryDesignation' => $this->signatoryTextRules(),
         ], [
             'toDate.after_or_equal' => 'The to date cannot be before the from date.',
         ], [
@@ -138,17 +143,19 @@ class ExperienceCertificateForm extends Component
             return null;
         }
 
-        return $certificates->pdf($certificates->present($this->school(), $this->staff, $this->details()));
+        return $certificates->pdf([...$certificates->present($this->school(), $this->staff, $this->details()), ...$this->issuedMarks]);
     }
 
     public function render(ExperienceCertificate $certificates): View
     {
         $this->authorizeIssue($certificates);
+        $preview = $this->signaturePreview();
 
         return view('livewire.experience-certificate-form', [
             'titles' => ExperienceCertificate::TITLES,
             'roles' => ExperienceCertificateRole::cases(),
-            'certificate' => $certificates->present($this->school(), $this->staff, $this->details(), embedLogo: false),
+            'signing' => $preview['signing'],
+            'certificate' => [...$certificates->present($this->school(), $this->staff, $this->details(), embedLogo: false), ...$preview['marks']],
         ]);
     }
 

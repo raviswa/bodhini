@@ -660,6 +660,11 @@ enum AuditAction: string
     case OfficialDocumentRequestChanged = 'official_document_request.changed';
 
     /**
+     * A signatory or the seal kept for certificates and letters was changed.
+     */
+    case OfficialDocumentSignatureChanged = 'official_document_signature.changed';
+
+    /**
      * A group was made, renamed or closed.
      */
     case CohortChanged = 'cohort.changed';
@@ -1109,6 +1114,7 @@ enum AuditAction: string
             self::StaffProfileChanged => 'Employment record changed',
             self::OfficialDocumentIssued => 'Certificate or letter issued',
             self::OfficialDocumentRequestChanged => 'Certificate or letter request changed',
+            self::OfficialDocumentSignatureChanged => 'Signature or seal changed',
             self::CohortChanged => 'Group changed',
             self::ExamChanged => 'Exam changed',
             self::GuardianLinkChanged => 'Guardian link changed',

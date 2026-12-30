@@ -138,15 +138,22 @@ class OfficialDocumentRenderer
             ."\n\nThank you.";
     }
 
-    public function recordDownload(OfficialDocumentTemplate $template, User $person, string $reference): void
+    /**
+     * @param  array<string, string|bool>  $marks  the signature and seal applied
+     */
+    public function recordDownload(OfficialDocumentTemplate $template, User $person, string $reference, array $marks = []): void
     {
         $this->auditor->record(AuditAction::OfficialDocumentIssued, $person, [
             'template' => $template->value,
             'reference' => $reference,
             'delivery' => 'download',
+            ...$marks,
         ], school: current_school_id());
     }
 
+    /**
+     * @param  array<string, string|bool>  $marks  the signature and seal applied
+     */
     public function email(
         School $school,
         OfficialDocumentTemplate $template,
@@ -157,6 +164,7 @@ class OfficialDocumentRenderer
         string $subject,
         string $message,
         string $pdf,
+        array $marks = [],
     ): void {
         Notification::route('mail', $address)->notify(new OfficialDocumentNotification(
             schoolName: $school->name,
@@ -173,6 +181,7 @@ class OfficialDocumentRenderer
             'reference' => $reference,
             'delivery' => 'email',
             'recipient' => $address,
+            ...$marks,
         ], school: $school);
     }
 

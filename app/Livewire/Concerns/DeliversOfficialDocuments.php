@@ -98,7 +98,10 @@ trait DeliversOfficialDocuments
         ]);
     }
 
-    protected function sendDocument(School $school, OfficialDocumentTemplate $template, User $person, string $reference, string $pdf): void
+    /**
+     * @param  array<string, string|bool>  $marks
+     */
+    protected function sendDocument(School $school, OfficialDocumentTemplate $template, User $person, string $reference, string $pdf, array $marks = []): void
     {
         $deliver = fn () => app(OfficialDocumentRenderer::class)->email(
             $school,
@@ -110,6 +113,7 @@ trait DeliversOfficialDocuments
             $this->emailSubject,
             $this->emailMessage,
             $pdf,
+            $marks,
         );
         $message = $template->label().' was emailed to '.$this->recipientEmail.'.';
         $request = $this->documentRequest($template, $person);
@@ -133,10 +137,13 @@ trait DeliversOfficialDocuments
         $this->redirectRoute('document-requests.show', $request);
     }
 
-    protected function downloadDocument(OfficialDocumentTemplate $template, User $person, string $reference, string $pdf): StreamedResponse
+    /**
+     * @param  array<string, string|bool>  $marks
+     */
+    protected function downloadDocument(OfficialDocumentTemplate $template, User $person, string $reference, string $pdf, array $marks = []): StreamedResponse
     {
         $renderer = app(OfficialDocumentRenderer::class);
-        $renderer->recordDownload($template, $person, $reference);
+        $renderer->recordDownload($template, $person, $reference, $marks);
 
         return response()->streamDownload(static function () use ($pdf): void {
             echo $pdf;

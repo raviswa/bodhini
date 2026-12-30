@@ -285,6 +285,7 @@ Route::middleware('auth', 'verified', 'App\Http\Middleware\EnsureAccountIsActive
         Route::get('portal-requests', ['App\Http\Controllers\PortalRequestController', 'inbox'])->name('portal-requests.index');
 
         Route::get('my-documents', ['App\Http\Controllers\OfficialDocumentRequestController', 'mine'])->name('my-documents.index');
+        Route::get('document-signatures', ['App\Http\Controllers\OfficialDocumentSignatureController', 'edit'])->name('document-signatures.edit');
         Route::get('document-requests', ['App\Http\Controllers\OfficialDocumentRequestController', 'index'])->name('document-requests.index');
         Route::get('document-requests/{documentRequest}', ['App\Http\Controllers\OfficialDocumentRequestController', 'show'])->name('document-requests.show');
 

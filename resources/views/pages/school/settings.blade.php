@@ -17,6 +17,7 @@
             ['label' => 'Timetables', 'icon' => 'lucide-clock-3', 'href' => route('timetables.index'), 'can' => 'read timetable'],
             ['label' => 'School language', 'icon' => 'lucide-languages', 'href' => route('schools.operating-profile.edit')],
             ['label' => 'School features', 'icon' => 'lucide-sliders-horizontal', 'href' => route('schools.features.edit')],
+            ['label' => 'Signatures and seal', 'icon' => 'lucide-pencil', 'href' => route('document-signatures.edit'), 'can' => 'manage document signatures'],
         ];
         $whatsappOrganization = $school->organization;
         if ($whatsappOrganization !== null && auth()->user()->can('view', $whatsappOrganization)) {

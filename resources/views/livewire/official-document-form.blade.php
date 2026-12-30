@@ -57,16 +57,7 @@
                         <input type="date" id="issued_on" wire:model.live="issuedOn" required class="{{ $controlClasses }}" {{ field_error_bindings('issuedOn') }}>
                         <x-field-error name="issuedOn" class="mt-1" />
                     </div>
-                    <div>
-                        <label for="signatory_name" class="text-sm font-medium">Signatory name</label>
-                        <input id="signatory_name" wire:model.live.debounce.400ms="signatoryName" required maxlength="100" class="{{ $controlClasses }}" {{ field_error_bindings('signatoryName') }}>
-                        <x-field-error name="signatoryName" class="mt-1" />
-                    </div>
-                    <div>
-                        <label for="signatory_designation" class="text-sm font-medium">Signatory designation</label>
-                        <input id="signatory_designation" wire:model.live.debounce.400ms="signatoryDesignation" required maxlength="100" class="{{ $controlClasses }}" {{ field_error_bindings('signatoryDesignation') }}>
-                        <x-field-error name="signatoryDesignation" class="mt-1" />
-                    </div>
+                    @include('livewire.partials.official-document-signatory')
                 </div>
             </section>
 

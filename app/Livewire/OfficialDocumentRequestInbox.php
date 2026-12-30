@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Actions\Documents\ManageOfficialDocumentRequest;
+use App\Actions\Documents\ManageOfficialDocumentSignatures;
 use App\Enums\OfficialDocumentRequestStatus;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
@@ -52,6 +53,7 @@ class OfficialDocumentRequestInbox extends Component
                 ->paginate(15),
             'statuses' => OfficialDocumentRequestStatus::cases(),
             'waitingCount' => $this->requests->inbox($actor)->pending()->count(),
+            'mayManageSignatures' => app(ManageOfficialDocumentSignatures::class)->mayManage($actor),
         ]);
     }
 }

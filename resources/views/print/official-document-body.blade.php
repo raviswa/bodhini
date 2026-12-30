@@ -67,18 +67,7 @@
         @endif
     @endforeach
 
-    <table class="ec-sign" role="presentation">
-        <tr>
-            <td>
-                <div>For {{ $document['schoolName'] }}</div>
-                <div class="ec-signatory">{{ $document['signatoryName'] }}</div>
-                <div>{{ $document['signatoryDesignation'] }}</div>
-            </td>
-            <td class="ec-right">
-                <div class="ec-seal">Official School Seal / Stamp</div>
-            </td>
-        </tr>
-    </table>
+    @include('print.official-document-signature', ['signed' => $document])
 
     @if ($document['acceptance'])
         <div class="ec-acceptance">

@@ -30,16 +30,5 @@
 
     <p>We wish them all the very best in their future endeavors.</p>
 
-    <table class="ec-sign" role="presentation">
-        <tr>
-            <td>
-                <div>For {{ $certificate['schoolName'] }}</div>
-                <div class="ec-signatory">{{ $certificate['signatoryName'] }}</div>
-                <div>{{ $certificate['signatoryDesignation'] }}</div>
-            </td>
-            <td class="ec-right">
-                <div class="ec-seal">Official School Seal / Stamp</div>
-            </td>
-        </tr>
-    </table>
+    @include('print.official-document-signature', ['signed' => $certificate])
 </div>

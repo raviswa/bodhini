@@ -769,6 +769,11 @@ class PermissionSeeder extends Seeder
             'name' => 'create cash deposit',
         ]);
 
+        // signatures and seals on certificates and letters
+        Permission::firstOrCreate([
+            'name' => 'manage document signatures',
+        ]);
+
         // header permissions (for controlling the menu headers)
         Permission::firstOrCreate([
             'name' => 'header-administrate',
@@ -1025,6 +1030,7 @@ class PermissionSeeder extends Seeder
             'read facility',
             'manage facility',
             'book facility',
+            'manage document signatures',
         ]);
 
         // assign permissions to teacher

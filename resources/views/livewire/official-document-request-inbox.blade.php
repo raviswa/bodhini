@@ -3,6 +3,9 @@
         <div>
             <h2 class="text-lg font-semibold">Requests</h2>
             <p class="mt-1 text-sm text-muted-foreground">{{ $waitingCount }} {{ \Illuminate\Support\Str::plural('request', $waitingCount) }} waiting for the school</p>
+            @if ($mayManageSignatures)
+                <a href="{{ route('document-signatures.edit') }}" class="mt-2 inline-block text-sm font-medium underline underline-offset-4">Signatures and seal</a>
+            @endif
         </div>
         <div class="space-y-1.5 sm:w-56">
             <label for="document-request-status" class="text-sm font-medium">Status</label>
