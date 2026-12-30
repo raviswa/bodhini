@@ -30,6 +30,7 @@ class PortalOverviewTest extends TestCase
             ->get(route('portal.overview'))
             ->assertOk()
             ->assertSee($this->workingSchool()->name)
+            ->assertSee($enrollment->user->name)
             ->assertSee($enrollment->admission_number)
             ->assertSee(route('portal.programmes.index', $enrollment))
             ->assertSee('Choose a campus to view the school records and services available to your family.')
@@ -50,6 +51,8 @@ class PortalOverviewTest extends TestCase
             ->assertOk()
             ->assertSee('Lagos campus')
             ->assertSee('Abuja campus')
+            ->assertSee($here->user->name)
+            ->assertSee($there->user->name)
             ->assertSee($here->admission_number)
             ->assertSee($there->admission_number);
     }
@@ -88,13 +91,40 @@ class PortalOverviewTest extends TestCase
     public function test_the_overview_never_shows_another_family(): void
     {
         $mine = $this->enrollment($this->workingSchool(), ['admission_number' => 'MINE/1']);
-        $this->enrollment($this->workingSchool(), ['admission_number' => 'THEIRS/1']);
+        $theirs = $this->enrollment($this->workingSchool(), ['admission_number' => 'THEIRS/1']);
 
         $this->actingAs($mine->user)
             ->get(route('portal.overview'))
             ->assertOk()
             ->assertSee('MINE/1')
-            ->assertDontSee('THEIRS/1');
+            ->assertDontSee('THEIRS/1')
+            ->assertDontSee($theirs->user->name);
+    }
+
+    public function test_a_guardian_sees_every_linked_child_and_nobody_else(): void
+    {
+        $linked = [];
+
+        for ($i = 1; $i <= 6; $i++) {
+            $linked[] = $this->enrollment($this->workingSchool(), ['admission_number' => 'LINK/'.$i]);
+            $linked[$i - 1]->user->forceFill(['name' => 'Linked Child '.$i])->save();
+        }
+
+        $unlinked = $this->enrollment($this->workingSchool(), ['admission_number' => 'OTHER/1']);
+        $unlinked->user->forceFill(['name' => 'Unlinked Child'])->save();
+        $guardian = $this->guardianOf(...$linked);
+
+        $page = $this->actingAs($guardian)
+            ->get(route('portal.overview'))
+            ->assertOk()
+            ->assertSee('6 enrolments')
+            ->assertDontSee('OTHER/1')
+            ->assertDontSee('Unlinked Child');
+
+        foreach ($linked as $enrollment) {
+            $page->assertSee($enrollment->user->fresh()->name)
+                ->assertSee($enrollment->admission_number);
+        }
     }
 
     /**

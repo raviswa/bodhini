@@ -529,7 +529,7 @@ class PortalTest extends TestCase
             ->assertDontSee('portal/enrollments/', false);
     }
 
-    public function test_staff_who_are_also_guardians_do_not_see_a_childs_name_in_the_sidebar(): void
+    public function test_staff_who_are_also_guardians_see_a_childs_name_on_family_pages_but_not_in_the_sidebar(): void
     {
         features()->enable(Feature::Portal);
         $first = $this->enrollment();
@@ -573,12 +573,17 @@ class PortalTest extends TestCase
             route('portal.invoices.index', $first),
             route('portal.calendar.index', $first),
         ] as $url) {
-            $this->get($url)->assertOk()->assertDontSee($childName);
+            $this->get($url)->assertOk()->assertSee($childName);
         }
+
+        $this->get(route('portal.overview'))
+            ->assertOk()
+            ->assertSee($childNames)
+            ->assertSee($first->admission_number);
 
         $this->get(route('portal.requests.index', $first))
             ->assertOk()
-            ->assertSee('Send a message about this enrolment. The school will read and answer it.');
+            ->assertSee("Send a message about {$childName}. The school will read and answer it.");
     }
 
     public function test_guardians_with_several_children_still_see_the_chosen_childs_name_in_the_sidebar(): void
