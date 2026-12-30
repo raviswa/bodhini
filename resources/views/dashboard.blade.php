@@ -8,6 +8,8 @@
 
 @section('content')
 
+@livewire('work-inbox-summary')
+
 @livewire('dashboard-data-cards')
 
 

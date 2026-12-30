@@ -3,6 +3,7 @@
 namespace App\Actions\Staff;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AuditAction;
 use App\Enums\LeaveStatus;
 use App\Enums\LeaveType;
@@ -26,7 +27,10 @@ use Illuminate\Support\Str;
  */
 class ManageStaffLeave
 {
-    public function __construct(private RecordAuditEvent $auditor) {}
+    public function __construct(
+        private RecordAuditEvent $auditor,
+        private NotifyWorkInbox $workInbox,
+    ) {}
 
     /**
      * Ask for days away.
@@ -74,6 +78,8 @@ class ManageStaffLeave
                 ['type' => $type->value, 'days' => $request->days()],
                 $actor,
             );
+
+            $this->workInbox->notify($request, $actor ?? (auth()->id() === null ? null : (int) auth()->id()));
 
             return $request;
         });
@@ -140,6 +146,10 @@ class ManageStaffLeave
                 ['from' => $current->value, 'to' => $status->value, 'reason' => $reason],
                 $actor,
             );
+
+            if ($status === LeaveStatus::Requested) {
+                $this->workInbox->notify($request, $actor ?? (auth()->id() === null ? null : (int) auth()->id()));
+            }
 
             return $request;
         });

@@ -491,17 +491,14 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Check whether this person has only a learner or family portal role.
-     */
-    /**
      * Check whether the family pages may name this child for this viewer.
      *
-     * Guardians see the child's name. Staff who are also guardians do not,
-     * because those pages sit inside the staff workspace.
+     * Everyone who can open these pages sees the child's name, staff who are
+     * also guardians included, so several enrollments can be told apart.
      */
     public function namesPortalChild(StudentRecord $enrollment): bool
     {
-        return $enrollment->user !== null && !$this->worksInStaffWorkspace();
+        return $enrollment->user !== null;
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Actions\Admissions;
 
 use App\Actions\Audit\RecordAuditEvent;
 use App\Actions\Autom8\PushAdmissionEnquiryState;
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AdmissionEnquirySource;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Enums\AuditAction;
@@ -17,12 +18,13 @@ class RecordAdmissionEnquiry
     public function __construct(
         private RecordAuditEvent $auditor,
         private PushAdmissionEnquiryState $pushAdmissionEnquiryState,
+        private NotifyWorkInbox $workInbox,
     ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
      */
-    public function create(School $school, array $attributes, ?User $actor = null): AdmissionEnquiry
+    public function create(School $school, array $attributes, ?User $actor = null, bool $notifyStaff = true): AdmissionEnquiry
     {
         $enquiry = DB::transaction(function () use ($school, $attributes, $actor): AdmissionEnquiry {
             $enquiry = AdmissionEnquiry::query()->create([
@@ -56,6 +58,10 @@ class RecordAdmissionEnquiry
         });
 
         $this->pushAdmissionEnquiryState->push($enquiry->refresh());
+
+        if ($notifyStaff) {
+            $this->workInbox->notify($enquiry, $actor);
+        }
 
         return $enquiry;
     }

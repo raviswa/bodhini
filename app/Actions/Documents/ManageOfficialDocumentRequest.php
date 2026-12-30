@@ -3,6 +3,7 @@
 namespace App\Actions\Documents;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AuditAction;
 use App\Enums\EmploymentType;
 use App\Enums\EnrollmentStatus;
@@ -33,6 +34,7 @@ class ManageOfficialDocumentRequest
         private PortalAccess $portal,
         private OfficialDocuments $documents,
         private RecordAuditEvent $auditor,
+        private NotifyWorkInbox $workInbox,
     ) {}
 
     /**
@@ -330,6 +332,7 @@ class ManageOfficialDocumentRequest
         });
 
         $school = School::query()->findOrFail($schoolId);
+        $this->workInbox->notify($request, $requester, $school->email);
 
         if ($this->documents->usableEmail($school->email)) {
             Notification::route('mail', $school->email)->notify(new OfficialDocumentRequestNotification(

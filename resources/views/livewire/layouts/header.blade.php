@@ -32,6 +32,8 @@
             <p class="sr-only">Full screen mode</p>
         </april:button>
 
+        <livewire:layouts.notification-bell />
+
         <april:dropdown-menu x-teleport="body">
             <slot:trigger>
                 <april:button variant="ghost" size="none" class="ml-1 flex h-11 select-none items-center gap-2 rounded-md px-2">

@@ -20,6 +20,7 @@ use App\Models\StudentHealthRecord;
 use App\Models\StudentRecord;
 use App\Models\SupportPlan;
 use App\Models\User;
+use App\Services\Inbox\WorkInbox;
 use App\Services\Portal\PortalAccess;
 use App\Services\Programmes\ProgrammeTypeAvailability;
 use App\Services\School\SchoolService;
@@ -62,12 +63,21 @@ class Menu extends Component
         $portalEnrollment = $this->portalEnrollment($user);
         $readsSeveralEnrollments = app(PortalAccess::class)->enrollmentsFor($user)->count() > 1;
         $documentRequests = app(ManageOfficialDocumentRequest::class);
+        $inboxCounts = app(WorkInbox::class)->counts($user);
         $this->menu = [
             [
                 'type' => 'menu-item',
                 'icon' => 'gauge',
                 'text' => 'Dashboard',
                 'route' => 'dashboard',
+            ],
+            [
+                'type' => 'menu-item',
+                'icon' => 'list-checks',
+                'text' => 'Inbox',
+                'route' => 'inbox.index',
+                'visible' => $inboxCounts !== [],
+                'count' => array_sum($inboxCounts),
             ],
             ...($portalEnrollment === null ? [] : [
                 ['header' => $this->portalHeader($user, $portalEnrollment, $readsSeveralEnrollments)],
@@ -623,7 +633,7 @@ class Menu extends Component
         $namesTheChild = $readsSeveralEnrollments
             && $portalEnrollment->user !== null
             && !$portalEnrollment->user->is($user)
-            && $user->namesPortalChild($portalEnrollment);
+            && !$user->worksInStaffWorkspace();
 
         return $namesTheChild ? (string) $portalEnrollment->user->name : 'My school';
     }

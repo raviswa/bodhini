@@ -120,6 +120,9 @@ $menuGroups[] = $currentGroup;
                                 wire:current.exact="bg-sidebar-accent font-medium text-sidebar-accent-foreground">
                                 <x-icon :name="'lucide-'.($menuItem['icon'] ?? 'circle')" class="w-4 shrink-0" />
                                 <span>{{$menuItem['text']}}</span>
+                                @if (($menuItem['count'] ?? 0) > 0)
+                                    <span class="ml-auto rounded-full bg-primary px-2 text-xs font-semibold tabular-nums text-primary-foreground group-data-[collapsible=icon]:hidden">{{ $menuItem['count'] }}<span class="sr-only"> waiting</span></span>
+                                @endif
                             </april:sidebar-menu-button-link>
                         </april:sidebar-menu-item>
                         @endif

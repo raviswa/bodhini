@@ -3,6 +3,7 @@
 namespace App\Actions\Autom8;
 
 use App\Actions\Audit\RecordAuditEvent;
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AuditAction;
 use App\Enums\WhatsappHandoffStatus;
 use App\Models\Organization;
@@ -12,7 +13,10 @@ use App\Models\WhatsappHandoffRequest;
 
 class RecordAutom8HandoffRequest
 {
-    public function __construct(private RecordAuditEvent $auditor) {}
+    public function __construct(
+        private RecordAuditEvent $auditor,
+        private NotifyWorkInbox $workInbox,
+    ) {}
 
     /**
      * Keep a guardian's "let me talk to a person" request for staff to answer.
@@ -49,6 +53,8 @@ class RecordAutom8HandoffRequest
                 actor: null,
                 school: $school,
             );
+
+            $this->workInbox->notify($handoff);
         }
 
         return $handoff;

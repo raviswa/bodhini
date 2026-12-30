@@ -3,6 +3,7 @@
 namespace App\Actions\Portal;
 
 use App\Actions\Autom8\QueueGuardianWhatsapp;
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\PortalArea;
 use App\Enums\PortalRequestStatus;
 use App\Enums\PortalRequestType;
@@ -24,6 +25,7 @@ class SubmitPortalRequest
     public function __construct(
         private PortalAccess $access,
         private QueueGuardianWhatsapp $whatsapp,
+        private NotifyWorkInbox $workInbox,
     ) {}
 
     /**
@@ -66,7 +68,7 @@ class SubmitPortalRequest
             throw new InvalidValueException('You already asked for this. The school has not answered yet.');
         }
 
-        return PortalRequest::create([
+        $request = PortalRequest::create([
             'school_id' => $enrollment->school_id,
             'student_record_id' => $enrollment->id,
             'requested_by' => $person->id,
@@ -74,6 +76,10 @@ class SubmitPortalRequest
             'subject' => $subject,
             'message' => $message,
         ]);
+
+        $this->workInbox->notify($request, $person);
+
+        return $request;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Admissions;
 
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AdmissionEnquirySource;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Models\AdmissionEnquiry;
@@ -26,6 +27,7 @@ class RecordAutom8AdmissionLead
         private RecordAdmissionEnquiry $recordAdmissionEnquiry,
         private AdvanceAdmissionEnquiry $advanceAdmissionEnquiry,
         private ParentApiPhone $phones,
+        private NotifyWorkInbox $workInbox,
     ) {}
 
     /**
@@ -40,6 +42,8 @@ class RecordAutom8AdmissionLead
             ->where('external_lead_id', $externalLeadId)
             ->first();
 
+        $isNew = false;
+
         if ($enquiry !== null) {
             $enquiry = $this->update($enquiry, $payload, $phone, appendNotes: false);
         } elseif (($enquiry = $this->openEnquiryForPhone($school, $phone)) !== null) {
@@ -52,10 +56,17 @@ class RecordAutom8AdmissionLead
                 'contact_phone' => $phone,
                 'child_name' => $payload['child_name'] ?? null,
                 'notes' => $payload['notes'] ?? null,
-            ]);
+            ], notifyStaff: false);
+            $isNew = true;
         }
 
-        return $this->scheduleVisit($school, $enquiry, $payload);
+        $enquiry = $this->scheduleVisit($school, $enquiry, $payload);
+
+        if ($isNew) {
+            $this->workInbox->notify($enquiry);
+        }
+
+        return $enquiry;
     }
 
     /**

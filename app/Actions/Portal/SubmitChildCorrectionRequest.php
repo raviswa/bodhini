@@ -2,6 +2,7 @@
 
 namespace App\Actions\Portal;
 
+use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\PortalRequestStatus;
 use App\Enums\PortalRequestType;
 use App\Exceptions\InvalidValueException;
@@ -17,7 +18,10 @@ use App\Services\ParentApi\GuardianChildAccess;
  */
 class SubmitChildCorrectionRequest
 {
-    public function __construct(private GuardianChildAccess $access) {}
+    public function __construct(
+        private GuardianChildAccess $access,
+        private NotifyWorkInbox $workInbox,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $proposedChanges
@@ -48,7 +52,7 @@ class SubmitChildCorrectionRequest
             throw new InvalidValueException('You already asked for a correction. The school has not answered yet.');
         }
 
-        return PortalRequest::create([
+        $request = PortalRequest::create([
             'school_id' => $enrollment->school_id,
             'student_record_id' => $enrollment->id,
             'requested_by' => $guardian->id,
@@ -58,5 +62,9 @@ class SubmitChildCorrectionRequest
             'message' => $message,
             'proposed_changes' => $proposedChanges,
         ]);
+
+        $this->workInbox->notify($request, $guardian);
+
+        return $request;
     }
 }
