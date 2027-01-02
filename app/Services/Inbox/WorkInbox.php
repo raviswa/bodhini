@@ -2,7 +2,6 @@
 
 namespace App\Services\Inbox;
 
-use App\Actions\Documents\ManageOfficialDocumentRequest;
 use App\Enums\AdmissionEnquirySource;
 use App\Enums\AdmissionEnquiryStatus;
 use App\Enums\AuditAction;
@@ -21,6 +20,7 @@ use App\Models\StudentGuardianLeaveRequest;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Models\WhatsappHandoffRequest;
+use App\Services\Documents\OfficialDocumentInbox;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -36,7 +36,7 @@ use InvalidArgumentException;
  */
 class WorkInbox
 {
-    public function __construct(private ManageOfficialDocumentRequest $documents) {}
+    public function __construct(private OfficialDocumentInbox $documents) {}
 
     /**
      * The kinds of request this person handles here.
@@ -228,9 +228,6 @@ class WorkInbox
         return $kind !== Kind::StaffLeave || feature_enabled(Feature::StaffOperations);
     }
 
-    /**
-     * @return Builder
-     */
     private function waiting(User $person, Kind $kind): Builder
     {
         return match ($kind) {
@@ -253,8 +250,6 @@ class WorkInbox
      *
      * The public application form starts at the application stage, so such an
      * application counts as new until somebody updates it.
-     *
-     * @return Builder
      */
     private function untouchedEnquiries(): Builder
     {

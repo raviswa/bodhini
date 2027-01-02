@@ -7,7 +7,6 @@ use App\Actions\Inbox\NotifyWorkInbox;
 use App\Enums\AuditAction;
 use App\Enums\EmploymentType;
 use App\Enums\EnrollmentStatus;
-use App\Enums\Feature;
 use App\Enums\OfficialDocumentRequestStatus as Status;
 use App\Enums\OfficialDocumentTemplate as Template;
 use App\Enums\PortalArea;
@@ -19,6 +18,7 @@ use App\Models\StaffProfile;
 use App\Models\StudentRecord;
 use App\Models\User;
 use App\Notifications\OfficialDocumentRequestNotification;
+use App\Services\Documents\OfficialDocumentInbox;
 use App\Services\Documents\OfficialDocuments;
 use App\Services\Portal\PortalAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,6 +33,7 @@ class ManageOfficialDocumentRequest
     public function __construct(
         private PortalAccess $portal,
         private OfficialDocuments $documents,
+        private OfficialDocumentInbox $inbox,
         private RecordAuditEvent $auditor,
         private NotifyWorkInbox $workInbox,
     ) {}
@@ -230,11 +231,7 @@ class ManageOfficialDocumentRequest
 
     public function mayHandleAny(User $actor): bool
     {
-        if (current_school_id() === null || $actor->isPortalOnly()) {
-            return false;
-        }
-
-        return $this->handlesLearners($actor) || $this->handlesStaff($actor);
+        return $this->inbox->mayHandleAny($actor);
     }
 
     public function mayIssue(OfficialDocumentRequest $request, User $actor): bool
@@ -262,7 +259,7 @@ class ManageOfficialDocumentRequest
             return false;
         }
 
-        return $request->student_record_id === null ? $this->handlesStaff($actor) : $this->handlesLearners($actor);
+        return $request->student_record_id === null ? $this->inbox->handlesStaff($actor) : $this->inbox->handlesLearners($actor);
     }
 
     /**
@@ -272,31 +269,7 @@ class ManageOfficialDocumentRequest
      */
     public function inbox(User $actor): Builder
     {
-        $query = OfficialDocumentRequest::query()->inSchool();
-
-        if (!$this->mayHandleAny($actor)) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        $learners = $this->handlesLearners($actor);
-        $staff = $this->handlesStaff($actor);
-
-        return match (true) {
-            $learners && $staff => $query,
-            $learners => $query->whereNotNull('student_record_id'),
-            default => $query->whereNull('student_record_id'),
-        };
-    }
-
-    private function handlesLearners(User $actor): bool
-    {
-        return $actor->can('update student');
-    }
-
-    private function handlesStaff(User $actor): bool
-    {
-        return $actor->can('update teacher')
-            || (feature_enabled(Feature::StaffOperations) && $actor->can('update staff profile'));
+        return $this->inbox->inbox($actor);
     }
 
     /**

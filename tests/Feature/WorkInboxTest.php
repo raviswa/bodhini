@@ -170,6 +170,13 @@ class WorkInboxTest extends TestCase
         Livewire::test(WorkInboxSummary::class)->assertDontSee('Open inbox');
     }
 
+    public function test_the_work_inbox_resolves_without_running_out_of_memory(): void
+    {
+        $this->assertInstanceOf(WorkInbox::class, app(WorkInbox::class));
+        $this->assertInstanceOf(NotifyWorkInbox::class, app(NotifyWorkInbox::class));
+        $this->assertInstanceOf(ManageOfficialDocumentRequest::class, app(ManageOfficialDocumentRequest::class));
+    }
+
     public function test_the_sidebar_and_dashboard_count_what_is_waiting(): void
     {
         $this->handoff();
@@ -316,12 +323,12 @@ class WorkInboxTest extends TestCase
     public function test_reopened_leave_and_new_leads_notify_again(): void
     {
         Notification::fake();
-        $this->staff(self::EVERYTHING);
+        $office = $this->staff(self::EVERYTHING);
         $leave = app(ManageStaffLeave::class);
         $request = $leave->request($this->profile(), '2027-02-01', '2027-02-02');
         $leave->changeStatus($leave->decline($request), LeaveStatus::Requested);
 
-        Notification::assertSentTimes(WorkInboxNotification::class, 2);
+        Notification::assertSentToTimes($office, WorkInboxNotification::class, 2);
 
         $leads = app(RecordAutom8AdmissionLead::class);
         $leads->upsert($this->school, 'lead-1', ['contact_name' => 'Meera Nair', 'contact_phone' => '+919876543210']);
@@ -333,7 +340,7 @@ class WorkInboxTest extends TestCase
             'visit_at' => '2026-12-20 10:30:00',
         ]);
 
-        Notification::assertSentTimes(WorkInboxNotification::class, 3);
+        Notification::assertSentToTimes($office, WorkInboxNotification::class, 3);
     }
 
     public function test_a_public_application_waits_until_somebody_updates_it(): void
